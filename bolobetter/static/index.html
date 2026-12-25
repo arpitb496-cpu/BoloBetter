@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoloBetter AI — Hindi Script &amp; Narration Check</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div>
+        <div class="brand-row">
+          <h1>BoloBetter AI</h1>
+          <span class="badge badge-phase">Phase 1 · Saaras v4</span>
+        </div>
+        <p class="subtitle">
+          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s) and inspect potential mismatches with word-level timestamps.
+        </p>
+      </div>
+      <div id="health-pill" class="health-pill" aria-live="polite">Checking backend…</div>
+    </header>
+
+    <main class="main-stack">
+      <section class="card input-card" aria-label="Script and audio input">
+        <form id="analyze-form" class="analyze-form" novalidate>
+          <div class="form-grid">
+            <div class="field-group">
+              <div class="field-header">
+                <label for="script-input">Intended Script (Hindi / Hinglish)</label>
+                <span id="script-word-count" class="muted-meta">0 words</span>
+              </div>
+              <textarea
+                id="script-input"
+                name="intended_script"
+                rows="6"
+                placeholder="यहाँ अपनी हिंदी या Hinglish स्क्रिप्ट पेस्ट करें... उदाहरण: नमस्ते दोस्तों, आज हम BoloBetter AI का डेमो देख रहे हैं।"
+                required
+              ></textarea>
+            </div>
+
+            <div class="controls-column">
+              <div class="field-group">
+                <div class="field-header">
+                  <label for="audio-input">Narration Audio (max 30 seconds)</label>
+                  <span id="audio-meta" class="muted-meta">No file selected</span>
+                </div>
+                <input
+                  id="audio-input"
+                  name="audio_file"
+                  type="file"
+                  accept=".wav,.mp3,.m4a,.mp4,.aac,.flac,.ogg,.opus,.aiff,.amr,.wma,.webm,audio/*"
+                  required
+                />
+              </div>
+
+              <div class="options-row">
+                <div class="field-group">
+                  <label for="mode-select">Saaras v4 Mode</label>
+                  <select id="mode-select" name="mode">
+                    <option value="transcribe" selected>transcribe (Hindi / default)</option>
+                    <option value="codemix">codemix (Hindi + English)</option>
+                    <option value="verbatim">verbatim (exact fillers &amp; numbers)</option>
+                    <option value="translit">translit (Romanized Hinglish)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="language-select">Language Hint</label>
+                  <select id="language-select" name="language_code">
+                    <option value="hi-IN" selected>hi-IN (Hindi)</option>
+                    <option value="unknown">Auto-detect</option>
+                    <option value="en-IN">en-IN (Indian English)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="audio-preview-box">
+                <div class="player-header">
+                  <span class="player-label">Audio Playback</span>
+                  <div class="speed-controls" role="group" aria-label="Playback speed">
+                    <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+                    <button type="button" class="speed-btn active" data-rate="1">1x</button>
+                    <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+                  </div>
+                </div>
+                <audio id="audio-player" controls preload="metadata"></audio>
+                <div id="now-playing-word" class="now-playing">Select an audio file to preview playback.</div>
+              </div>
+
+              <div class="submit-row">
+                <button id="analyze-btn" type="submit" class="btn-primary">
+                  Transcribe &amp; Compare
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
+        </form>
+      </section>
+
+      <section id="results-section" class="results-stack hidden" aria-label="Alignment results">
+        <div id="caution-banner" class="alert alert-caution" role="note">
+          <strong>Potential mismatches only:</strong>
+          <span id="caution-text">
+            Differences highlighted below may reflect script edits, Hinglish spelling/script differences, or ASR uncertainty — not proven pronunciation errors. Click any word to verify with audio.
+          </span>
+        </div>
+
+        <section class="metrics-grid" aria-label="Summary metrics">
+          <div class="metric-card">
+            <span class="metric-label">Word Error Rate (WER)</span>
+            <strong id="metric-wer" class="metric-value">—</strong>
+            <span id="metric-wer-sub" class="metric-sub">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Matched Words</span>
+            <strong id="metric-matched" class="metric-value text-matched">—</strong>
+            <span id="metric-accuracy" class="metric-sub">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Changed (Potential)</span>
+            <strong id="metric-changed" class="metric-value text-changed">—</strong>
+            <span class="metric-sub">Substitutions</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Missing (Potential)</span>
+            <strong id="metric-missing" class="metric-value text-missing">—</strong>
+            <span class="metric-sub">Omitted from audio</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Extra (Potential)</span>
+            <strong id="metric-extra" class="metric-value text-extra">—</strong>
+            <span class="metric-sub">Added in audio</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Saaras v4 Metadata</span>
+            <strong id="metric-duration" class="metric-value">—</strong>
+            <span id="metric-lang" class="metric-sub">—</span>
+          </div>
+        </section>
+
+        <section class="card comparison-card" aria-label="Side-by-side script comparison">
+          <div class="section-header">
+            <h2>Side-by-Side Comparison</h2>
+            <div class="legend" aria-label="Highlight legend">
+              <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
+              <span class="legend-item"><span class="swatch swatch-changed"></span>Changed (potential)</span>
+              <span class="legend-item"><span class="swatch swatch-missing"></span>Missing (potential)</span>
+              <span class="legend-item"><span class="swatch swatch-extra"></span>Extra (potential)</span>
+            </div>
+          </div>
+
+          <div class="comparison-grid">
+            <div class="pane">
+              <div class="pane-title">Intended Script</div>
+              <div id="intended-tokens" class="token-stream" aria-label="Intended script tokens"></div>
+            </div>
+            <div class="pane">
+              <div class="pane-title">Observed Narration (click word to jump)</div>
+              <div id="observed-tokens" class="token-stream" aria-label="Observed narration tokens"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="bottom-grid">
+          <section class="card issues-card" aria-label="Potential mismatches">
+            <div class="section-header">
+              <h2>Potential Mismatches (<span id="issues-count">0</span>)</h2>
+            </div>
+            <div id="issues-empty" class="empty-note hidden">No word-level mismatches detected.</div>
+            <div class="table-wrap">
+              <table id="issues-table" class="issues-table">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Intended</th>
+                    <th>Observed</th>
+                    <th>Timestamp</th>
+                    <th>Audio</th>
+                  </tr>
+                </thead>
+                <tbody id="issues-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card srt-card" aria-label="Observed captions SRT export">
+            <div class="section-header">
+              <h2>Observed Captions (SRT)</h2>
+              <div class="srt-actions">
+                <button id="copy-srt-btn" type="button" class="btn-secondary">Copy SRT</button>
+                <button id="download-srt-btn" type="button" class="btn-secondary">Download .srt</button>
+              </div>
+            </div>
+            <textarea id="srt-output" class="srt-textarea" rows="10" readonly></textarea>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

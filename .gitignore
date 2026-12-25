@@ -1,0 +1,24 @@
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Tooling & OS
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.DS_Store
