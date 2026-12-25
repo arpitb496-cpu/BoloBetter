@@ -55,6 +55,11 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     assert "/fixtures/meghalaya_tamil_sentence_demo.json" in combined
     assert "/audio/meghalaya_sample.wav" in combined
     assert "human review required" in combined
+    for workflow_marker in ("step 1 · listen", "step 2 · review", "step 3 · correct", "step 4 · export"):
+        assert workflow_marker in combined
+    assert 'lang="hi"' in combined
+    assert 'lang="ta"' in combined
+    assert "token-chip" in js
 
     # Strictly isolated from live Sarvam backend endpoints and credentials
     assert '"/api/' not in js

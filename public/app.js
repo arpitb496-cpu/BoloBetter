@@ -22,6 +22,15 @@ const nowPlayingWord = document.getElementById("now-playing-word");
 const resetDemoBtn = document.getElementById("reset-demo-btn");
 const errorBanner = document.getElementById("error-banner");
 
+const navStep1 = document.getElementById("nav-step-1");
+const navStep2 = document.getElementById("nav-step-2");
+const navStep3 = document.getElementById("nav-step-3");
+const navStep4 = document.getElementById("nav-step-4");
+const step1Status = document.getElementById("step-1-status");
+const step2Status = document.getElementById("step-2-status");
+const step3Status = document.getElementById("step-3-status");
+const step4Status = document.getElementById("step-4-status");
+
 const cautionText = document.getElementById("caution-text");
 const metricWer = document.getElementById("metric-wer");
 const metricWerSub = document.getElementById("metric-wer-sub");
@@ -78,6 +87,7 @@ let activeSeekToken = 0;
 let activeSegmentMonitor = null;
 let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
+let hasListenedToAudio = false;
 
 function formatSecMs(value) {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -396,6 +406,7 @@ function finishBoundedSegment(token, bounds) {
   stopSegmentMonitor();
   updateActiveWordHighlight({ preserveStatus: true });
   nowPlayingWord.textContent = `Paused at ${formatSecMs(bounds.end)} — segment ${formatSecMs(bounds.start)}–${formatSecMs(bounds.end)} finished.`;
+  step1Status.textContent = `Paused at ${formatSecMs(bounds.end)}`;
 }
 
 async function seekAndPlay(startSeconds, options = {}) {
@@ -421,12 +432,15 @@ async function seekAndPlay(startSeconds, options = {}) {
     await seekAudioExact(audioPlayer, targetStart);
     if (token !== activeSeekToken) return;
 
+    hasListenedToAudio = true;
+    updateWorkflowBar();
     updateActiveWordHighlight({ preserveStatus: true });
 
     if (targetEnd !== null && targetEnd > targetStart) {
       const bounds = { start: targetStart, end: targetEnd, label };
       activeSegmentBounds = bounds;
       nowPlayingWord.textContent = `Playing segment ${formatSecMs(targetStart)}–${formatSecMs(targetEnd)} — ${label}`;
+      step1Status.textContent = `Playing ${formatSecMs(targetStart)}`;
       const tick = () => {
         if (token !== activeSeekToken || !activeSegmentBounds) return;
         if (audioPlayer.currentTime >= bounds.end) {
@@ -444,6 +458,7 @@ async function seekAndPlay(startSeconds, options = {}) {
       nowPlayingWord.textContent = label
         ? `Playing from ${formatSecMs(targetStart)} — ${label}`
         : `Playing from ${formatSecMs(targetStart)}`;
+      step1Status.textContent = `Playing from ${formatSecMs(targetStart)}`;
       await audioPlayer.play();
     }
   } catch (err) {
@@ -481,6 +496,45 @@ function updateActiveWordHighlight(options = {}) {
   }
 }
 
+// ---------- Workflow Stepper Sync ----------
+
+function updateWorkflowBar() {
+  if (!demoBundle) {
+    return;
+  }
+  const decision = browserState.decisions["0"] || "pending";
+  const isReviewed = decision === "accepted" || decision === "rejected";
+  const tamilEditsCount = Object.keys(browserState.tamilEdits || {}).length;
+  const { appliedCount } = computeCorrectedSrtClient();
+
+  navStep1.classList.toggle("is-done", hasListenedToAudio);
+  navStep1.classList.toggle("is-active", !hasListenedToAudio);
+
+  navStep2.classList.toggle("is-done", isReviewed);
+  navStep2.classList.toggle("is-active", hasListenedToAudio && !isReviewed);
+  step2Status.textContent =
+    decision === "accepted"
+      ? "Accepted orthographic fix"
+      : decision === "rejected"
+        ? "Kept observed form"
+        : "1 item to check";
+
+  const hasCorrection = isReviewed || tamilEditsCount > 0;
+  navStep3.classList.toggle("is-done", tamilEditsCount > 0);
+  navStep3.classList.toggle("is-active", isReviewed && tamilEditsCount === 0);
+  step3Status.textContent =
+    tamilEditsCount > 0
+      ? `${tamilEditsCount}/6 Tamil edited`
+      : isReviewed
+        ? "Tamil cues ready to edit"
+        : "MT review required";
+
+  navStep4.classList.toggle("is-done", hasCorrection);
+  navStep4.classList.toggle("is-active", hasCorrection);
+  step4Status.textContent =
+    appliedCount > 0 ? "Corrected Hindi + 6 Tamil cues" : "Observed Hindi + 6 Tamil cues";
+}
+
 // ---------- Render Functions ----------
 
 function renderSideBySide(items) {
@@ -491,7 +545,8 @@ function renderSideBySide(items) {
   for (const item of items) {
     if (item.intended !== null) {
       const span = document.createElement("span");
-      span.className = `token token-${item.status}`;
+      span.className = `token-chip ${item.status}`;
+      span.setAttribute("lang", "hi");
       span.textContent = item.intended;
       if (item.status !== "matched" && item.nearest_spoken_anchor !== null) {
         span.classList.add("token-clickable");
@@ -507,15 +562,26 @@ function renderSideBySide(items) {
       const jumpTarget = item.start !== null ? item.start : item.nearest_spoken_anchor;
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = `token token-${item.status}`;
-      chip.textContent = item.observed;
+      chip.className = `token-chip ${item.status}`;
+      chip.setAttribute("lang", "hi");
+
+      const wordText = document.createElement("span");
+      wordText.textContent = item.observed;
+      chip.appendChild(wordText);
+
+      if (item.status !== "matched" && item.start !== null) {
+        const timeEl = document.createElement("span");
+        timeEl.className = "token-time";
+        timeEl.textContent = `${Number(item.start).toFixed(2)}s`;
+        chip.appendChild(timeEl);
+      }
 
       if (jumpTarget !== null) {
         chip.classList.add("token-clickable");
         chip.title =
           item.start !== null
-            ? `${formatSecMs(item.start)} – ${formatSecMs(item.end)}`
-            : `Near ${formatSecMs(jumpTarget)}`;
+            ? `Play word ${item.observed} (${formatSecMs(item.start)} – ${formatSecMs(item.end)})`
+            : `Jump near ${formatSecMs(jumpTarget)}`;
         chip.addEventListener("click", () =>
           seekAndPlay(jumpTarget, { label: item.observed, endSeconds: item.end })
         );
@@ -579,6 +645,7 @@ function renderIssuesAndSrt() {
     typePill.className = `type-pill ${issue.status}`;
     typePill.textContent = labelMap[issue.status] || issue.status;
     const diffSpan = document.createElement("span");
+    diffSpan.setAttribute("lang", "hi");
     diffSpan.textContent = `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`;
     wordsWrap.append(typePill, diffSpan);
 
@@ -637,7 +704,7 @@ function renderIssuesAndSrt() {
       badgeRow.className = "review-badges";
 
       const catBadge = document.createElement("span");
-      catBadge.className = `cat-pill cat-${reviewItem.category}`;
+      catBadge.className = `category-pill ${reviewItem.category}`;
       catBadge.textContent = CATEGORY_LABELS[reviewItem.category] || reviewItem.category;
 
       const confBadge = document.createElement("span");
@@ -647,11 +714,13 @@ function renderIssuesAndSrt() {
       badgeRow.append(catBadge, confBadge);
 
       const expP = document.createElement("p");
-      expP.className = "review-hindi";
+      expP.className = "review-explanation";
+      expP.setAttribute("lang", "hi");
       expP.textContent = reviewItem.hindi_explanation;
 
       const uncP = document.createElement("p");
       uncP.className = "review-uncertainty";
+      uncP.setAttribute("lang", "hi");
       uncP.textContent = reviewItem.uncertainty_note;
 
       const actionsRow = document.createElement("div");
@@ -659,6 +728,7 @@ function renderIssuesAndSrt() {
 
       const sugSpan = document.createElement("span");
       sugSpan.className = "suggestion-chip";
+      sugSpan.setAttribute("lang", "hi");
       sugSpan.textContent = `Suggested caption: ${reviewItem.suggested_caption_text}`;
       actionsRow.appendChild(sugSpan);
 
@@ -746,7 +816,7 @@ function renderTamilFixtureSection() {
     csApprovalBanner.textContent = `Human-approved Hindi SRT ready in browser state (${accepted} accepted, ${rejected} rejected).`;
   } else {
     csApprovalBanner.className = "alert alert-caution";
-    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in browser state above (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
+    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Step 2 above (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
   }
 
   csMetricModel.textContent = `${tr.model} · ${tr.mode}`;
@@ -805,10 +875,12 @@ function renderTamilFixtureSection() {
 
     const origBox = document.createElement("div");
     origBox.className = "cs-cue-orig";
+    origBox.setAttribute("lang", "hi");
     origBox.textContent = cue.original_text;
 
     const inputEl = document.createElement("textarea");
     inputEl.className = "cs-cue-input";
+    inputEl.setAttribute("lang", "ta");
     inputEl.value = cue.translated_text;
     inputEl.dataset.cueIndex = String(cue.index);
     inputEl.setAttribute("aria-label", `Edited Tamil translation for sentence ${cue.index}`);
@@ -846,6 +918,7 @@ function renderTamilFixtureSection() {
 function renderInteractiveState() {
   renderIssuesAndSrt();
   renderTamilFixtureSection();
+  updateWorkflowBar();
 }
 
 function downloadSrtFile(filename, text) {
@@ -912,7 +985,7 @@ csSaveEditsBtn.addEventListener("click", () => {
   errorBanner.classList.add("hidden");
   browserState.tamilEdits = nextEdits;
   persistBrowserState();
-  renderTamilFixtureSection();
+  renderInteractiveState();
   csEditStatus.textContent = "Saved edits to browser localStorage (timestamps unchanged)";
 });
 
@@ -938,6 +1011,7 @@ resetDemoBtn.addEventListener("click", () => {
   ++activeSeekToken;
   stopSegmentMonitor();
   audioPlayer.pause();
+  hasListenedToAudio = false;
   browserState = { decisions: {}, tamilEdits: {} };
   try {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -946,7 +1020,17 @@ resetDemoBtn.addEventListener("click", () => {
   }
   activeSrtTab = "observed";
   renderInteractiveState();
+  if (demoBundle) {
+    step1Status.textContent = `${Number(demoBundle.analysis.audio_duration_seconds).toFixed(2)}s static WAV`;
+  }
   nowPlayingWord.textContent = "Browser state reset to initial recorded fixtures.";
+});
+
+audioPlayer.addEventListener("play", () => {
+  if (!hasListenedToAudio) {
+    hasListenedToAudio = true;
+    updateWorkflowBar();
+  }
 });
 
 audioPlayer.addEventListener("timeupdate", () => updateActiveWordHighlight());
@@ -986,6 +1070,7 @@ async function initPublicDemo() {
     audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
     audioPlayer.src = AUDIO_URL;
     nowPlayingWord.textContent = `Loaded static ${data.audio_filename} (0 API calls) — press play or click any word.`;
+    step1Status.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s static WAV`;
 
     const { metrics } = data.alignment;
     cautionText.textContent = data.alignment.caution_note;
