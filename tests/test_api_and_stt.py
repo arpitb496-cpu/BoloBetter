@@ -110,7 +110,18 @@ def test_analyze_endpoint_with_saaras_v4_fixture():
     audio_res = client.get("/api/session/audio")
     assert audio_res.status_code == 200
     assert audio_res.content == wav_bytes
+    assert audio_res.headers["accept-ranges"] == "bytes"
     assert audio_res.headers["cache-control"] == "no-store"
+
+    # Byte-range requests must work so browser <audio> seeking is reliable
+    range_res = client.get("/api/session/audio", headers={"Range": "bytes=0-1023"})
+    assert range_res.status_code == 206
+    assert range_res.content == wav_bytes[:1024]
+    assert range_res.headers["content-range"] == f"bytes 0-1023/{len(wav_bytes)}"
+    assert range_res.headers["accept-ranges"] == "bytes"
+
+    bad_range = client.get("/api/session/audio", headers={"Range": f"bytes={len(wav_bytes) + 10}-"})
+    assert bad_range.status_code == 416
 
 
 def test_session_isolation_prevents_cross_user_access():

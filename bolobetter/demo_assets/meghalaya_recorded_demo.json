@@ -1,0 +1,1461 @@
+{
+  "demo_id": "meghalaya_recorded_demo",
+  "demo_label": "Recorded Demo — Pre-saved real Saaras v4 + Sarvam 105B outputs (no live API calls)",
+  "analysis": {
+    "request_id": "20261225_ead8524f-39ea-414b-a958-8137f895c451",
+    "model": "saaras:v4",
+    "mode": "transcribe",
+    "requested_language_code": "hi-IN",
+    "detected_language_code": "hi-IN",
+    "language_probability": null,
+    "audio_filename": "meghalaya_sample.wav",
+    "audio_duration_seconds": 25.896,
+    "intended_script": "सोचो, एक ऐसा पुल जो बनाया नहीं गया, बल्कि उगाया गया। मेघालय में नदियाँ तेज़ बहती हैं। खासी समुदाय ने रबर के पेड़ों की जड़ों को नदी के पार बढ़ने की दिशा दी। पीढ़ी दर पीढ़ी लोग उन जड़ों को आपस में बुनते रहे। समय के साथ पुल और भी मज़बूत होता गया। एक गाँव में तो ऐसे दो पुल एक के ऊपर एक हैं। यह कमाल इंसान और प्रकृति ने मिलकर किया।",
+    "observed_transcript": "सोचो, एक ऐसा पुल जो बनाया नहीं गया, बल्कि उगाया गया। मेघालय में नदियां तेज़ बहती हैं। खासी समुदाय ने रबर के पेड़ों की जड़ों को नदी के पार बढ़ने की दिशा दी। पीढ़ी दर पीढ़ी लोग उन जड़ों को आपस में बुनते रहे। समय के साथ पुल और भी मज़बूत होता गया। एक गाँव में तो ऐसे दो पुल एक के ऊपर एक हैं। यह कमाल इंसान और प्रकृति ने मिलकर किया।",
+    "observed_words": [
+      {
+        "text": "सोचो,",
+        "normalized": "सोचो",
+        "start": 0.074,
+        "end": 0.6
+      },
+      {
+        "text": "एक",
+        "normalized": "एक",
+        "start": 0.885,
+        "end": 1.135
+      },
+      {
+        "text": "ऐसा",
+        "normalized": "ऐसा",
+        "start": 1.135,
+        "end": 1.544
+      },
+      {
+        "text": "पुल",
+        "normalized": "पुल",
+        "start": 1.564,
+        "end": 1.791
+      },
+      {
+        "text": "जो",
+        "normalized": "जो",
+        "start": 1.793,
+        "end": 1.938
+      },
+      {
+        "text": "बनाया",
+        "normalized": "बनाया",
+        "start": 1.938,
+        "end": 2.317
+      },
+      {
+        "text": "नहीं",
+        "normalized": "नहीं",
+        "start": 2.329,
+        "end": 2.537
+      },
+      {
+        "text": "गया,",
+        "normalized": "गया",
+        "start": 2.556,
+        "end": 2.912
+      },
+      {
+        "text": "बल्कि",
+        "normalized": "बल्कि",
+        "start": 3.082,
+        "end": 3.452
+      },
+      {
+        "text": "उगाया",
+        "normalized": "उगाया",
+        "start": 3.495,
+        "end": 3.89
+      },
+      {
+        "text": "गया।",
+        "normalized": "गया",
+        "start": 3.893,
+        "end": 4.239
+      },
+      {
+        "text": "मेघालय",
+        "normalized": "मेघालय",
+        "start": 4.713,
+        "end": 5.198
+      },
+      {
+        "text": "में",
+        "normalized": "में",
+        "start": 5.198,
+        "end": 5.314
+      },
+      {
+        "text": "नदियां",
+        "normalized": "नदियां",
+        "start": 5.314,
+        "end": 5.712
+      },
+      {
+        "text": "तेज़",
+        "normalized": "तेज़",
+        "start": 5.746,
+        "end": 6.039
+      },
+      {
+        "text": "बहती",
+        "normalized": "बहती",
+        "start": 6.039,
+        "end": 6.339
+      },
+      {
+        "text": "हैं।",
+        "normalized": "हैं",
+        "start": 6.339,
+        "end": 6.603
+      },
+      {
+        "text": "खासी",
+        "normalized": "खासी",
+        "start": 7.048,
+        "end": 7.393
+      },
+      {
+        "text": "समुदाय",
+        "normalized": "समुदाय",
+        "start": 7.393,
+        "end": 7.818
+      },
+      {
+        "text": "ने",
+        "normalized": "ने",
+        "start": 7.818,
+        "end": 8.083
+      },
+      {
+        "text": "रबर",
+        "normalized": "रबर",
+        "start": 8.083,
+        "end": 8.418
+      },
+      {
+        "text": "के",
+        "normalized": "के",
+        "start": 8.436,
+        "end": 8.577
+      },
+      {
+        "text": "पेड़ों",
+        "normalized": "पेड़ों",
+        "start": 8.585,
+        "end": 8.878
+      },
+      {
+        "text": "की",
+        "normalized": "की",
+        "start": 8.893,
+        "end": 9.012
+      },
+      {
+        "text": "जड़ों",
+        "normalized": "जड़ों",
+        "start": 9.031,
+        "end": 9.357
+      },
+      {
+        "text": "को",
+        "normalized": "को",
+        "start": 9.371,
+        "end": 9.651
+      },
+      {
+        "text": "नदी",
+        "normalized": "नदी",
+        "start": 9.78,
+        "end": 10.177
+      },
+      {
+        "text": "के",
+        "normalized": "के",
+        "start": 10.199,
+        "end": 10.361
+      },
+      {
+        "text": "पार",
+        "normalized": "पार",
+        "start": 10.374,
+        "end": 10.668
+      },
+      {
+        "text": "बढ़ने",
+        "normalized": "बढ़ने",
+        "start": 10.668,
+        "end": 11.041
+      },
+      {
+        "text": "की",
+        "normalized": "की",
+        "start": 11.064,
+        "end": 11.144
+      },
+      {
+        "text": "दिशा",
+        "normalized": "दिशा",
+        "start": 11.17,
+        "end": 11.453
+      },
+      {
+        "text": "दी।",
+        "normalized": "दी",
+        "start": 11.453,
+        "end": 11.735
+      },
+      {
+        "text": "पीढ़ी",
+        "normalized": "पीढ़ी",
+        "start": 12.261,
+        "end": 12.555
+      },
+      {
+        "text": "दर",
+        "normalized": "दर",
+        "start": 12.555,
+        "end": 12.742
+      },
+      {
+        "text": "पीढ़ी",
+        "normalized": "पीढ़ी",
+        "start": 12.764,
+        "end": 13.079
+      },
+      {
+        "text": "लोग",
+        "normalized": "लोग",
+        "start": 13.079,
+        "end": 13.451
+      },
+      {
+        "text": "उन",
+        "normalized": "उन",
+        "start": 13.457,
+        "end": 13.649
+      },
+      {
+        "text": "जड़ों",
+        "normalized": "जड़ों",
+        "start": 13.653,
+        "end": 13.971
+      },
+      {
+        "text": "को",
+        "normalized": "को",
+        "start": 13.992,
+        "end": 14.252
+      },
+      {
+        "text": "आपस",
+        "normalized": "आपस",
+        "start": 14.252,
+        "end": 14.677
+      },
+      {
+        "text": "में",
+        "normalized": "में",
+        "start": 14.726,
+        "end": 14.811
+      },
+      {
+        "text": "बुनते",
+        "normalized": "बुनते",
+        "start": 14.817,
+        "end": 15.12
+      },
+      {
+        "text": "रहे।",
+        "normalized": "रहे",
+        "start": 15.125,
+        "end": 15.435
+      },
+      {
+        "text": "समय",
+        "normalized": "समय",
+        "start": 15.9,
+        "end": 16.221
+      },
+      {
+        "text": "के",
+        "normalized": "के",
+        "start": 16.244,
+        "end": 16.33
+      },
+      {
+        "text": "साथ",
+        "normalized": "साथ",
+        "start": 16.332,
+        "end": 16.738
+      },
+      {
+        "text": "पुल",
+        "normalized": "पुल",
+        "start": 16.785,
+        "end": 17.085
+      },
+      {
+        "text": "और",
+        "normalized": "और",
+        "start": 17.12,
+        "end": 17.496
+      },
+      {
+        "text": "भी",
+        "normalized": "भी",
+        "start": 17.498,
+        "end": 17.678
+      },
+      {
+        "text": "मज़बूत",
+        "normalized": "मज़बूत",
+        "start": 17.678,
+        "end": 18.099
+      },
+      {
+        "text": "होता",
+        "normalized": "होता",
+        "start": 18.099,
+        "end": 18.345
+      },
+      {
+        "text": "गया।",
+        "normalized": "गया",
+        "start": 18.345,
+        "end": 18.698
+      },
+      {
+        "text": "एक",
+        "normalized": "एक",
+        "start": 19.191,
+        "end": 19.37
+      },
+      {
+        "text": "गाँव",
+        "normalized": "गाँव",
+        "start": 19.37,
+        "end": 19.676
+      },
+      {
+        "text": "में",
+        "normalized": "में",
+        "start": 19.676,
+        "end": 19.803
+      },
+      {
+        "text": "तो",
+        "normalized": "तो",
+        "start": 19.831,
+        "end": 19.952
+      },
+      {
+        "text": "ऐसे",
+        "normalized": "ऐसे",
+        "start": 19.967,
+        "end": 20.368
+      },
+      {
+        "text": "दो",
+        "normalized": "दो",
+        "start": 20.368,
+        "end": 20.744
+      },
+      {
+        "text": "पुल",
+        "normalized": "पुल",
+        "start": 20.816,
+        "end": 21.165
+      },
+      {
+        "text": "एक",
+        "normalized": "एक",
+        "start": 21.351,
+        "end": 21.633
+      },
+      {
+        "text": "के",
+        "normalized": "के",
+        "start": 21.686,
+        "end": 21.769
+      },
+      {
+        "text": "ऊपर",
+        "normalized": "ऊपर",
+        "start": 21.769,
+        "end": 22.091
+      },
+      {
+        "text": "एक",
+        "normalized": "एक",
+        "start": 22.091,
+        "end": 22.275
+      },
+      {
+        "text": "हैं।",
+        "normalized": "हैं",
+        "start": 22.276,
+        "end": 22.571
+      },
+      {
+        "text": "यह",
+        "normalized": "यह",
+        "start": 23.026,
+        "end": 23.212
+      },
+      {
+        "text": "कमाल",
+        "normalized": "कमाल",
+        "start": 23.22,
+        "end": 23.692
+      },
+      {
+        "text": "इंसान",
+        "normalized": "इंसान",
+        "start": 23.693,
+        "end": 24.348
+      },
+      {
+        "text": "और",
+        "normalized": "और",
+        "start": 24.348,
+        "end": 24.563
+      },
+      {
+        "text": "प्रकृति",
+        "normalized": "प्रकृति",
+        "start": 24.596,
+        "end": 24.977
+      },
+      {
+        "text": "ने",
+        "normalized": "ने",
+        "start": 24.977,
+        "end": 25.072
+      },
+      {
+        "text": "मिलकर",
+        "normalized": "मिलकर",
+        "start": 25.091,
+        "end": 25.45
+      },
+      {
+        "text": "किया।",
+        "normalized": "किया",
+        "start": 25.451,
+        "end": 25.788
+      }
+    ],
+    "alignment": {
+      "metrics": {
+        "wer": 0.0137,
+        "wer_percent": 1.37,
+        "accuracy_percent": 98.63,
+        "reference_words": 73,
+        "observed_words": 73,
+        "matches": 72,
+        "substitutions": 1,
+        "deletions": 0,
+        "insertions": 0,
+        "edit_distance": 1
+      },
+      "items": [
+        {
+          "status": "matched",
+          "intended": "सोचो,",
+          "observed": "सोचो,",
+          "intended_normalized": "सोचो",
+          "observed_normalized": "सोचो",
+          "start": 0.074,
+          "end": 0.6,
+          "nearest_spoken_anchor": 0.074,
+          "ref_index": 0,
+          "hyp_index": 0,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "एक",
+          "observed": "एक",
+          "intended_normalized": "एक",
+          "observed_normalized": "एक",
+          "start": 0.885,
+          "end": 1.135,
+          "nearest_spoken_anchor": 0.885,
+          "ref_index": 1,
+          "hyp_index": 1,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "ऐसा",
+          "observed": "ऐसा",
+          "intended_normalized": "ऐसा",
+          "observed_normalized": "ऐसा",
+          "start": 1.135,
+          "end": 1.544,
+          "nearest_spoken_anchor": 1.135,
+          "ref_index": 2,
+          "hyp_index": 2,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पुल",
+          "observed": "पुल",
+          "intended_normalized": "पुल",
+          "observed_normalized": "पुल",
+          "start": 1.564,
+          "end": 1.791,
+          "nearest_spoken_anchor": 1.564,
+          "ref_index": 3,
+          "hyp_index": 3,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "जो",
+          "observed": "जो",
+          "intended_normalized": "जो",
+          "observed_normalized": "जो",
+          "start": 1.793,
+          "end": 1.938,
+          "nearest_spoken_anchor": 1.793,
+          "ref_index": 4,
+          "hyp_index": 4,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "बनाया",
+          "observed": "बनाया",
+          "intended_normalized": "बनाया",
+          "observed_normalized": "बनाया",
+          "start": 1.938,
+          "end": 2.317,
+          "nearest_spoken_anchor": 1.938,
+          "ref_index": 5,
+          "hyp_index": 5,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "नहीं",
+          "observed": "नहीं",
+          "intended_normalized": "नहीं",
+          "observed_normalized": "नहीं",
+          "start": 2.329,
+          "end": 2.537,
+          "nearest_spoken_anchor": 2.329,
+          "ref_index": 6,
+          "hyp_index": 6,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "गया,",
+          "observed": "गया,",
+          "intended_normalized": "गया",
+          "observed_normalized": "गया",
+          "start": 2.556,
+          "end": 2.912,
+          "nearest_spoken_anchor": 2.556,
+          "ref_index": 7,
+          "hyp_index": 7,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "बल्कि",
+          "observed": "बल्कि",
+          "intended_normalized": "बल्कि",
+          "observed_normalized": "बल्कि",
+          "start": 3.082,
+          "end": 3.452,
+          "nearest_spoken_anchor": 3.082,
+          "ref_index": 8,
+          "hyp_index": 8,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "उगाया",
+          "observed": "उगाया",
+          "intended_normalized": "उगाया",
+          "observed_normalized": "उगाया",
+          "start": 3.495,
+          "end": 3.89,
+          "nearest_spoken_anchor": 3.495,
+          "ref_index": 9,
+          "hyp_index": 9,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "गया।",
+          "observed": "गया।",
+          "intended_normalized": "गया",
+          "observed_normalized": "गया",
+          "start": 3.893,
+          "end": 4.239,
+          "nearest_spoken_anchor": 3.893,
+          "ref_index": 10,
+          "hyp_index": 10,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "मेघालय",
+          "observed": "मेघालय",
+          "intended_normalized": "मेघालय",
+          "observed_normalized": "मेघालय",
+          "start": 4.713,
+          "end": 5.198,
+          "nearest_spoken_anchor": 4.713,
+          "ref_index": 11,
+          "hyp_index": 11,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "में",
+          "observed": "में",
+          "intended_normalized": "में",
+          "observed_normalized": "में",
+          "start": 5.198,
+          "end": 5.314,
+          "nearest_spoken_anchor": 5.198,
+          "ref_index": 12,
+          "hyp_index": 12,
+          "is_potential_issue": false
+        },
+        {
+          "status": "changed",
+          "intended": "नदियाँ",
+          "observed": "नदियां",
+          "intended_normalized": "नदियाँ",
+          "observed_normalized": "नदियां",
+          "start": 5.314,
+          "end": 5.712,
+          "nearest_spoken_anchor": 5.314,
+          "ref_index": 13,
+          "hyp_index": 13,
+          "is_potential_issue": true
+        },
+        {
+          "status": "matched",
+          "intended": "तेज़",
+          "observed": "तेज़",
+          "intended_normalized": "तेज़",
+          "observed_normalized": "तेज़",
+          "start": 5.746,
+          "end": 6.039,
+          "nearest_spoken_anchor": 5.746,
+          "ref_index": 14,
+          "hyp_index": 14,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "बहती",
+          "observed": "बहती",
+          "intended_normalized": "बहती",
+          "observed_normalized": "बहती",
+          "start": 6.039,
+          "end": 6.339,
+          "nearest_spoken_anchor": 6.039,
+          "ref_index": 15,
+          "hyp_index": 15,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "हैं।",
+          "observed": "हैं।",
+          "intended_normalized": "हैं",
+          "observed_normalized": "हैं",
+          "start": 6.339,
+          "end": 6.603,
+          "nearest_spoken_anchor": 6.339,
+          "ref_index": 16,
+          "hyp_index": 16,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "खासी",
+          "observed": "खासी",
+          "intended_normalized": "खासी",
+          "observed_normalized": "खासी",
+          "start": 7.048,
+          "end": 7.393,
+          "nearest_spoken_anchor": 7.048,
+          "ref_index": 17,
+          "hyp_index": 17,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "समुदाय",
+          "observed": "समुदाय",
+          "intended_normalized": "समुदाय",
+          "observed_normalized": "समुदाय",
+          "start": 7.393,
+          "end": 7.818,
+          "nearest_spoken_anchor": 7.393,
+          "ref_index": 18,
+          "hyp_index": 18,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "ने",
+          "observed": "ने",
+          "intended_normalized": "ने",
+          "observed_normalized": "ने",
+          "start": 7.818,
+          "end": 8.083,
+          "nearest_spoken_anchor": 7.818,
+          "ref_index": 19,
+          "hyp_index": 19,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "रबर",
+          "observed": "रबर",
+          "intended_normalized": "रबर",
+          "observed_normalized": "रबर",
+          "start": 8.083,
+          "end": 8.418,
+          "nearest_spoken_anchor": 8.083,
+          "ref_index": 20,
+          "hyp_index": 20,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "के",
+          "observed": "के",
+          "intended_normalized": "के",
+          "observed_normalized": "के",
+          "start": 8.436,
+          "end": 8.577,
+          "nearest_spoken_anchor": 8.436,
+          "ref_index": 21,
+          "hyp_index": 21,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पेड़ों",
+          "observed": "पेड़ों",
+          "intended_normalized": "पेड़ों",
+          "observed_normalized": "पेड़ों",
+          "start": 8.585,
+          "end": 8.878,
+          "nearest_spoken_anchor": 8.585,
+          "ref_index": 22,
+          "hyp_index": 22,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "की",
+          "observed": "की",
+          "intended_normalized": "की",
+          "observed_normalized": "की",
+          "start": 8.893,
+          "end": 9.012,
+          "nearest_spoken_anchor": 8.893,
+          "ref_index": 23,
+          "hyp_index": 23,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "जड़ों",
+          "observed": "जड़ों",
+          "intended_normalized": "जड़ों",
+          "observed_normalized": "जड़ों",
+          "start": 9.031,
+          "end": 9.357,
+          "nearest_spoken_anchor": 9.031,
+          "ref_index": 24,
+          "hyp_index": 24,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "को",
+          "observed": "को",
+          "intended_normalized": "को",
+          "observed_normalized": "को",
+          "start": 9.371,
+          "end": 9.651,
+          "nearest_spoken_anchor": 9.371,
+          "ref_index": 25,
+          "hyp_index": 25,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "नदी",
+          "observed": "नदी",
+          "intended_normalized": "नदी",
+          "observed_normalized": "नदी",
+          "start": 9.78,
+          "end": 10.177,
+          "nearest_spoken_anchor": 9.78,
+          "ref_index": 26,
+          "hyp_index": 26,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "के",
+          "observed": "के",
+          "intended_normalized": "के",
+          "observed_normalized": "के",
+          "start": 10.199,
+          "end": 10.361,
+          "nearest_spoken_anchor": 10.199,
+          "ref_index": 27,
+          "hyp_index": 27,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पार",
+          "observed": "पार",
+          "intended_normalized": "पार",
+          "observed_normalized": "पार",
+          "start": 10.374,
+          "end": 10.668,
+          "nearest_spoken_anchor": 10.374,
+          "ref_index": 28,
+          "hyp_index": 28,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "बढ़ने",
+          "observed": "बढ़ने",
+          "intended_normalized": "बढ़ने",
+          "observed_normalized": "बढ़ने",
+          "start": 10.668,
+          "end": 11.041,
+          "nearest_spoken_anchor": 10.668,
+          "ref_index": 29,
+          "hyp_index": 29,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "की",
+          "observed": "की",
+          "intended_normalized": "की",
+          "observed_normalized": "की",
+          "start": 11.064,
+          "end": 11.144,
+          "nearest_spoken_anchor": 11.064,
+          "ref_index": 30,
+          "hyp_index": 30,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "दिशा",
+          "observed": "दिशा",
+          "intended_normalized": "दिशा",
+          "observed_normalized": "दिशा",
+          "start": 11.17,
+          "end": 11.453,
+          "nearest_spoken_anchor": 11.17,
+          "ref_index": 31,
+          "hyp_index": 31,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "दी।",
+          "observed": "दी।",
+          "intended_normalized": "दी",
+          "observed_normalized": "दी",
+          "start": 11.453,
+          "end": 11.735,
+          "nearest_spoken_anchor": 11.453,
+          "ref_index": 32,
+          "hyp_index": 32,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पीढ़ी",
+          "observed": "पीढ़ी",
+          "intended_normalized": "पीढ़ी",
+          "observed_normalized": "पीढ़ी",
+          "start": 12.261,
+          "end": 12.555,
+          "nearest_spoken_anchor": 12.261,
+          "ref_index": 33,
+          "hyp_index": 33,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "दर",
+          "observed": "दर",
+          "intended_normalized": "दर",
+          "observed_normalized": "दर",
+          "start": 12.555,
+          "end": 12.742,
+          "nearest_spoken_anchor": 12.555,
+          "ref_index": 34,
+          "hyp_index": 34,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पीढ़ी",
+          "observed": "पीढ़ी",
+          "intended_normalized": "पीढ़ी",
+          "observed_normalized": "पीढ़ी",
+          "start": 12.764,
+          "end": 13.079,
+          "nearest_spoken_anchor": 12.764,
+          "ref_index": 35,
+          "hyp_index": 35,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "लोग",
+          "observed": "लोग",
+          "intended_normalized": "लोग",
+          "observed_normalized": "लोग",
+          "start": 13.079,
+          "end": 13.451,
+          "nearest_spoken_anchor": 13.079,
+          "ref_index": 36,
+          "hyp_index": 36,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "उन",
+          "observed": "उन",
+          "intended_normalized": "उन",
+          "observed_normalized": "उन",
+          "start": 13.457,
+          "end": 13.649,
+          "nearest_spoken_anchor": 13.457,
+          "ref_index": 37,
+          "hyp_index": 37,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "जड़ों",
+          "observed": "जड़ों",
+          "intended_normalized": "जड़ों",
+          "observed_normalized": "जड़ों",
+          "start": 13.653,
+          "end": 13.971,
+          "nearest_spoken_anchor": 13.653,
+          "ref_index": 38,
+          "hyp_index": 38,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "को",
+          "observed": "को",
+          "intended_normalized": "को",
+          "observed_normalized": "को",
+          "start": 13.992,
+          "end": 14.252,
+          "nearest_spoken_anchor": 13.992,
+          "ref_index": 39,
+          "hyp_index": 39,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "आपस",
+          "observed": "आपस",
+          "intended_normalized": "आपस",
+          "observed_normalized": "आपस",
+          "start": 14.252,
+          "end": 14.677,
+          "nearest_spoken_anchor": 14.252,
+          "ref_index": 40,
+          "hyp_index": 40,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "में",
+          "observed": "में",
+          "intended_normalized": "में",
+          "observed_normalized": "में",
+          "start": 14.726,
+          "end": 14.811,
+          "nearest_spoken_anchor": 14.726,
+          "ref_index": 41,
+          "hyp_index": 41,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "बुनते",
+          "observed": "बुनते",
+          "intended_normalized": "बुनते",
+          "observed_normalized": "बुनते",
+          "start": 14.817,
+          "end": 15.12,
+          "nearest_spoken_anchor": 14.817,
+          "ref_index": 42,
+          "hyp_index": 42,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "रहे।",
+          "observed": "रहे।",
+          "intended_normalized": "रहे",
+          "observed_normalized": "रहे",
+          "start": 15.125,
+          "end": 15.435,
+          "nearest_spoken_anchor": 15.125,
+          "ref_index": 43,
+          "hyp_index": 43,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "समय",
+          "observed": "समय",
+          "intended_normalized": "समय",
+          "observed_normalized": "समय",
+          "start": 15.9,
+          "end": 16.221,
+          "nearest_spoken_anchor": 15.9,
+          "ref_index": 44,
+          "hyp_index": 44,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "के",
+          "observed": "के",
+          "intended_normalized": "के",
+          "observed_normalized": "के",
+          "start": 16.244,
+          "end": 16.33,
+          "nearest_spoken_anchor": 16.244,
+          "ref_index": 45,
+          "hyp_index": 45,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "साथ",
+          "observed": "साथ",
+          "intended_normalized": "साथ",
+          "observed_normalized": "साथ",
+          "start": 16.332,
+          "end": 16.738,
+          "nearest_spoken_anchor": 16.332,
+          "ref_index": 46,
+          "hyp_index": 46,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पुल",
+          "observed": "पुल",
+          "intended_normalized": "पुल",
+          "observed_normalized": "पुल",
+          "start": 16.785,
+          "end": 17.085,
+          "nearest_spoken_anchor": 16.785,
+          "ref_index": 47,
+          "hyp_index": 47,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "और",
+          "observed": "और",
+          "intended_normalized": "और",
+          "observed_normalized": "और",
+          "start": 17.12,
+          "end": 17.496,
+          "nearest_spoken_anchor": 17.12,
+          "ref_index": 48,
+          "hyp_index": 48,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "भी",
+          "observed": "भी",
+          "intended_normalized": "भी",
+          "observed_normalized": "भी",
+          "start": 17.498,
+          "end": 17.678,
+          "nearest_spoken_anchor": 17.498,
+          "ref_index": 49,
+          "hyp_index": 49,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "मज़बूत",
+          "observed": "मज़बूत",
+          "intended_normalized": "मज़बूत",
+          "observed_normalized": "मज़बूत",
+          "start": 17.678,
+          "end": 18.099,
+          "nearest_spoken_anchor": 17.678,
+          "ref_index": 50,
+          "hyp_index": 50,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "होता",
+          "observed": "होता",
+          "intended_normalized": "होता",
+          "observed_normalized": "होता",
+          "start": 18.099,
+          "end": 18.345,
+          "nearest_spoken_anchor": 18.099,
+          "ref_index": 51,
+          "hyp_index": 51,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "गया।",
+          "observed": "गया।",
+          "intended_normalized": "गया",
+          "observed_normalized": "गया",
+          "start": 18.345,
+          "end": 18.698,
+          "nearest_spoken_anchor": 18.345,
+          "ref_index": 52,
+          "hyp_index": 52,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "एक",
+          "observed": "एक",
+          "intended_normalized": "एक",
+          "observed_normalized": "एक",
+          "start": 19.191,
+          "end": 19.37,
+          "nearest_spoken_anchor": 19.191,
+          "ref_index": 53,
+          "hyp_index": 53,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "गाँव",
+          "observed": "गाँव",
+          "intended_normalized": "गाँव",
+          "observed_normalized": "गाँव",
+          "start": 19.37,
+          "end": 19.676,
+          "nearest_spoken_anchor": 19.37,
+          "ref_index": 54,
+          "hyp_index": 54,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "में",
+          "observed": "में",
+          "intended_normalized": "में",
+          "observed_normalized": "में",
+          "start": 19.676,
+          "end": 19.803,
+          "nearest_spoken_anchor": 19.676,
+          "ref_index": 55,
+          "hyp_index": 55,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "तो",
+          "observed": "तो",
+          "intended_normalized": "तो",
+          "observed_normalized": "तो",
+          "start": 19.831,
+          "end": 19.952,
+          "nearest_spoken_anchor": 19.831,
+          "ref_index": 56,
+          "hyp_index": 56,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "ऐसे",
+          "observed": "ऐसे",
+          "intended_normalized": "ऐसे",
+          "observed_normalized": "ऐसे",
+          "start": 19.967,
+          "end": 20.368,
+          "nearest_spoken_anchor": 19.967,
+          "ref_index": 57,
+          "hyp_index": 57,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "दो",
+          "observed": "दो",
+          "intended_normalized": "दो",
+          "observed_normalized": "दो",
+          "start": 20.368,
+          "end": 20.744,
+          "nearest_spoken_anchor": 20.368,
+          "ref_index": 58,
+          "hyp_index": 58,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "पुल",
+          "observed": "पुल",
+          "intended_normalized": "पुल",
+          "observed_normalized": "पुल",
+          "start": 20.816,
+          "end": 21.165,
+          "nearest_spoken_anchor": 20.816,
+          "ref_index": 59,
+          "hyp_index": 59,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "एक",
+          "observed": "एक",
+          "intended_normalized": "एक",
+          "observed_normalized": "एक",
+          "start": 21.351,
+          "end": 21.633,
+          "nearest_spoken_anchor": 21.351,
+          "ref_index": 60,
+          "hyp_index": 60,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "के",
+          "observed": "के",
+          "intended_normalized": "के",
+          "observed_normalized": "के",
+          "start": 21.686,
+          "end": 21.769,
+          "nearest_spoken_anchor": 21.686,
+          "ref_index": 61,
+          "hyp_index": 61,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "ऊपर",
+          "observed": "ऊपर",
+          "intended_normalized": "ऊपर",
+          "observed_normalized": "ऊपर",
+          "start": 21.769,
+          "end": 22.091,
+          "nearest_spoken_anchor": 21.769,
+          "ref_index": 62,
+          "hyp_index": 62,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "एक",
+          "observed": "एक",
+          "intended_normalized": "एक",
+          "observed_normalized": "एक",
+          "start": 22.091,
+          "end": 22.275,
+          "nearest_spoken_anchor": 22.091,
+          "ref_index": 63,
+          "hyp_index": 63,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "हैं।",
+          "observed": "हैं।",
+          "intended_normalized": "हैं",
+          "observed_normalized": "हैं",
+          "start": 22.276,
+          "end": 22.571,
+          "nearest_spoken_anchor": 22.276,
+          "ref_index": 64,
+          "hyp_index": 64,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "यह",
+          "observed": "यह",
+          "intended_normalized": "यह",
+          "observed_normalized": "यह",
+          "start": 23.026,
+          "end": 23.212,
+          "nearest_spoken_anchor": 23.026,
+          "ref_index": 65,
+          "hyp_index": 65,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "कमाल",
+          "observed": "कमाल",
+          "intended_normalized": "कमाल",
+          "observed_normalized": "कमाल",
+          "start": 23.22,
+          "end": 23.692,
+          "nearest_spoken_anchor": 23.22,
+          "ref_index": 66,
+          "hyp_index": 66,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "इंसान",
+          "observed": "इंसान",
+          "intended_normalized": "इंसान",
+          "observed_normalized": "इंसान",
+          "start": 23.693,
+          "end": 24.348,
+          "nearest_spoken_anchor": 23.693,
+          "ref_index": 67,
+          "hyp_index": 67,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "और",
+          "observed": "और",
+          "intended_normalized": "और",
+          "observed_normalized": "और",
+          "start": 24.348,
+          "end": 24.563,
+          "nearest_spoken_anchor": 24.348,
+          "ref_index": 68,
+          "hyp_index": 68,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "प्रकृति",
+          "observed": "प्रकृति",
+          "intended_normalized": "प्रकृति",
+          "observed_normalized": "प्रकृति",
+          "start": 24.596,
+          "end": 24.977,
+          "nearest_spoken_anchor": 24.596,
+          "ref_index": 69,
+          "hyp_index": 69,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "ने",
+          "observed": "ने",
+          "intended_normalized": "ने",
+          "observed_normalized": "ने",
+          "start": 24.977,
+          "end": 25.072,
+          "nearest_spoken_anchor": 24.977,
+          "ref_index": 70,
+          "hyp_index": 70,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "मिलकर",
+          "observed": "मिलकर",
+          "intended_normalized": "मिलकर",
+          "observed_normalized": "मिलकर",
+          "start": 25.091,
+          "end": 25.45,
+          "nearest_spoken_anchor": 25.091,
+          "ref_index": 71,
+          "hyp_index": 71,
+          "is_potential_issue": false
+        },
+        {
+          "status": "matched",
+          "intended": "किया।",
+          "observed": "किया।",
+          "intended_normalized": "किया",
+          "observed_normalized": "किया",
+          "start": 25.451,
+          "end": 25.788,
+          "nearest_spoken_anchor": 25.451,
+          "ref_index": 72,
+          "hyp_index": 72,
+          "is_potential_issue": false
+        }
+      ],
+      "potential_issues": [
+        {
+          "status": "changed",
+          "intended": "नदियाँ",
+          "observed": "नदियां",
+          "intended_normalized": "नदियाँ",
+          "observed_normalized": "नदियां",
+          "start": 5.314,
+          "end": 5.712,
+          "nearest_spoken_anchor": 5.314,
+          "ref_index": 13,
+          "hyp_index": 13,
+          "is_potential_issue": true
+        }
+      ],
+      "caution_note": "Potential mismatch only — review the audio clip before treating this as a pronunciation error (differences can come from wording changes, Hinglish spelling, or transcription uncertainty)."
+    },
+    "srt_text": "1\n00:00:00,074 --> 00:00:02,912\nसोचो, एक ऐसा पुल जो बनाया नहीं गया,\n\n2\n00:00:03,082 --> 00:00:04,239\nबल्कि उगाया गया।\n\n3\n00:00:04,713 --> 00:00:06,603\nमेघालय में नदियां तेज़ बहती हैं।\n\n4\n00:00:07,048 --> 00:00:09,357\nखासी समुदाय ने रबर के पेड़ों की जड़ों\n\n5\n00:00:09,371 --> 00:00:11,735\nको नदी के पार बढ़ने की दिशा दी।\n\n6\n00:00:12,261 --> 00:00:14,677\nपीढ़ी दर पीढ़ी लोग उन जड़ों को आपस\n\n7\n00:00:14,726 --> 00:00:15,435\nमें बुनते रहे।\n\n8\n00:00:15,900 --> 00:00:18,345\nसमय के साथ पुल और भी मज़बूत होता\n\n9\n00:00:18,345 --> 00:00:21,165\nगया। एक गाँव में तो ऐसे दो पुल\n\n10\n00:00:21,351 --> 00:00:22,571\nएक के ऊपर एक हैं।\n\n11\n00:00:23,026 --> 00:00:25,788\nयह कमाल इंसान और प्रकृति ने मिलकर किया।\n"
+  },
+  "review": {
+    "model": "sarvam-105b",
+    "request_id": "20261225_69091708-1a86-47f5-abfb-d18f8e0a2951",
+    "reviews": [
+      {
+        "issue_index": 0,
+        "status": "changed",
+        "intended": "नदियाँ",
+        "observed": "नदियां",
+        "start": 5.314,
+        "end": 5.712,
+        "nearest_spoken_anchor": 5.314,
+        "category": "orthographic_variant",
+        "hindi_explanation": "नदियाँ और नदियां दोनों का उच्चारण एक जैसा है; यह केवल मात्रा और अनुस्वार/चंद्रबिंदु की वर्तनी का अंतर है।",
+        "suggested_caption_text": "नदियाँ",
+        "confidence": 0.95,
+        "confidence_label": "high",
+        "uncertainty_note": "ASR अकेले उच्चारण की गलती साबित नहीं कर सकता, कृपया ऑडियो सुनकर पुष्टि करें।",
+        "can_apply_to_timed_caption": true
+      }
+    ],
+    "skipped_reason": null
+  }
+}

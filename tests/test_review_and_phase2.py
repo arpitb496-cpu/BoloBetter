@@ -412,3 +412,46 @@ def test_review_prompt_uses_plain_text_input_and_unrelated_output_example():
     # Ensure input mismatches are plain text, not JSON lines that the model could echo
     assert '"start_seconds":' not in user_msg
     assert '"local_context":' not in user_msg
+
+
+def test_recorded_meghalaya_demo_loads_without_api_calls_and_supports_decisions():
+    def fail_if_called():
+        raise AssertionError("Recorded demo must not instantiate or call SarvamAI")
+
+    app = create_app(client_factory=fail_if_called)
+    client_a = TestClient(app)
+    client_b = TestClient(app)
+
+    demo_res = client_a.post("/api/demo/meghalaya")
+    assert demo_res.status_code == 200
+    body = demo_res.json()
+    assert body["is_recorded_demo"] is True
+    assert "Recorded Demo" in body["demo_label"]
+    assert body["analysis"]["audio_filename"] == "meghalaya_sample.wav"
+    assert body["analysis"]["alignment"]["metrics"]["wer_percent"] == 1.37
+    assert body["review"]["reviews"][0]["category"] == "orthographic_variant"
+    assert body["review"]["reviews"][0]["suggested_caption_text"] == "नदियाँ"
+
+    # Public sample audio is playable via session audio endpoint
+    audio_res = client_a.get("/api/session/audio")
+    assert audio_res.status_code == 200
+    assert audio_res.headers["content-type"].startswith("audio/wav")
+    assert len(audio_res.content) > 1000
+
+    # Cross-session isolation remains intact
+    assert client_b.get("/api/session/state").status_code == 404
+    assert client_b.get("/api/session/audio").status_code == 404
+
+    # Accept & Reject work interactively without calling Sarvam API
+    accept_res = client_a.post("/api/decisions", json={"issue_index": 0, "decision": "accepted"})
+    assert accept_res.status_code == 200
+    assert (
+        "3\n00:00:04,713 --> 00:00:06,603\nमेघालय में नदियाँ तेज़ बहती हैं।"
+        in accept_res.json()["corrected_srt"]["srt_text"]
+    )
+    reject_res = client_a.post("/api/decisions", json={"issue_index": 0, "decision": "rejected"})
+    assert reject_res.status_code == 200
+    assert (
+        "3\n00:00:04,713 --> 00:00:06,603\nमेघालय में नदियां तेज़ बहती हैं।"
+        in reject_res.json()["corrected_srt"]["srt_text"]
+    )

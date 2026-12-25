@@ -29,6 +29,8 @@ class SessionData:
     review_model: Optional[str] = None
     review_request_id: Optional[str] = None
     review_skipped_reason: Optional[str] = None
+    is_recorded_demo: bool = False
+    demo_label: Optional[str] = None
     decisions: Dict[int, DecisionStatus] = field(default_factory=dict)
 
 
@@ -102,7 +104,37 @@ class SessionStore:
             record.review_model = None
             record.review_request_id = None
             record.review_skipped_reason = None
+            record.is_recorded_demo = False
+            record.demo_label = None
             record.decisions = {}
+        return record
+
+    def save_recorded_demo(
+        self,
+        session_id: Optional[str],
+        *,
+        demo_label: str,
+        analysis: TranscriptionAnalysis,
+        audio_bytes: bytes,
+        audio_content_type: str,
+        reviews: List[MismatchReviewItem],
+        model: str,
+        request_id: Optional[str],
+    ) -> SessionData:
+        """Load pre-saved recorded demo data strictly into one caller's session."""
+        record = self.get_or_create(session_id)
+        with self._lock:
+            record.updated_at = time.monotonic()
+            record.analysis = analysis
+            record.audio_bytes = audio_bytes
+            record.audio_content_type = audio_content_type
+            record.reviews = reviews
+            record.review_model = model
+            record.review_request_id = request_id
+            record.review_skipped_reason = None
+            record.is_recorded_demo = True
+            record.demo_label = demo_label
+            record.decisions = {item.issue_index: "pending" for item in reviews}
         return record
 
     def save_reviews(

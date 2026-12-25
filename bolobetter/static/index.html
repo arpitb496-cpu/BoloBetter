@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BoloBetter AI — Hindi Script &amp; Narration Check</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -20,6 +21,7 @@
       </div>
       <div class="topbar-actions">
         <div id="health-pill" class="health-pill" aria-live="polite">Checking backend…</div>
+        <button id="load-demo-btn" type="button" class="btn-secondary">Load Recorded Demo (No API Call)</button>
         <button id="clear-session-btn" type="button" class="btn-secondary hidden">Clear Session</button>
       </div>
     </header>
@@ -87,7 +89,7 @@
                     <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
                   </div>
                 </div>
-                <audio id="audio-player" controls preload="metadata"></audio>
+                <audio id="audio-player" controls preload="auto"></audio>
                 <div id="now-playing-word" class="now-playing">Select an audio file to preview playback.</div>
               </div>
 
@@ -104,6 +106,13 @@
       </section>
 
       <section id="results-section" class="results-stack hidden" aria-label="Alignment results">
+        <div id="demo-banner" class="alert alert-demo hidden" role="status">
+          <span class="demo-tag">RECORDED DEMO</span>
+          <span id="demo-banner-text">
+            Pre-saved real Saaras v4 + Sarvam 105B outputs loaded on public sample audio (0 new API calls).
+          </span>
+        </div>
+
         <div id="caution-banner" class="alert alert-caution" role="note">
           <strong>Potential mismatches only:</strong>
           <span id="caution-text">

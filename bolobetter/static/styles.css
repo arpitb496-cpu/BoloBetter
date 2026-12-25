@@ -321,6 +321,27 @@ select:focus {
   color: #78350f;
 }
 
+.alert-demo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--ortho-bg);
+  border: 1px solid var(--ortho-border);
+  color: var(--ortho-text);
+}
+
+.demo-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #0e7490;
+  color: #ffffff;
+}
+
 .hidden {
   display: none !important;
 }

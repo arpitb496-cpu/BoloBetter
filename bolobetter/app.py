@@ -14,6 +14,7 @@ from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from .audio import AudioValidationError, MAX_AUDIO_SECONDS, validate_audio_bytes
+from .demo import load_meghalaya_recorded_demo
 from .errors import format_safe_sarvam_error
 from .review import (
     ModelReviewValidationError,
@@ -87,6 +88,8 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
         }
 
     return {
+        "is_recorded_demo": record.is_recorded_demo,
+        "demo_label": record.demo_label,
         "analysis": record.analysis.to_dict(),
         "review": review_payload,
         "decisions": {str(k): v for k, v in record.decisions.items()},
@@ -200,10 +203,73 @@ def create_app(
         record = _require_session_analysis(request, store)
         if record.audio_bytes is None or record.audio_content_type is None:
             raise HTTPException(status_code=404, detail="No audio available in this session.")
+
+        data = record.audio_bytes
+        total = len(data)
+        range_header = request.headers.get("range")
+        base_headers = {
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "no-store",
+        }
+
+        if not range_header:
+            return Response(
+                content=data,
+                media_type=record.audio_content_type,
+                headers={**base_headers, "Content-Length": str(total)},
+            )
+
+        if not range_header.startswith("bytes="):
+            raise HTTPException(
+                status_code=416,
+                detail="Invalid Range unit.",
+                headers={"Content-Range": f"bytes */{total}"},
+            )
+
+        byte_spec = range_header[6:].split(",", 1)[0].strip()
+        if "-" not in byte_spec:
+            raise HTTPException(
+                status_code=416,
+                detail="Malformed Range header.",
+                headers={"Content-Range": f"bytes */{total}"},
+            )
+
+        start_str, end_str = byte_spec.split("-", 1)
+        try:
+            if start_str == "":
+                suffix_len = int(end_str)
+                if suffix_len <= 0:
+                    raise ValueError
+                start = max(0, total - suffix_len)
+                end = total - 1
+            else:
+                start = int(start_str)
+                end = int(end_str) if end_str else total - 1
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=416,
+                detail="Malformed byte range.",
+                headers={"Content-Range": f"bytes */{total}"},
+            ) from exc
+
+        if start < 0 or end < start or start >= total:
+            raise HTTPException(
+                status_code=416,
+                detail="Requested range not satisfiable.",
+                headers={"Content-Range": f"bytes */{total}"},
+            )
+
+        end = min(end, total - 1)
+        chunk = data[start : end + 1]
         return Response(
-            content=record.audio_bytes,
+            content=chunk,
+            status_code=206,
             media_type=record.audio_content_type,
-            headers={"Cache-Control": "no-store"},
+            headers={
+                **base_headers,
+                "Content-Range": f"bytes {start}-{end}/{total}",
+                "Content-Length": str(len(chunk)),
+            },
         )
 
     @app.post("/api/review")
@@ -291,6 +357,26 @@ def create_app(
             },
             headers={"Cache-Control": "no-store"},
         )
+
+    @app.post("/api/demo/meghalaya")
+    async def load_meghalaya_demo(request: Request) -> JSONResponse:
+        bundle = load_meghalaya_recorded_demo()
+        record = store.save_recorded_demo(
+            request.cookies.get(SESSION_COOKIE_NAME),
+            demo_label=bundle.demo_label,
+            analysis=bundle.analysis,
+            audio_bytes=bundle.audio_bytes,
+            audio_content_type=bundle.audio_content_type,
+            reviews=bundle.reviews,
+            model=bundle.review_model,
+            request_id=bundle.review_request_id,
+        )
+        response = JSONResponse(
+            _build_session_state_payload(record),
+            headers={"Cache-Control": "no-store"},
+        )
+        _set_session_cookie(response, record.session_id)
+        return response
 
     @app.delete("/api/session")
     async def clear_session(request: Request) -> JSONResponse:

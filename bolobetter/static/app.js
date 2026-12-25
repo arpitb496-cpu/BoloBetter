@@ -10,9 +10,12 @@ const languageSelect = document.getElementById("language-select");
 const analyzeBtn = document.getElementById("analyze-btn");
 const errorBanner = document.getElementById("error-banner");
 const healthPill = document.getElementById("health-pill");
+const loadDemoBtn = document.getElementById("load-demo-btn");
 const clearSessionBtn = document.getElementById("clear-session-btn");
 
 const resultsSection = document.getElementById("results-section");
+const demoBanner = document.getElementById("demo-banner");
+const demoBannerText = document.getElementById("demo-banner-text");
 const cautionText = document.getElementById("caution-text");
 const metricWer = document.getElementById("metric-wer");
 const metricWerSub = document.getElementById("metric-wer-sub");
@@ -49,6 +52,11 @@ let currentReview = null;
 let currentDecisions = {};
 let currentCorrectedSrt = "";
 let activeSrtTab = "observed";
+let currentIsRecordedDemo = false;
+let activeSeekToken = 0;
+let activeSegmentMonitor = null;
+let activeSegmentBounds = null;
+let isProgrammaticSeek = false;
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -61,6 +69,13 @@ function formatSec(value) {
     return "Untimed";
   }
   return `${Number(value).toFixed(2)}s`;
+}
+
+function formatSecMs(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "Untimed";
+  }
+  return `${Number(value).toFixed(3)}s`;
 }
 
 function showError(message) {
@@ -88,18 +103,173 @@ function updateScriptWordCount() {
   scriptWordCount.textContent = `${words.length} ${words.length === 1 ? "word" : "words"}`;
 }
 
-function seekAndPlay(seconds, label) {
-  if (seconds === null || seconds === undefined || Number.isNaN(seconds) || !audioPlayer.src) {
+function stopSegmentMonitor() {
+  if (activeSegmentMonitor !== null) {
+    cancelAnimationFrame(activeSegmentMonitor);
+    activeSegmentMonitor = null;
+  }
+  activeSegmentBounds = null;
+}
+
+function waitForAudioMetadata(audioEl, timeoutMs = 5000) {
+  if (audioEl.readyState >= 1 && Number.isFinite(audioEl.duration)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      audioEl.removeEventListener("loadedmetadata", onReady);
+      audioEl.removeEventListener("canplay", onReady);
+      audioEl.removeEventListener("error", onError);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("Timed out waiting for audio metadata."));
+    }, timeoutMs);
+    const onReady = () => {
+      if (audioEl.readyState >= 1) {
+        cleanup();
+        resolve();
+      }
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("Failed to load audio metadata."));
+    };
+
+    audioEl.addEventListener("loadedmetadata", onReady);
+    audioEl.addEventListener("canplay", onReady);
+    audioEl.addEventListener("error", onError);
+    if (audioEl.networkState === HTMLMediaElement.NETWORK_EMPTY && audioEl.src) {
+      audioEl.load();
+    }
+  });
+}
+
+function seekAudioExact(audioEl, targetSeconds, timeoutMs = 4000) {
+  const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : targetSeconds;
+  const clamped = Math.max(0, Math.min(Number(targetSeconds), duration));
+  if (!audioEl.seeking && Math.abs(audioEl.currentTime - clamped) <= 0.005) {
+    isProgrammaticSeek = true;
+    audioEl.currentTime = clamped;
+    isProgrammaticSeek = false;
+    return Promise.resolve(audioEl.currentTime);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const cleanup = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      isProgrammaticSeek = false;
+      clearTimeout(timer);
+      audioEl.removeEventListener("seeked", onSeeked);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(audioEl.currentTime);
+    }, timeoutMs);
+    const onSeeked = () => {
+      cleanup();
+      resolve(audioEl.currentTime);
+    };
+    audioEl.addEventListener("seeked", onSeeked);
+    isProgrammaticSeek = true;
+    audioEl.currentTime = clamped;
+  });
+}
+
+function finishBoundedSegment(token, bounds) {
+  if (token !== activeSeekToken || !bounds) {
     return;
   }
-  audioPlayer.currentTime = Math.max(0, Number(seconds));
-  audioPlayer.play().catch(() => {});
-  if (label) {
-    nowPlayingWord.textContent = `Playing near ${formatSec(seconds)} — ${label}`;
+  audioPlayer.pause();
+  if (Math.abs(audioPlayer.currentTime - bounds.end) > 0.02) {
+    isProgrammaticSeek = true;
+    audioPlayer.currentTime = bounds.end;
+    isProgrammaticSeek = false;
+  }
+  stopSegmentMonitor();
+  updateActiveWordHighlight({ preserveStatus: true });
+  nowPlayingWord.textContent = `Paused at ${formatSecMs(bounds.end)} — segment ${formatSecMs(bounds.start)}–${formatSecMs(bounds.end)} finished.`;
+}
+
+async function seekAndPlay(startSeconds, options = {}) {
+  const { label = "", endSeconds = null } = options;
+  if (startSeconds === null || startSeconds === undefined || Number.isNaN(startSeconds) || !audioPlayer.src) {
+    return;
+  }
+
+  const token = ++activeSeekToken;
+  stopSegmentMonitor();
+  audioPlayer.pause();
+
+  try {
+    await waitForAudioMetadata(audioPlayer);
+    if (token !== activeSeekToken) {
+      return;
+    }
+
+    const duration = Number.isFinite(audioPlayer.duration) ? audioPlayer.duration : Number(startSeconds);
+    const targetStart = Math.max(0, Math.min(Number(startSeconds), duration));
+    const targetEnd =
+      endSeconds !== null && endSeconds !== undefined && !Number.isNaN(endSeconds)
+        ? Math.max(0, Math.min(Number(endSeconds), duration))
+        : null;
+
+    await seekAudioExact(audioPlayer, targetStart);
+    if (token !== activeSeekToken) {
+      return;
+    }
+
+    updateActiveWordHighlight({ preserveStatus: true });
+
+    if (targetEnd !== null && targetEnd > targetStart) {
+      const bounds = { start: targetStart, end: targetEnd, label };
+      activeSegmentBounds = bounds;
+      nowPlayingWord.textContent = `Playing segment ${formatSecMs(targetStart)}–${formatSecMs(targetEnd)} — ${label}`;
+
+      const tick = () => {
+        if (token !== activeSeekToken || !activeSegmentBounds) {
+          return;
+        }
+        if (audioPlayer.currentTime >= bounds.end) {
+          finishBoundedSegment(token, bounds);
+          return;
+        }
+        if (!audioPlayer.paused) {
+          activeSegmentMonitor = requestAnimationFrame(tick);
+        }
+      };
+
+      await audioPlayer.play();
+      if (token !== activeSeekToken) {
+        return;
+      }
+      activeSegmentMonitor = requestAnimationFrame(tick);
+    } else {
+      nowPlayingWord.textContent = label
+        ? `Playing from ${formatSecMs(targetStart)} — ${label}`
+        : `Playing from ${formatSecMs(targetStart)}`;
+      await audioPlayer.play();
+    }
+  } catch (err) {
+    if (token === activeSeekToken) {
+      stopSegmentMonitor();
+      nowPlayingWord.textContent =
+        err instanceof Error ? `Playback error: ${err.message}` : "Audio playback failed.";
+    }
   }
 }
 
-function updateActiveWordHighlight() {
+function updateActiveWordHighlight(options = {}) {
+  const { preserveStatus = false } = options;
   const currentTime = audioPlayer.currentTime;
   let activeWordText = null;
 
@@ -107,16 +277,21 @@ function updateActiveWordHighlight() {
     const isActive =
       entry.start !== null &&
       entry.end !== null &&
-      currentTime >= entry.start &&
+      currentTime >= entry.start - 0.01 &&
       currentTime <= entry.end + 0.05;
 
     entry.el.classList.toggle("active-word", isActive);
     if (isActive) {
-      activeWordText = `${entry.text} (${formatSec(entry.start)}–${formatSec(entry.end)})`;
+      activeWordText = `${entry.text} (${formatSecMs(entry.start)}–${formatSecMs(entry.end)})`;
     }
   }
 
-  if (activeWordText) {
+  if (activeSegmentBounds && !audioPlayer.paused && currentTime >= activeSegmentBounds.end) {
+    finishBoundedSegment(activeSeekToken, activeSegmentBounds);
+    return;
+  }
+
+  if (activeWordText && !preserveStatus && !activeSegmentBounds && !audioPlayer.paused) {
     nowPlayingWord.textContent = `Speaking: ${activeWordText}`;
   }
 }
@@ -190,7 +365,9 @@ function renderSideBySide(items) {
       }
 
       if (seekTarget !== null) {
-        chip.addEventListener("click", () => seekAndPlay(seekTarget, item.intended));
+        chip.addEventListener("click", () =>
+          seekAndPlay(seekTarget, { label: item.intended || "" })
+        );
       } else {
         chip.classList.add("no-seek");
       }
@@ -211,8 +388,10 @@ function renderSideBySide(items) {
       chip.appendChild(timeSpan);
 
       if (item.start !== null) {
-        chip.title = `${item.status} · ${formatSec(item.start)}–${formatSec(item.end)} (click to play)`;
-        chip.addEventListener("click", () => seekAndPlay(item.start, item.observed));
+        chip.title = `${item.status} · ${formatSecMs(item.start)}–${formatSecMs(item.end)} (click to play)`;
+        chip.addEventListener("click", () =>
+          seekAndPlay(item.start, { label: item.observed || "" })
+        );
       } else {
         chip.classList.add("no-seek");
         chip.title = "Word timestamp unavailable";
@@ -275,7 +454,10 @@ function renderIssuesList(issues) {
   }
 
   issuesEmptyEl.classList.add("hidden");
-  reviewBtn.disabled = false;
+  reviewBtn.disabled = currentIsRecordedDemo;
+  reviewBtn.textContent = currentIsRecordedDemo
+    ? "Recorded Demo Loaded (No API Call)"
+    : "Review Mismatches (Sarvam 105B)";
 
   const labelMap = {
     changed: "Changed (potential)",
@@ -312,9 +494,9 @@ function renderIssuesList(issues) {
     metaWrap.className = "issue-meta";
     const timeText = document.createElement("span");
     if (issue.start !== null) {
-      timeText.textContent = `${formatSec(issue.start)} – ${formatSec(issue.end)}`;
+      timeText.textContent = `${formatSecMs(issue.start)} – ${formatSecMs(issue.end)}`;
     } else if (issue.nearest_spoken_anchor !== null) {
-      timeText.textContent = `~${formatSec(issue.nearest_spoken_anchor)} (anchor)`;
+      timeText.textContent = `~${formatSecMs(issue.nearest_spoken_anchor)} (anchor)`;
     } else {
       timeText.textContent = "Untimed";
     }
@@ -326,10 +508,32 @@ function renderIssuesList(issues) {
       btn.type = "button";
       btn.className = "jump-btn";
       btn.textContent = "▶ Listen";
+      btn.title =
+        issue.end !== null
+          ? `Seek to ${formatSecMs(jumpTarget)} and play until ${formatSecMs(issue.end)}`
+          : `Seek near ${formatSecMs(jumpTarget)}`;
       btn.addEventListener("click", () =>
-        seekAndPlay(jumpTarget, issue.observed || issue.intended || "")
+        seekAndPlay(jumpTarget, {
+          label: `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`,
+          endSeconds: issue.end,
+        })
       );
       metaWrap.appendChild(btn);
+
+      if (issue.end !== null) {
+        const ctxBtn = document.createElement("button");
+        ctxBtn.type = "button";
+        ctxBtn.className = "jump-btn";
+        ctxBtn.textContent = "▶ Context (±0.5s)";
+        ctxBtn.title = "Play 0.5s before and after the mismatch";
+        ctxBtn.addEventListener("click", () =>
+          seekAndPlay(Math.max(0, jumpTarget - 0.5), {
+            label: `Context around ${issue.observed || issue.intended || ""}`,
+            endSeconds: issue.end + 0.5,
+          })
+        );
+        metaWrap.appendChild(ctxBtn);
+      }
     }
 
     top.append(wordsWrap, metaWrap);
@@ -417,11 +621,21 @@ function renderResults(data, options = {}) {
   currentAnalysis = data;
   currentReview = options.review || null;
   currentDecisions = options.decisions || {};
+  currentIsRecordedDemo = Boolean(options.isRecordedDemo);
   const correctedMeta = options.correctedSrt || null;
   currentCorrectedSrt = correctedMeta ? correctedMeta.srt_text : data.srt_text;
   const appliedCount = correctedMeta ? correctedMeta.applied_count || 0 : 0;
   appliedCountBadgeEl.textContent = String(appliedCount);
   activeSrtTab = appliedCount > 0 ? "corrected" : "observed";
+
+  if (currentIsRecordedDemo) {
+    demoBannerText.textContent =
+      options.demoLabel ||
+      "Pre-saved real Saaras v4 + Sarvam 105B outputs on public sample audio (0 new API calls).";
+    demoBanner.classList.remove("hidden");
+  } else {
+    demoBanner.classList.add("hidden");
+  }
 
   const { alignment } = data;
   const { metrics } = alignment;
@@ -498,7 +712,13 @@ audioPlayer.addEventListener("loadedmetadata", () => {
   }
 });
 
-audioPlayer.addEventListener("timeupdate", updateActiveWordHighlight);
+audioPlayer.addEventListener("timeupdate", () => updateActiveWordHighlight());
+
+audioPlayer.addEventListener("seeking", () => {
+  if (!isProgrammaticSeek && activeSegmentBounds) {
+    stopSegmentMonitor();
+  }
+});
 
 document.querySelectorAll(".speed-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -631,11 +851,15 @@ downloadSrtBtn.addEventListener("click", () => {
 });
 
 clearSessionBtn.addEventListener("click", async () => {
+  ++activeSeekToken;
+  stopSegmentMonitor();
   await fetch("/api/session", { method: "DELETE" }).catch(() => {});
   currentAnalysis = null;
   currentReview = null;
   currentDecisions = {};
   currentCorrectedSrt = "";
+  currentIsRecordedDemo = false;
+  demoBanner.classList.add("hidden");
   resultsSection.classList.add("hidden");
   clearSessionBtn.classList.add("hidden");
   audioPlayer.removeAttribute("src");
@@ -644,30 +868,68 @@ clearSessionBtn.addEventListener("click", async () => {
   nowPlayingWord.textContent = "Session cleared. Select an audio file to preview playback.";
 });
 
+function applySessionPayload(payload, statusMessage) {
+  const data = payload.analysis;
+  scriptInput.value = data.intended_script || "";
+  updateScriptWordCount();
+  if (data.mode) {
+    modeSelect.value = data.mode;
+  }
+  if (data.requested_language_code) {
+    languageSelect.value = data.requested_language_code;
+  }
+  audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
+  audioPlayer.src = "/api/session/audio";
+  nowPlayingWord.textContent =
+    statusMessage || `Loaded ${data.audio_filename} from your private browser session.`;
+  renderResults(data, {
+    isRecordedDemo: payload.is_recorded_demo,
+    demoLabel: payload.demo_label,
+    review: payload.review,
+    decisions: payload.decisions,
+    correctedSrt: payload.corrected_srt,
+  });
+}
+
+async function loadRecordedDemo() {
+  clearError();
+  clearReviewError();
+  loadDemoBtn.disabled = true;
+  loadDemoBtn.textContent = "Loading Recorded Demo…";
+  try {
+    const res = await fetch("/api/demo/meghalaya", { method: "POST" });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "Could not load recorded demo.");
+    }
+    applySessionPayload(
+      payload,
+      `Recorded demo loaded (${payload.analysis.audio_filename}, 0 API calls) — press play or click any word.`
+    );
+  } catch (err) {
+    showError(err instanceof Error ? err.message : "Failed to load recorded demo.");
+  } finally {
+    loadDemoBtn.disabled = false;
+    loadDemoBtn.textContent = "Load Recorded Demo (No API Call)";
+  }
+}
+
+loadDemoBtn.addEventListener("click", loadRecordedDemo);
+
 async function loadSessionState() {
+  const params = new URLSearchParams(window.location.search);
+  const demoParam = params.get("demo");
+  if (demoParam === "meghalaya" || demoParam === "recorded") {
+    await loadRecordedDemo();
+    return;
+  }
   try {
     const res = await fetch("/api/session/state");
     if (!res.ok) {
       return;
     }
     const payload = await res.json();
-    const data = payload.analysis;
-    scriptInput.value = data.intended_script || "";
-    updateScriptWordCount();
-    if (data.mode) {
-      modeSelect.value = data.mode;
-    }
-    if (data.requested_language_code) {
-      languageSelect.value = data.requested_language_code;
-    }
-    audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
-    audioPlayer.src = "/api/session/audio";
-    nowPlayingWord.textContent = `Loaded ${data.audio_filename} from your private browser session.`;
-    renderResults(data, {
-      review: payload.review,
-      decisions: payload.decisions,
-      correctedSrt: payload.corrected_srt,
-    });
+    applySessionPayload(payload);
   } catch {
     // Ignore when no session state exists.
   }
