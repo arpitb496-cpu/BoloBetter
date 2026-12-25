@@ -12,13 +12,16 @@
       <div>
         <div class="brand-row">
           <h1>BoloBetter AI</h1>
-          <span class="badge badge-phase">Phase 1 · Saaras v4</span>
+          <span class="badge badge-phase">Phase 1 + 2 · Saaras v4 + Sarvam 105B</span>
         </div>
         <p class="subtitle">
-          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s) and inspect potential mismatches with word-level timestamps.
+          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s), review potential mismatches with Sarvam 105B, and export verified-timestamp SRT captions.
         </p>
       </div>
-      <div id="health-pill" class="health-pill" aria-live="polite">Checking backend…</div>
+      <div class="topbar-actions">
+        <div id="health-pill" class="health-pill" aria-live="polite">Checking backend…</div>
+        <button id="clear-session-btn" type="button" class="btn-secondary hidden">Clear Session</button>
+      </div>
     </header>
 
     <main class="main-stack">
@@ -165,36 +168,46 @@
         </section>
 
         <div class="bottom-grid">
-          <section class="card issues-card" aria-label="Potential mismatches">
+          <section class="card issues-card" aria-label="Potential mismatches and Sarvam 105B review">
             <div class="section-header">
-              <h2>Potential Mismatches (<span id="issues-count">0</span>)</h2>
+              <div>
+                <h2>Potential Mismatches (<span id="issues-count">0</span>)</h2>
+                <div id="review-status" class="muted-meta">
+                  Run Sarvam 105B review to classify orthographic variants vs possible transcription or spoken changes.
+                </div>
+              </div>
+              <button id="review-btn" type="button" class="btn-secondary">
+                Review Mismatches (Sarvam 105B)
+              </button>
             </div>
+
+            <div id="review-error" class="alert alert-error hidden" role="alert"></div>
             <div id="issues-empty" class="empty-note hidden">No word-level mismatches detected.</div>
-            <div class="table-wrap">
-              <table id="issues-table" class="issues-table">
-                <thead>
-                  <tr>
-                    <th>Type</th>
-                    <th>Intended</th>
-                    <th>Observed</th>
-                    <th>Timestamp</th>
-                    <th>Audio</th>
-                  </tr>
-                </thead>
-                <tbody id="issues-tbody"></tbody>
-              </table>
-            </div>
+            <div id="issues-list" class="issues-list"></div>
           </section>
 
-          <section class="card srt-card" aria-label="Observed captions SRT export">
+          <section class="card srt-card" aria-label="Captions SRT export">
             <div class="section-header">
-              <h2>Observed Captions (SRT)</h2>
+              <div>
+                <h2>Captions (SRT)</h2>
+                <div id="srt-status" class="muted-meta">Preserves verified Saaras v4 word timestamps</div>
+              </div>
               <div class="srt-actions">
                 <button id="copy-srt-btn" type="button" class="btn-secondary">Copy SRT</button>
                 <button id="download-srt-btn" type="button" class="btn-secondary">Download .srt</button>
               </div>
             </div>
-            <textarea id="srt-output" class="srt-textarea" rows="10" readonly></textarea>
+
+            <div class="srt-tabs" role="tablist" aria-label="SRT version">
+              <button id="tab-observed-srt" type="button" class="tab-btn active" role="tab" aria-selected="true">
+                Observed SRT
+              </button>
+              <button id="tab-corrected-srt" type="button" class="tab-btn" role="tab" aria-selected="false">
+                Corrected SRT (<span id="applied-count-badge">0</span> applied)
+              </button>
+            </div>
+
+            <textarea id="srt-output" class="srt-textarea" rows="12" readonly></textarea>
           </section>
         </div>
       </section>

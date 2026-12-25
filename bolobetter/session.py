@@ -1,0 +1,154 @@
+"""Bounded, TTL-expiring per-session memory store isolating uploaded audio and analysis."""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Dict, List, Literal, Optional
+
+from .review import MismatchReviewItem
+from .stt import TranscriptionAnalysis
+
+SESSION_COOKIE_NAME = "bolobetter_session"
+DecisionStatus = Literal["pending", "accepted", "rejected"]
+
+
+@dataclass
+class SessionData:
+    """Private per-session workspace holding one creator's analysis, audio, and review decisions."""
+
+    session_id: str
+    created_at: float
+    updated_at: float
+    analysis: Optional[TranscriptionAnalysis] = None
+    audio_bytes: Optional[bytes] = None
+    audio_content_type: Optional[str] = None
+    reviews: Optional[List[MismatchReviewItem]] = None
+    review_model: Optional[str] = None
+    review_request_id: Optional[str] = None
+    review_skipped_reason: Optional[str] = None
+    decisions: Dict[int, DecisionStatus] = field(default_factory=dict)
+
+
+class SessionStore:
+    """Thread-safe in-memory store ensuring uploads and reviews stay isolated per session cookie."""
+
+    def __init__(self, *, max_sessions: int = 32, ttl_seconds: float = 3600.0) -> None:
+        self._max_sessions = max_sessions
+        self._ttl_seconds = ttl_seconds
+        self._lock = threading.Lock()
+        self._sessions: Dict[str, SessionData] = {}
+
+    def _prune_expired_locked(self, now: float) -> None:
+        expired = [
+            sid
+            for sid, record in self._sessions.items()
+            if (now - record.updated_at) > self._ttl_seconds
+        ]
+        for sid in expired:
+            del self._sessions[sid]
+
+    def _evict_oldest_if_full_locked(self) -> None:
+        while len(self._sessions) >= self._max_sessions:
+            oldest_sid = min(self._sessions, key=lambda sid: self._sessions[sid].updated_at)
+            del self._sessions[oldest_sid]
+
+    def get(self, session_id: Optional[str]) -> Optional[SessionData]:
+        """Return an active session record or None if missing/expired."""
+        if not session_id:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            self._prune_expired_locked(now)
+            record = self._sessions.get(session_id)
+            if record is not None:
+                record.updated_at = now
+            return record
+
+    def get_or_create(self, session_id: Optional[str]) -> SessionData:
+        """Fetch existing active session or mint a new cryptographically random session."""
+        now = time.monotonic()
+        with self._lock:
+            self._prune_expired_locked(now)
+            if session_id and session_id in self._sessions:
+                record = self._sessions[session_id]
+                record.updated_at = now
+                return record
+
+            self._evict_oldest_if_full_locked()
+            new_id = secrets.token_urlsafe(32)
+            record = SessionData(session_id=new_id, created_at=now, updated_at=now)
+            self._sessions[new_id] = record
+            return record
+
+    def save_analysis(
+        self,
+        session_id: Optional[str],
+        *,
+        analysis: TranscriptionAnalysis,
+        audio_bytes: bytes,
+        audio_content_type: str,
+    ) -> SessionData:
+        """Store analysis and private audio bytes strictly under one session ID."""
+        record = self.get_or_create(session_id)
+        with self._lock:
+            record.updated_at = time.monotonic()
+            record.analysis = analysis
+            record.audio_bytes = audio_bytes
+            record.audio_content_type = audio_content_type
+            record.reviews = None
+            record.review_model = None
+            record.review_request_id = None
+            record.review_skipped_reason = None
+            record.decisions = {}
+        return record
+
+    def save_reviews(
+        self,
+        session_id: str,
+        *,
+        reviews: List[MismatchReviewItem],
+        model: str,
+        request_id: Optional[str],
+        skipped_reason: Optional[str] = None,
+    ) -> SessionData:
+        """Attach Sarvam 105B mismatch reviews to the owning session and reset decisions to pending."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None:
+                raise KeyError("Session not found")
+            record.updated_at = time.monotonic()
+            record.reviews = reviews
+            record.review_model = model
+            record.review_request_id = request_id
+            record.review_skipped_reason = skipped_reason
+            record.decisions = {item.issue_index: "pending" for item in reviews}
+            return record
+
+    def set_decision(
+        self,
+        session_id: str,
+        *,
+        issue_index: int,
+        decision: DecisionStatus,
+    ) -> SessionData:
+        """Persist accept/reject/pending state for one mismatch inside the owning session."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None or record.analysis is None:
+                raise KeyError("Session analysis not found")
+            max_idx = len(record.analysis.alignment.potential_issues)
+            if issue_index < 0 or issue_index >= max_idx:
+                raise ValueError(f"Invalid issue_index {issue_index}.")
+            record.updated_at = time.monotonic()
+            record.decisions[issue_index] = decision
+            return record
+
+    def delete(self, session_id: Optional[str]) -> bool:
+        """Remove a session and its cached audio/analysis from server memory."""
+        if not session_id:
+            return False
+        with self._lock:
+            return self._sessions.pop(session_id, None) is not None

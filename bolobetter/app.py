@@ -1,19 +1,28 @@
-"""FastAPI web application for BoloBetter AI Phase 1."""
+"""FastAPI web application for BoloBetter AI Phase 1 & Phase 2."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+import pydantic
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from .audio import AudioValidationError, MAX_AUDIO_SECONDS, validate_audio_bytes
+from .errors import format_safe_sarvam_error
+from .review import (
+    ModelReviewValidationError,
+    SARVAM_105B_MODEL,
+    review_mismatches,
+)
 from .sarvam_client import create_sarvam_client, get_sarvam_api_key
+from .session import SESSION_COOKIE_NAME, DecisionStatus, SessionData, SessionStore
+from .srt import export_corrected_srt
 from .stt import (
     SAARAS_V4_MODEL,
     SUPPORTED_LANGUAGE_CODES,
@@ -24,36 +33,76 @@ from .stt import (
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-def _extract_safe_api_error_message(exc: ApiError) -> str:
-    """Return a user-safe error summary without exposing headers or API keys."""
-    body = exc.body
-    detail = ""
-    if isinstance(body, dict):
-        err = body.get("error")
-        if isinstance(err, dict):
-            detail = str(err.get("message") or err.get("code") or "")
-        elif err:
-            detail = str(err)
-        elif body.get("message"):
-            detail = str(body.get("message"))
-        elif body.get("detail"):
-            detail = str(body.get("detail"))
-    elif isinstance(body, str):
-        detail = body
+class DecisionUpdateRequest(pydantic.BaseModel):
+    """Creator accept/reject decision update for one mismatch."""
 
-    detail = detail.strip() or "Request rejected by Sarvam AI."
-    if exc.status_code is not None:
-        return f"Sarvam AI error ({exc.status_code}): {detail}"
-    return f"Sarvam AI error: {detail}"
+    issue_index: int
+    decision: DecisionStatus
+
+
+def _set_session_cookie(response: Response, session_id: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_id,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _require_session_analysis(request: Request, store: SessionStore) -> SessionData:
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    record = store.get(session_id)
+    if record is None or record.analysis is None:
+        raise HTTPException(status_code=404, detail="No analysis found for this session.")
+    return record
+
+
+def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
+    assert record.analysis is not None
+    review_payload = None
+    corrected_srt_payload: Dict[str, object] = {
+        "srt_text": record.analysis.srt_text,
+        "applied_count": 0,
+        "skipped_untimed_issues": [],
+    }
+
+    if record.reviews is not None:
+        review_payload = {
+            "model": record.review_model or SARVAM_105B_MODEL,
+            "request_id": record.review_request_id,
+            "reviews": [r.to_dict() for r in record.reviews],
+            "skipped_reason": record.review_skipped_reason,
+        }
+        srt_result = export_corrected_srt(
+            record.analysis.observed_words,
+            potential_issues=record.analysis.alignment.potential_issues,
+            reviews=record.reviews,
+            decisions=record.decisions,
+        )
+        corrected_srt_payload = {
+            "srt_text": srt_result.srt_text,
+            "applied_count": srt_result.applied_count,
+            "skipped_untimed_issues": srt_result.skipped_untimed_issues,
+        }
+
+    return {
+        "analysis": record.analysis.to_dict(),
+        "review": review_payload,
+        "decisions": {str(k): v for k, v in record.decisions.items()},
+        "corrected_srt": corrected_srt_payload,
+    }
 
 
 def create_app(
     *,
     client_factory: Optional[Callable[[], SarvamAI]] = None,
+    session_store: Optional[SessionStore] = None,
 ) -> FastAPI:
-    """Create the Phase 1 FastAPI app with optional injected Sarvam client factory for tests."""
-    app = FastAPI(title="BoloBetter AI", version="0.1.0")
+    """Create the Phase 1 + Phase 2 FastAPI app with session-isolated cache."""
+    app = FastAPI(title="BoloBetter AI", version="0.2.0")
     factory = client_factory if client_factory is not None else create_sarvam_client
+    store = session_store if session_store is not None else SessionStore()
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -77,6 +126,7 @@ def create_app(
             {
                 "status": "ok",
                 "model": SAARAS_V4_MODEL,
+                "review_model": SARVAM_105B_MODEL,
                 "max_audio_seconds": MAX_AUDIO_SECONDS,
                 "supported_modes": list(SUPPORTED_WORD_TIMESTAMP_MODES),
                 "supported_languages": list(SUPPORTED_LANGUAGE_CODES),
@@ -86,6 +136,7 @@ def create_app(
 
     @app.post("/api/analyze")
     async def analyze(
+        request: Request,
         intended_script: str = Form(...),
         audio_file: UploadFile = File(...),
         mode: str = Form("transcribe"),
@@ -119,14 +170,134 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ApiError as exc:
             status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
-            raise HTTPException(status_code=status, detail=_extract_safe_api_error_message(exc)) from exc
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
         except Exception as exc:
             raise HTTPException(
                 status_code=502,
                 detail=f"Failed to complete transcription: {type(exc).__name__}",
             ) from exc
 
-        return JSONResponse(analysis.to_dict())
+        record = store.save_analysis(
+            request.cookies.get(SESSION_COOKIE_NAME),
+            analysis=analysis,
+            audio_bytes=validated_audio.data,
+            audio_content_type=validated_audio.content_type,
+        )
+        response = JSONResponse(analysis.to_dict(), headers={"Cache-Control": "no-store"})
+        _set_session_cookie(response, record.session_id)
+        return response
+
+    @app.get("/api/session/state")
+    async def session_state(request: Request) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        return JSONResponse(
+            _build_session_state_payload(record),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/session/audio")
+    async def session_audio(request: Request) -> Response:
+        record = _require_session_analysis(request, store)
+        if record.audio_bytes is None or record.audio_content_type is None:
+            raise HTTPException(status_code=404, detail="No audio available in this session.")
+        return Response(
+            content=record.audio_bytes,
+            media_type=record.audio_content_type,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/review")
+    async def review(request: Request) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+
+        try:
+            client = factory()
+            result = review_mismatches(
+                intended_script=record.analysis.intended_script,
+                observed_transcript=record.analysis.observed_transcript,
+                alignment=record.analysis.alignment,
+                client=client,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except ModelReviewValidationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to complete Sarvam 105B review: {type(exc).__name__}",
+            ) from exc
+
+        updated = store.save_reviews(
+            record.session_id,
+            reviews=result.reviews,
+            model=result.model,
+            request_id=result.request_id,
+            skipped_reason=result.skipped_reason,
+        )
+        return JSONResponse(
+            {
+                "review": result.to_dict(),
+                "decisions": {str(k): v for k, v in updated.decisions.items()},
+                "corrected_srt": {
+                    "srt_text": record.analysis.srt_text,
+                    "applied_count": 0,
+                    "skipped_untimed_issues": [],
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/decisions")
+    async def update_decision(
+        request: Request,
+        body: DecisionUpdateRequest,
+    ) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+        if record.reviews is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Run Sarvam 105B mismatch review before accepting or rejecting suggestions.",
+            )
+
+        try:
+            updated = store.set_decision(
+                record.session_id,
+                issue_index=body.issue_index,
+                decision=body.decision,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        srt_result = export_corrected_srt(
+            record.analysis.observed_words,
+            potential_issues=record.analysis.alignment.potential_issues,
+            reviews=updated.reviews or [],
+            decisions=updated.decisions,
+        )
+        return JSONResponse(
+            {
+                "decisions": {str(k): v for k, v in updated.decisions.items()},
+                "corrected_srt": {
+                    "srt_text": srt_result.srt_text,
+                    "applied_count": srt_result.applied_count,
+                    "skipped_untimed_issues": srt_result.skipped_untimed_issues,
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.delete("/api/session")
+    async def clear_session(request: Request) -> JSONResponse:
+        store.delete(request.cookies.get(SESSION_COOKIE_NAME))
+        response = JSONResponse({"status": "cleared"}, headers={"Cache-Control": "no-store"})
+        response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+        return response
 
     return app
 

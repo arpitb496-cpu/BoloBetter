@@ -97,6 +97,51 @@ def test_analyze_endpoint_with_saaras_v4_fixture():
     assert "00:00:00,120 -->" in body["srt_text"]
     assert "00:00:05,880" in body["srt_text"]
 
+    # Global endpoints must not exist
+    assert client.get("/api/last-analysis").status_code == 404
+    assert client.get("/api/last-audio").status_code == 404
+
+    # Same session can read its own cached state & audio
+    state_res = client.get("/api/session/state")
+    assert state_res.status_code == 200
+    assert state_res.json()["analysis"]["request_id"] == body["request_id"]
+    assert state_res.headers["cache-control"] == "no-store"
+
+    audio_res = client.get("/api/session/audio")
+    assert audio_res.status_code == 200
+    assert audio_res.content == wav_bytes
+    assert audio_res.headers["cache-control"] == "no-store"
+
+
+def test_session_isolation_prevents_cross_user_access():
+    fake_client = FakeSarvamClient(response=load_saaras_fixture())
+    app = create_app(client_factory=lambda: fake_client)
+
+    client_a = TestClient(app)
+    client_b = TestClient(app)
+
+    assert client_a.get("/api/session/state").status_code == 404
+    assert client_a.get("/api/session/audio").status_code == 404
+
+    wav_bytes = make_wav_bytes(3.0)
+    res_a = client_a.post(
+        "/api/analyze",
+        data={"intended_script": "नमस्ते दोस्तों", "mode": "transcribe", "language_code": "hi-IN"},
+        files={"audio_file": ("private.wav", wav_bytes, "audio/wav")},
+    )
+    assert res_a.status_code == 200
+    assert "bolobetter_session" in client_a.cookies
+
+    # Client B has no session cookie and cannot access Client A's upload or analysis
+    assert client_b.get("/api/session/state").status_code == 404
+    assert client_b.get("/api/session/audio").status_code == 404
+    assert client_b.post("/api/review").status_code == 404
+
+    # Client A clears its session and can no longer fetch private upload
+    assert client_a.delete("/api/session").status_code == 200
+    assert client_a.get("/api/session/state").status_code == 404
+    assert client_a.get("/api/session/audio").status_code == 404
+
 
 def test_analyze_rejects_over_30s_audio_and_invalid_mode():
     fake_client = FakeSarvamClient(response=load_saaras_fixture())

@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
 
-from .normalization import NormalizedWord
+from .normalization import NormalizedWord, normalize_word
+
+if TYPE_CHECKING:
+    from .alignment import AlignedToken
+    from .review import MismatchReviewItem
 
 _SENTENCE_END_CHARS = (".", "।", "॥", "?", "!")
+_TRAILING_PUNCT_CHARS = (",", ".", "।", "॥", "?", "!", ";", ":")
 
 
 @dataclass(frozen=True)
@@ -18,6 +23,15 @@ class SubtitleCue:
     start: float
     end: float
     text: str
+
+
+@dataclass(frozen=True)
+class CorrectedSrtResult:
+    """Corrected SRT export built strictly from verified Saaras v4 timestamps."""
+
+    srt_text: str
+    applied_count: int
+    skipped_untimed_issues: List[int]
 
 
 def format_srt_timestamp(seconds: float) -> str:
@@ -145,3 +159,76 @@ def export_observed_srt(words: Sequence[NormalizedWord]) -> str:
         for cue in cues
     ]
     return "\n\n".join(blocks) + "\n"
+
+
+def _preserve_trailing_punctuation(original_raw: str, suggestion: str) -> str:
+    """Preserve trailing punctuation from observed token if suggestion omits it."""
+    if not suggestion or suggestion.endswith(_TRAILING_PUNCT_CHARS):
+        return suggestion
+    trailing = ""
+    idx = len(original_raw)
+    while idx > 0 and original_raw[idx - 1] in _TRAILING_PUNCT_CHARS:
+        idx -= 1
+    if idx < len(original_raw):
+        trailing = original_raw[idx:]
+    return suggestion + trailing
+
+
+def export_corrected_srt(
+    observed_words: Sequence[NormalizedWord],
+    *,
+    potential_issues: Sequence[AlignedToken],
+    reviews: Sequence[MismatchReviewItem],
+    decisions: Mapping[int, str],
+) -> CorrectedSrtResult:
+    """Build corrected SRT by applying accepted suggestions while preserving verified timestamps."""
+    review_by_index = {r.issue_index: r for r in reviews}
+    word_overrides: dict[int, Optional[str]] = {}
+    applied_count = 0
+    skipped_untimed: List[int] = []
+
+    for issue_idx, decision in sorted(decisions.items()):
+        if decision != "accepted":
+            continue
+        if issue_idx < 0 or issue_idx >= len(potential_issues):
+            continue
+        issue = potential_issues[issue_idx]
+        review = review_by_index.get(issue_idx)
+        if review is None or review.suggested_caption_text is None:
+            continue
+        if issue.hyp_index is None or issue.start is None or issue.end is None:
+            skipped_untimed.append(issue_idx)
+            continue
+
+        suggestion = review.suggested_caption_text.strip()
+        if suggestion == "":
+            word_overrides[issue.hyp_index] = None
+        else:
+            original_raw = observed_words[issue.hyp_index].raw
+            word_overrides[issue.hyp_index] = _preserve_trailing_punctuation(
+                original_raw, suggestion
+            )
+        applied_count += 1
+
+    corrected_words: List[NormalizedWord] = []
+    for hyp_idx, word in enumerate(observed_words):
+        if hyp_idx in word_overrides:
+            replacement = word_overrides[hyp_idx]
+            if replacement is None:
+                continue
+            corrected_words.append(
+                NormalizedWord(
+                    raw=replacement,
+                    normalized=normalize_word(replacement) or word.normalized,
+                    start=word.start,
+                    end=word.end,
+                )
+            )
+        else:
+            corrected_words.append(word)
+
+    return CorrectedSrtResult(
+        srt_text=export_observed_srt(corrected_words),
+        applied_count=applied_count,
+        skipped_untimed_issues=skipped_untimed,
+    )
