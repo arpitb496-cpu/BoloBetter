@@ -7,12 +7,22 @@ const AUDIO_URL = "/audio/meghalaya_sample.wav";
 
 const SENTENCE_END_CHARS = new Set([".", "।", "॥", "?", "!"]);
 const TRAILING_PUNCT_CHARS = new Set([",", ".", "।", "॥", "?", "!", ";", ":"]);
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report"]);
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
   possible_transcription_mistake: "Possible transcription mistake",
   possible_genuinely_changed_word: "Possible changed word",
 };
+
+const navTabs = document.querySelectorAll(".nav-tab[data-view]");
+const appViews = document.querySelectorAll("main > .app-view[data-view]");
+const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
+const tryDemoBtn = document.getElementById("try-demo-btn");
+const homeOpenReportBtn = document.getElementById("home-open-report-btn");
+const srNextCaptionsBtn = document.getElementById("sr-next-captions-btn");
+const studioJumpBtns = document.querySelectorAll(".studio-step-btn[data-view-jump]");
+let heroWaveformCtrl = null;
 
 const scriptInput = document.getElementById("script-input");
 const scriptWordCount = document.getElementById("script-word-count");
@@ -21,15 +31,6 @@ const audioPlayer = document.getElementById("audio-player");
 const nowPlayingWord = document.getElementById("now-playing-word");
 const resetDemoBtn = document.getElementById("reset-demo-btn");
 const errorBanner = document.getElementById("error-banner");
-
-const navStep1 = document.getElementById("nav-step-1");
-const navStep2 = document.getElementById("nav-step-2");
-const navStep3 = document.getElementById("nav-step-3");
-const navStep4 = document.getElementById("nav-step-4");
-const step1Status = document.getElementById("step-1-status");
-const step2Status = document.getElementById("step-2-status");
-const step3Status = document.getElementById("step-3-status");
-const step4Status = document.getElementById("step-4-status");
 
 const cautionText = document.getElementById("caution-text");
 const metricWer = document.getElementById("metric-wer");
@@ -57,6 +58,11 @@ const srtOutputEl = document.getElementById("srt-output");
 const copySrtBtn = document.getElementById("copy-srt-btn");
 const downloadSrtBtn = document.getElementById("download-srt-btn");
 
+const vlAudioA = document.getElementById("vl-audio-a");
+const vlPublicSaveBtn = document.getElementById("vl-public-save-btn");
+const vlPublicNotes = document.getElementById("vl-public-notes");
+const vlPublicSavedMeta = document.getElementById("vl-public-saved-meta");
+
 const csCopySrtBtn = document.getElementById("cs-copy-srt-btn");
 const csDownloadSrtBtn = document.getElementById("cs-download-srt-btn");
 const csApprovalBanner = document.getElementById("cs-approval-banner");
@@ -73,13 +79,19 @@ const csCuesList = document.getElementById("cs-cues-list");
 const csOrigSrt = document.getElementById("cs-orig-srt");
 const csTransSrt = document.getElementById("cs-trans-srt");
 
+const repDecisionStatus = document.getElementById("rep-decision-status");
+const repTamilEditsStatus = document.getElementById("rep-tamil-edits-status");
+const reportExportBtn = document.getElementById("report-export-btn");
+
 let demoBundle = null;
 let tamilBundle = null;
 let observedChipEntries = [];
 let browserState = {
   decisions: {},
   tamilEdits: {},
+  trackARating: { naturalness: null, clarity: null, pronunciation: null, notes: "", savedAt: null },
 };
+let draftTrackAScores = { naturalness: null, clarity: null, pronunciation: null };
 let csDraftEdits = new Map();
 let activeSrtTab = "observed";
 let currentCorrectedSrt = "";
@@ -87,7 +99,95 @@ let activeSeekToken = 0;
 let activeSegmentMonitor = null;
 let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
-let hasListenedToAudio = false;
+let currentActiveView = "home";
+
+// ---------- View Router (Single Visible View at Any Time) ----------
+
+function ensurePublicAudioLoaded(targetView) {
+  if (targetView === "script-review" && audioPlayer && !audioPlayer.getAttribute("src")) {
+    audioPlayer.preload = "metadata";
+    audioPlayer.src = AUDIO_URL;
+  }
+  if (targetView === "voice-lab" && vlAudioA && !vlAudioA.getAttribute("src")) {
+    vlAudioA.preload = "metadata";
+    vlAudioA.src = AUDIO_URL;
+  }
+}
+
+function setActiveView(viewName, options = {}) {
+  const { updateHash = true } = options;
+  const target = VALID_VIEWS.has(viewName) ? viewName : "home";
+  ensurePublicAudioLoaded(target);
+  if (currentActiveView === "script-review" && target !== "script-review") {
+    stopSegmentMonitor();
+    if (!audioPlayer.paused) {
+      audioPlayer.pause();
+    }
+  }
+  if (currentActiveView === "voice-lab" && target !== "voice-lab") {
+    if (vlAudioA && !vlAudioA.paused) {
+      vlAudioA.pause();
+    }
+  }
+  currentActiveView = target;
+
+  navTabs.forEach((tab) => {
+    const active = tab.dataset.view === target;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+
+  appViews.forEach((section) => {
+    section.hidden = section.dataset.view !== target;
+  });
+
+  if (heroWaveformCtrl) {
+    heroWaveformCtrl.setActive(target === "home");
+  }
+
+  if (updateHash && window.location.hash !== `#${target}`) {
+    history.replaceState(null, "", `#${target}`);
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+navTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    setActiveView(tab.dataset.view || "home");
+  });
+});
+
+navBrandLink.forEach((link) => {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    setActiveView("home");
+  });
+});
+
+homeOpenReportBtn?.addEventListener("click", () => {
+  setActiveView("report");
+});
+
+studioJumpBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setActiveView(btn.dataset.viewJump || "script-review");
+  });
+});
+
+tryDemoBtn?.addEventListener("click", () => {
+  setActiveView("script-review");
+});
+
+srNextCaptionsBtn?.addEventListener("click", () => {
+  setActiveView("captions");
+});
+
+window.addEventListener("hashchange", () => {
+  const hashView = window.location.hash.replace(/^#/, "");
+  if (VALID_VIEWS.has(hashView)) {
+    setActiveView(hashView, { updateHash: false });
+  }
+});
 
 function formatSecMs(value) {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -102,18 +202,27 @@ function showError(message) {
 }
 
 function readBrowserState() {
+  const defaults = {
+    decisions: {},
+    tamilEdits: {},
+    trackARating: { naturalness: null, clarity: null, pronunciation: null, notes: "", savedAt: null },
+  };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { decisions: {}, tamilEdits: {} };
+      return defaults;
     }
     const parsed = JSON.parse(raw);
     return {
       decisions: parsed && typeof parsed.decisions === "object" && parsed.decisions ? parsed.decisions : {},
       tamilEdits: parsed && typeof parsed.tamilEdits === "object" && parsed.tamilEdits ? parsed.tamilEdits : {},
+      trackARating:
+        parsed && typeof parsed.trackARating === "object" && parsed.trackARating
+          ? { ...defaults.trackARating, ...parsed.trackARating }
+          : defaults.trackARating,
     };
   } catch {
-    return { decisions: {}, tamilEdits: {} };
+    return defaults;
   }
 }
 
@@ -406,7 +515,6 @@ function finishBoundedSegment(token, bounds) {
   stopSegmentMonitor();
   updateActiveWordHighlight({ preserveStatus: true });
   nowPlayingWord.textContent = `Paused at ${formatSecMs(bounds.end)} — segment ${formatSecMs(bounds.start)}–${formatSecMs(bounds.end)} finished.`;
-  step1Status.textContent = `Paused at ${formatSecMs(bounds.end)}`;
 }
 
 async function seekAndPlay(startSeconds, options = {}) {
@@ -432,15 +540,12 @@ async function seekAndPlay(startSeconds, options = {}) {
     await seekAudioExact(audioPlayer, targetStart);
     if (token !== activeSeekToken) return;
 
-    hasListenedToAudio = true;
-    updateWorkflowBar();
     updateActiveWordHighlight({ preserveStatus: true });
 
     if (targetEnd !== null && targetEnd > targetStart) {
       const bounds = { start: targetStart, end: targetEnd, label };
       activeSegmentBounds = bounds;
       nowPlayingWord.textContent = `Playing segment ${formatSecMs(targetStart)}–${formatSecMs(targetEnd)} — ${label}`;
-      step1Status.textContent = `Playing ${formatSecMs(targetStart)}`;
       const tick = () => {
         if (token !== activeSeekToken || !activeSegmentBounds) return;
         if (audioPlayer.currentTime >= bounds.end) {
@@ -458,7 +563,6 @@ async function seekAndPlay(startSeconds, options = {}) {
       nowPlayingWord.textContent = label
         ? `Playing from ${formatSecMs(targetStart)} — ${label}`
         : `Playing from ${formatSecMs(targetStart)}`;
-      step1Status.textContent = `Playing from ${formatSecMs(targetStart)}`;
       await audioPlayer.play();
     }
   } catch (err) {
@@ -496,46 +600,45 @@ function updateActiveWordHighlight(options = {}) {
   }
 }
 
-// ---------- Workflow Stepper Sync ----------
+// ---------- Render Functions ----------
 
-function updateWorkflowBar() {
-  if (!demoBundle) {
-    return;
-  }
-  const decision = browserState.decisions["0"] || "pending";
-  const isReviewed = decision === "accepted" || decision === "rejected";
-  const tamilEditsCount = Object.keys(browserState.tamilEdits || {}).length;
-  const { appliedCount } = computeCorrectedSrtClient();
-
-  navStep1.classList.toggle("is-done", hasListenedToAudio);
-  navStep1.classList.toggle("is-active", !hasListenedToAudio);
-
-  navStep2.classList.toggle("is-done", isReviewed);
-  navStep2.classList.toggle("is-active", hasListenedToAudio && !isReviewed);
-  step2Status.textContent =
-    decision === "accepted"
-      ? "Accepted orthographic fix"
-      : decision === "rejected"
-        ? "Kept observed form"
-        : "1 item to check";
-
-  const hasCorrection = isReviewed || tamilEditsCount > 0;
-  navStep3.classList.toggle("is-done", tamilEditsCount > 0);
-  navStep3.classList.toggle("is-active", isReviewed && tamilEditsCount === 0);
-  step3Status.textContent =
-    tamilEditsCount > 0
-      ? `${tamilEditsCount}/6 Tamil edited`
-      : isReviewed
-        ? "Tamil cues ready to edit"
-        : "MT review required";
-
-  navStep4.classList.toggle("is-done", hasCorrection);
-  navStep4.classList.toggle("is-active", hasCorrection);
-  step4Status.textContent =
-    appliedCount > 0 ? "Corrected Hindi + 6 Tamil cues" : "Observed Hindi + 6 Tamil cues";
+function renderPublicVoiceLabStars() {
+  ["naturalness", "clarity", "pronunciation"].forEach((dim) => {
+    const container = document.getElementById(`vl-pub-${dim}`);
+    if (!container) return;
+    container.innerHTML = "";
+    for (let score = 1; score <= 5; score += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vl-star-btn";
+      btn.textContent = String(score);
+      btn.classList.toggle("active", draftTrackAScores[dim] === score);
+      btn.addEventListener("click", () => {
+        draftTrackAScores[dim] = draftTrackAScores[dim] === score ? null : score;
+        renderPublicVoiceLabStars();
+      });
+      container.appendChild(btn);
+    }
+  });
 }
 
-// ---------- Render Functions ----------
+function syncPublicVoiceLabRatingsUi() {
+  const r = browserState.trackARating || {};
+  draftTrackAScores = {
+    naturalness: r.naturalness ?? null,
+    clarity: r.clarity ?? null,
+    pronunciation: r.pronunciation ?? null,
+  };
+  renderPublicVoiceLabStars();
+  if (vlPublicNotes) {
+    vlPublicNotes.value = r.notes || "";
+  }
+  if (vlPublicSavedMeta) {
+    vlPublicSavedMeta.textContent = r.savedAt
+      ? `Saved locally in browser (${r.savedAt}).`
+      : "Listen to Track A above and record your own listening scores locally.";
+  }
+}
 
 function renderSideBySide(items) {
   intendedTokensEl.innerHTML = "";
@@ -554,6 +657,8 @@ function renderSideBySide(items) {
         span.addEventListener("click", () =>
           seekAndPlay(item.nearest_spoken_anchor, { label: item.intended, endSeconds: item.end })
         );
+      } else {
+        span.classList.add("no-seek");
       }
       intendedTokensEl.appendChild(span);
     }
@@ -586,6 +691,7 @@ function renderSideBySide(items) {
           seekAndPlay(jumpTarget, { label: item.observed, endSeconds: item.end })
         );
       } else {
+        chip.classList.add("no-seek");
         chip.disabled = true;
       }
 
@@ -773,6 +879,11 @@ function renderIssuesAndSrt() {
     srtStatusEl.textContent = "Preserves verified Saaras v4 word timestamps (browser-local)";
   }
   updateSrtView();
+
+  const decision0 = browserState.decisions["0"] || "pending";
+  if (repDecisionStatus) {
+    repDecisionStatus.textContent = `Browser state: ${decision0}`;
+  }
 }
 
 function updateSrtView() {
@@ -812,11 +923,11 @@ function renderTamilFixtureSection() {
   }
   const pending = totalIssues - accepted - rejected;
   if (pending === 0) {
-    csApprovalBanner.className = "alert alert-demo";
+    csApprovalBanner.className = "notice-bar is-demo";
     csApprovalBanner.textContent = `Human-approved Hindi SRT ready in browser state (${accepted} accepted, ${rejected} rejected).`;
   } else {
-    csApprovalBanner.className = "alert alert-caution";
-    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Step 2 above (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
+    csApprovalBanner.className = "notice-bar is-caution";
+    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Script Review (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
   }
 
   csMetricModel.textContent = `${tr.model} · ${tr.mode}`;
@@ -904,6 +1015,10 @@ function renderTamilFixtureSection() {
       ? `Human Review · ${editedCount}/${renderedCues.length} cue(s) edited locally`
       : "Machine Translation · Review Required";
 
+  if (repTamilEditsStatus) {
+    repTamilEditsStatus.textContent = `${editedCount} cue(s) edited locally`;
+  }
+
   csOrigSrt.value = tr.original_srt_text;
   csTransSrt.value =
     renderedCues
@@ -918,11 +1033,11 @@ function renderTamilFixtureSection() {
 function renderInteractiveState() {
   renderIssuesAndSrt();
   renderTamilFixtureSection();
-  updateWorkflowBar();
+  syncPublicVoiceLabRatingsUi();
 }
 
-function downloadSrtFile(filename, text) {
-  const blob = new Blob([text], { type: "application/x-subrip;charset=utf-8" });
+function downloadFile(filename, text, mimeType) {
+  const blob = new Blob([text], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -951,7 +1066,7 @@ copySrtBtn.addEventListener("click", async () => {
     await navigator.clipboard.writeText(srtOutputEl.value);
     copySrtBtn.textContent = "Copied!";
     setTimeout(() => {
-      copySrtBtn.textContent = "Copy SRT";
+      copySrtBtn.textContent = "Copy";
     }, 1500);
   } catch {
     srtOutputEl.select();
@@ -960,9 +1075,10 @@ copySrtBtn.addEventListener("click", async () => {
 
 downloadSrtBtn.addEventListener("click", () => {
   if (!srtOutputEl.value) return;
-  downloadSrtFile(
+  downloadFile(
     activeSrtTab === "corrected" ? "bolobetter-corrected.srt" : "bolobetter-observed.srt",
-    srtOutputEl.value
+    srtOutputEl.value,
+    "application/x-subrip;charset=utf-8"
   );
 });
 
@@ -1004,15 +1120,61 @@ csCopySrtBtn.addEventListener("click", async () => {
 
 csDownloadSrtBtn.addEventListener("click", () => {
   if (!csTransSrt.value) return;
-  downloadSrtFile("bolobetter-captions-ta-IN.srt", csTransSrt.value);
+  downloadFile(
+    "bolobetter-captions-ta-IN.srt",
+    csTransSrt.value,
+    "application/x-subrip;charset=utf-8"
+  );
+});
+
+vlPublicSaveBtn?.addEventListener("click", () => {
+  browserState.trackARating = {
+    naturalness: draftTrackAScores.naturalness,
+    clarity: draftTrackAScores.clarity,
+    pronunciation: draftTrackAScores.pronunciation,
+    notes: vlPublicNotes ? vlPublicNotes.value.trim() : "",
+    savedAt: new Date().toISOString(),
+  };
+  persistBrowserState();
+  syncPublicVoiceLabRatingsUi();
+});
+
+reportExportBtn?.addEventListener("click", () => {
+  if (!demoBundle || !tamilBundle) return;
+  const payload = {
+    mode: "recorded_public_demo",
+    exported_at_iso: new Date().toISOString(),
+    hindi_metrics: demoBundle.analysis.alignment.metrics,
+    hindi_decisions: browserState.decisions,
+    tamil_translation_summary: {
+      model: tamilBundle.translation.model,
+      translation_unit: tamilBundle.translation.translation_unit,
+      source_char_count: tamilBundle.translation.source_char_count,
+      api_call_count: tamilBundle.translation.api_call_count,
+      latency_ms: tamilBundle.translation.latency_ms,
+      edited_cues: Object.keys(browserState.tamilEdits).map(Number),
+    },
+    track_a_human_rating: browserState.trackARating,
+  };
+  downloadFile(
+    "bolobetter-recorded-evaluation.json",
+    JSON.stringify(payload, null, 2),
+    "application/json;charset=utf-8"
+  );
 });
 
 resetDemoBtn.addEventListener("click", () => {
   ++activeSeekToken;
   stopSegmentMonitor();
   audioPlayer.pause();
-  hasListenedToAudio = false;
-  browserState = { decisions: {}, tamilEdits: {} };
+  if (vlAudioA && !vlAudioA.paused) {
+    vlAudioA.pause();
+  }
+  browserState = {
+    decisions: {},
+    tamilEdits: {},
+    trackARating: { naturalness: null, clarity: null, pronunciation: null, notes: "", savedAt: null },
+  };
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -1020,17 +1182,7 @@ resetDemoBtn.addEventListener("click", () => {
   }
   activeSrtTab = "observed";
   renderInteractiveState();
-  if (demoBundle) {
-    step1Status.textContent = `${Number(demoBundle.analysis.audio_duration_seconds).toFixed(2)}s static WAV`;
-  }
   nowPlayingWord.textContent = "Browser state reset to initial recorded fixtures.";
-});
-
-audioPlayer.addEventListener("play", () => {
-  if (!hasListenedToAudio) {
-    hasListenedToAudio = true;
-    updateWorkflowBar();
-  }
 });
 
 audioPlayer.addEventListener("timeupdate", () => updateActiveWordHighlight());
@@ -1050,6 +1202,13 @@ document.querySelectorAll(".speed-btn").forEach((btn) => {
 });
 
 async function initPublicDemo() {
+  const initialHashView = window.location.hash.replace(/^#/, "");
+  if (VALID_VIEWS.has(initialHashView)) {
+    setActiveView(initialHashView, { updateHash: false });
+  } else {
+    setActiveView("home", { updateHash: false });
+  }
+
   browserState = readBrowserState();
   try {
     const [hindiRes, tamilRes] = await Promise.all([
@@ -1068,9 +1227,7 @@ async function initPublicDemo() {
     scriptWordCount.textContent = `${words.length} words`;
 
     audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
-    audioPlayer.src = AUDIO_URL;
     nowPlayingWord.textContent = `Loaded static ${data.audio_filename} (0 API calls) — press play or click any word.`;
-    step1Status.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s static WAV`;
 
     const { metrics } = data.alignment;
     cautionText.textContent = data.alignment.caution_note;
@@ -1093,3 +1250,11 @@ async function initPublicDemo() {
 }
 
 initPublicDemo();
+import("/hero_waveform.js")
+  .then((mod) => {
+    heroWaveformCtrl = mod.initHeroWaveform();
+    if (heroWaveformCtrl) {
+      heroWaveformCtrl.setActive(currentActiveView === "home");
+    }
+  })
+  .catch(() => {});

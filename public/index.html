@@ -3,134 +3,202 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BoloBetter AI — Creator Verification &amp; Caption Studio (Public Demo)</title>
-  <link rel="icon" href="data:," />
+  <title>BoloBetter AI: Hindi voiceover script comparison demo</title>
+  <meta name="description" content="Compare Hindi narration against script with word-level timestamps, Sarvam 105B contextual spelling notes, and exportable SRT captions." />
+  <meta name="theme-color" content="#faf7f2" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/fonts/familjen-grotesk/font.css" />
+  <link rel="stylesheet" href="/fonts/instrument-sans/font.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="page-shell">
-    <header class="topbar">
-      <div class="topbar-brand">
-        <div class="brand-row">
-          <h1>BoloBetter AI</h1>
-          <span class="badge badge-phase">Public Interactive Demo · Recorded Fixtures Only</span>
-        </div>
-        <p class="subtitle">
-          Review Hindi video narration against intended script, verify mismatches with frame-accurate static audio, apply Sarvam 105B orthographic suggestions, refine Tamil translations, and export verified SRT files — running 100% locally in your browser.
-        </p>
-      </div>
-      <div class="topbar-actions">
-        <div id="demo-mode-pill" class="health-pill ready" aria-live="polite">
-          Static Public Demo · Browser State (0 API Calls)
-        </div>
-        <button id="reset-demo-btn" type="button" class="btn-secondary">Reset Browser State</button>
-      </div>
-    </header>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a href="#view-home" class="brand-link" data-view-target="home" aria-label="BoloBetter Home">
+        <span class="brand-wordmark" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4266.7 679.2" role="presentation"><path fill="currentColor" d="M0 666.7L0 16.7L255 16.7Q376.7 16.7 430.8 60.8Q485 105 485 180Q485 228.3 461.7 258.3Q438.3 288.3 390.8 302.5L390.8 322.5Q454.2 336.7 487.1 372.5Q520 408.3 520 476.7Q520 562.5 463.8 614.6Q407.5 666.7 278.3 666.7L0 666.7ZM133.3 566.7L260 566.7Q323.3 566.7 351.7 541.3Q380 515.8 380 471.7Q380 422.5 348.3 399.6Q316.7 376.7 260 376.7L133.3 376.7L133.3 566.7ZM133.3 278.3L245 278.3Q292.5 278.3 320.4 258.8Q348.3 239.2 348.3 197.5Q348.3 116.7 245 116.7L133.3 116.7L133.3 278.3ZM790 679.2Q665.8 679.2 604.6 607.9Q543.3 536.7 543.3 416.7Q543.3 296.7 604.6 225.4Q665.8 154.2 790 154.2Q914.2 154.2 975.4 225.4Q1036.7 296.7 1036.7 416.7Q1036.7 536.7 975.4 607.9Q914.2 679.2 790 679.2ZM790 589.2Q845 589.2 870.8 545.8Q896.7 502.5 896.7 415.8Q896.7 330 870.8 287.1Q845 244.2 790 244.2Q735 244.2 709.2 287.1Q683.3 330 683.3 415.8Q683.3 502.5 709.2 545.8Q735 589.2 790 589.2ZM1137.5 666.7Q1114.2 640 1104.6 606.3Q1095 572.5 1095 517.5L1095 0L1230 0L1230 503.3Q1230 566.7 1244.2 602.1Q1258.3 637.5 1281.7 661.7L1281.7 666.7L1137.5 666.7ZM1541.7 679.2Q1417.5 679.2 1356.3 607.9Q1295 536.7 1295 416.7Q1295 296.7 1356.3 225.4Q1417.5 154.2 1541.7 154.2Q1665.8 154.2 1727.1 225.4Q1788.3 296.7 1788.3 416.7Q1788.3 536.7 1727.1 607.9Q1665.8 679.2 1541.7 679.2ZM1541.7 589.2Q1596.7 589.2 1622.5 545.8Q1648.3 502.5 1648.3 415.8Q1648.3 330 1622.5 287.1Q1596.7 244.2 1541.7 244.2Q1486.7 244.2 1460.8 287.1Q1435 330 1435 415.8Q1435 502.5 1460.8 545.8Q1486.7 589.2 1541.7 589.2ZM1788.3 666.7L1788.3 16.7L2043.3 16.7Q2165 16.7 2219.2 60.8Q2273.3 105 2273.3 180Q2273.3 228.3 2250 258.3Q2226.7 288.3 2179.2 302.5L2179.2 322.5Q2242.5 336.7 2275.4 372.5Q2308.3 408.3 2308.3 476.7Q2308.3 562.5 2252.1 614.6Q2195.8 666.7 2066.7 666.7L1788.3 666.7ZM1921.7 566.7L2048.3 566.7Q2111.7 566.7 2140 541.3Q2168.3 515.8 2168.3 471.7Q2168.3 422.5 2136.7 399.6Q2105 376.7 2048.3 376.7L1921.7 376.7L1921.7 566.7ZM1921.7 278.3L2033.3 278.3Q2080.8 278.3 2108.8 258.8Q2136.7 239.2 2136.7 197.5Q2136.7 116.7 2033.3 116.7L1921.7 116.7L1921.7 278.3ZM2574.2 679.2Q2455.8 679.2 2393.8 608.3Q2331.7 537.5 2331.7 415.8Q2331.7 334.2 2359.6 275.8Q2387.5 217.5 2441.3 185.8Q2495 154.2 2572.5 154.2Q2684.2 154.2 2743.8 221.7Q2803.3 289.2 2803.3 420L2803.3 448.3L2463.3 448.3Q2467.5 511.7 2496.3 547.9Q2525 584.2 2574.2 584.2Q2613.3 584.2 2637.1 560.8Q2660.8 537.5 2668.3 506.7L2796.7 506.7Q2789.2 552.5 2763.3 591.7Q2737.5 630.8 2690.8 655Q2644.2 679.2 2574.2 679.2ZM2463.3 363.3L2671.7 363.3Q2668.3 306.7 2643.3 275.4Q2618.3 244.2 2571.7 244.2Q2525.8 244.2 2497.9 273.8Q2470 303.3 2463.3 363.3ZM2933.3 666.7Q2914.2 644.2 2902.9 612.5Q2891.7 580.8 2891.7 517.5L2891.7 261.7L2823.3 261.7L2823.3 166.7L2893.3 166.7L2893.3 41.7L3025.8 41.7L3025.8 166.7L3106.7 166.7L3106.7 261.7L3025.8 261.7L3025.8 503.3Q3025.8 569.2 3040.8 604.2Q3055.8 639.2 3076.7 661.7L3076.7 666.7L2933.3 666.7ZM3236.7 666.7Q3217.5 644.2 3206.3 612.5Q3195 580.8 3195 517.5L3195 261.7L3126.7 261.7L3126.7 166.7L3196.7 166.7L3196.7 41.7L3329.2 41.7L3329.2 166.7L3410 166.7L3410 261.7L3329.2 261.7L3329.2 503.3Q3329.2 569.2 3344.2 604.2Q3359.2 639.2 3380 661.7L3380 666.7L3236.7 666.7ZM3675.8 679.2Q3557.5 679.2 3495.4 608.3Q3433.3 537.5 3433.3 415.8Q3433.3 334.2 3461.3 275.8Q3489.2 217.5 3542.9 185.8Q3596.7 154.2 3674.2 154.2Q3785.8 154.2 3845.4 221.7Q3905 289.2 3905 420L3905 448.3L3565 448.3Q3569.2 511.7 3597.9 547.9Q3626.7 584.2 3675.8 584.2Q3715 584.2 3738.8 560.8Q3762.5 537.5 3770 506.7L3898.3 506.7Q3890.8 552.5 3865 591.7Q3839.2 630.8 3792.5 655Q3745.8 679.2 3675.8 679.2ZM3565 363.3L3773.3 363.3Q3770 306.7 3745 275.4Q3720 244.2 3673.3 244.2Q3627.5 244.2 3599.6 273.8Q3571.7 303.3 3565 363.3ZM3960 666.7L3960 166.7L4083.3 166.7L4083.3 258.3L4103.3 258.3Q4108.3 233.3 4122.1 211.3Q4135.8 189.2 4164.2 175.4Q4192.5 161.7 4240 161.7L4266.7 161.7L4266.7 283.3L4230 283.3Q4159.2 283.3 4127.1 319.2Q4095 355 4095 426.7L4095 666.7L3960 666.7Z"/></svg>
+        </span>
+        <span class="brand-tag">Public Demo</span>
+      </a>
 
-    <main class="main-stack">
-      <div id="demo-banner" class="alert alert-demo" role="status">
-        <span class="demo-tag">RECORDED PUBLIC FIXTURE</span>
+      <nav class="app-nav" role="tablist" aria-label="Workspace views">
+        <button type="button" class="nav-tab is-active" data-view="home" role="tab" aria-selected="true">Home</button>
+        <button type="button" class="nav-tab" data-view="script-review" role="tab" aria-selected="false">Script Review</button>
+        <button type="button" class="nav-tab" data-view="voice-lab" role="tab" aria-selected="false">Voice Lab</button>
+        <button type="button" class="nav-tab" data-view="captions" role="tab" aria-selected="false">Captions</button>
+        <button type="button" class="nav-tab" data-view="report" role="tab" aria-selected="false">Evaluation Report</button>
+      </nav>
+
+      <div class="header-utils">
+        <div id="demo-mode-pill" class="health-pill ready" aria-live="polite">
+          0 API Calls · Local
+        </div>
+        <button id="reset-demo-btn" type="button" class="btn-quiet">Reset Browser State</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-shell">
+    <div id="error-banner" class="notice-bar is-error hidden" role="alert"></div>
+
+    <!-- VIEW 1: HOME -->
+    <section id="view-home" class="app-view" data-view="home" aria-label="Home">
+      <div class="hero-stage">
+        <div class="hero-copy">
+          <h1 class="hero-headline">Compare spoken Hindi with script.</h1>
+          <p class="hero-lead">
+            Match voiceovers to word timestamps, review spelling context, and export clean SRT captions.
+          </p>
+          <div class="hero-actions">
+            <button id="try-demo-btn" type="button" class="ts-button">Try Recorded Demo</button>
+            <button id="home-open-report-btn" type="button" class="btn-secondary">View Report</button>
+          </div>
+          <p class="hero-fact-line">
+            Meghalaya clip · 25.90 s · 0 API calls
+          </p>
+        </div>
+
+        <div id="hero-waveform-stage" class="hero-waveform-chamber" data-waveform-mode="poster">
+          <div class="chamber-top">
+            <span class="chamber-label">Sculpted acoustic relief · बोलो (Bolo)</span>
+            <button id="hero-wave-toggle" type="button" class="wave-toggle-btn" aria-pressed="false">Pause wave</button>
+          </div>
+          <div class="chamber-canvas-wrap">
+            <canvas id="hero-waveform-poster" class="waveform-poster" role="img" aria-label="Interactive 3D Devanagari बोलो acoustic waveform sculpture reacting to Meghalaya Hindi timestamps"></canvas>
+            <canvas id="hero-waveform-canvas" class="waveform-webgl" aria-hidden="true"></canvas>
+          </div>
+          <div class="chamber-footer">
+            <div class="chamber-readout">
+              <div class="chamber-readout-main">
+                <span id="hero-wave-time" class="wave-time-badge">5.314s</span>
+                <span id="hero-wave-token" class="wave-token-title" lang="hi">नदियाँ → नदियां</span>
+              </div>
+              <span id="hero-wave-detail" class="wave-detail-note">Orthographic variant · 95% confidence</span>
+            </div>
+            <div class="wave-cue-rail" role="group" aria-label="Scrub waveform to recorded phrase timestamps">
+              <button type="button" class="wave-cue-btn" data-cue="meghalaya" aria-pressed="false" lang="hi">4.71s मेघालय</button>
+              <button type="button" class="wave-cue-btn is-active" data-cue="nadiyan" aria-pressed="true" lang="hi">5.31s नदियाँ</button>
+              <button type="button" class="wave-cue-btn" data-cue="peedhi" aria-pressed="false" lang="hi">12.26s पीढ़ी</button>
+              <button type="button" class="wave-cue-btn" data-cue="prakriti" aria-pressed="false" lang="hi">23.81s प्रकृति</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-band" aria-label="Creator workflow">
+        <div class="studio-band-head">
+          <h2 class="studio-band-title">Four focused workspaces</h2>
+          <span class="muted-meta">Jump directly to any stage; decisions persist locally in your browser.</span>
+        </div>
+        <div class="studio-index">
+          <button type="button" class="studio-step-btn" data-view-jump="script-review">
+            <div class="studio-step-head">
+              <span class="studio-step-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              </span>
+              <span class="studio-step-title">Script Review</span>
+            </div>
+            <span class="studio-step-desc">Seek audio directly to word timestamps and decide on highlighted mismatches.</span>
+            <span class="studio-step-action">Open workspace</span>
+          </button>
+          <button type="button" class="studio-step-btn" data-view-jump="voice-lab">
+            <div class="studio-step-head">
+              <span class="studio-step-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </span>
+              <span class="studio-step-title">Voice Lab</span>
+            </div>
+            <span class="studio-step-desc">Audition Track A narration and record naturalness, clarity, and pronunciation ratings.</span>
+            <span class="studio-step-action">Open workspace</span>
+          </button>
+          <button type="button" class="studio-step-btn" data-view-jump="captions">
+            <div class="studio-step-head">
+              <span class="studio-step-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg>
+              </span>
+              <span class="studio-step-title">Captions</span>
+            </div>
+            <span class="studio-step-desc">Refine sentence-aware Tamil cues and download timestamp-exact SRT files.</span>
+            <span class="studio-step-action">Open workspace</span>
+          </button>
+          <button type="button" class="studio-step-btn" data-view-jump="report">
+            <div class="studio-step-head">
+              <span class="studio-step-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+              </span>
+              <span class="studio-step-title">Evaluation Report</span>
+            </div>
+            <span class="studio-step-desc">Inspect measured WER, test coverage, model caveats, and JSON report export.</span>
+            <span class="studio-step-action">Open workspace</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SCRIPT REVIEW -->
+    <section id="view-script-review" class="app-view" data-view="script-review" hidden aria-label="Script Review">
+      <div class="view-head">
+        <div>
+          <h2 class="view-title">Script &amp; Narration Review</h2>
+          <p class="view-subtitle">Listen to spoken narration, click any spoken word to jump, and review the highlighted mismatch.</p>
+        </div>
+        <button id="sr-next-captions-btn" type="button" class="btn-secondary">Open Captions</button>
+      </div>
+
+      <div id="demo-banner" class="notice-bar is-demo" role="status">
+        <span class="demo-tag">Recorded Demo</span>
         <span id="demo-banner-text">
-          Loaded from static public Meghalaya fixtures (Saaras v4 + Sarvam 105B + sentence-aware Mayura Hindi→Tamil output) with static byte-range audio seeking. All Accept/Reject decisions, cue edits, and SRT exports run client-side in browser <code>localStorage</code> with zero live Sarvam API calls, zero credentials, and no private beta assets.
+          Pre-saved Saaras v4 + Sarvam 105B outputs on public Meghalaya audio (0 live API calls; Accept/Reject saved in browser localStorage).
         </span>
       </div>
 
-      <nav class="workflow-bar" aria-label="Creator workflow steps">
-        <a href="#step-1-listen" id="nav-step-1" class="workflow-step is-active">
-          <span class="step-num">1</span>
-          <span class="step-body">
-            <strong>Listen</strong>
-            <span id="step-1-status" class="step-meta">25.90s static WAV</span>
-          </span>
-        </a>
-        <a href="#step-2-review" id="nav-step-2" class="workflow-step">
-          <span class="step-num">2</span>
-          <span class="step-body">
-            <strong>Review</strong>
-            <span id="step-2-status" class="step-meta">1 potential mismatch</span>
-          </span>
-        </a>
-        <a href="#step-3-correct" id="nav-step-3" class="workflow-step">
-          <span class="step-num">3</span>
-          <span class="step-body">
-            <strong>Correct</strong>
-            <span id="step-3-status" class="step-meta">MT review required</span>
-          </span>
-        </a>
-        <a href="#step-4-export" id="nav-step-4" class="workflow-step">
-          <span class="step-num">4</span>
-          <span class="step-body">
-            <strong>Export</strong>
-            <span id="step-4-status" class="step-meta">Observed SRT ready</span>
-          </span>
-        </a>
-      </nav>
-
-      <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
-
-      <!-- STEP 1: LISTEN -->
-      <section id="step-1-listen" class="card studio-section input-card" aria-label="Step 1 Listen to recorded narration and script">
-        <div class="step-header">
-          <div class="step-title-group">
-            <span class="step-pill">Step 1 · Listen</span>
-            <h2>Intended Script &amp; Recorded Narration</h2>
-          </div>
-          <span id="script-word-count" class="muted-meta">0 words</span>
-        </div>
-
-        <div class="form-grid">
-          <div class="field-group">
-            <label for="script-input">Intended Hindi Script (Meghalaya Public Sample)</label>
-            <textarea id="script-input" class="script-hi-box" lang="hi" rows="6" readonly></textarea>
-          </div>
-
-          <div class="controls-column">
-            <div class="field-group">
-              <div class="field-header">
-                <span class="player-label">Static Audio Player (HTTP Byte-Range Seeking)</span>
-                <span id="audio-meta" class="muted-meta">meghalaya_sample.wav</span>
-              </div>
-              <div class="audio-preview-box">
-                <div class="player-header">
-                  <span class="player-label">Playback Speed &amp; Scrubber</span>
-                  <div class="speed-controls" role="group" aria-label="Playback speed">
-                    <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
-                    <button type="button" class="speed-btn active" data-rate="1">1x</button>
-                    <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
-                  </div>
-                </div>
-                <audio id="audio-player" controls preload="metadata" src="/audio/meghalaya_sample.wav"></audio>
-                <div id="now-playing-word" class="now-playing">Loading recorded audio metadata…</div>
-              </div>
-            </div>
-
-            <div class="demo-limit-note" role="note">
-              <strong>Public Static Scope:</strong> Live file uploads, live Sarvam API calls, and Voice Quality Lab TTS synthesis are disabled in this public Vercel demo. Run the local Python FastAPI app with your own <code>.env</code> for live workflows.
-            </div>
+      <div class="audio-strip">
+        <div class="audio-strip-top">
+          <span class="step-caption">Step 1 · Listen</span>
+          <div class="speed-controls" role="group" aria-label="Playback speed">
+            <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+            <button type="button" class="speed-btn active" data-rate="1">1x</button>
+            <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
           </div>
         </div>
-      </section>
+        <audio id="audio-player" controls preload="none"></audio>
+        <div class="field-header">
+          <div id="now-playing-word" class="now-playing">Loading recorded audio metadata…</div>
+          <span id="audio-meta" class="muted-meta">meghalaya_sample.wav</span>
+        </div>
+      </div>
 
-      <!-- STEP 2: REVIEW -->
-      <section id="step-2-review" class="results-stack" aria-label="Step 2 Review alignment and mismatches">
-        <div class="card studio-section">
-          <div class="step-header">
-            <div class="step-title-group">
-              <span class="step-pill">Step 2 · Review</span>
-              <h2>Script Alignment, Word Timestamps &amp; Mismatch Verification</h2>
-            </div>
-            <div class="legend" aria-label="Highlight legend">
-              <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
-              <span class="legend-item"><span class="swatch swatch-changed"></span>Changed (potential)</span>
-              <span class="legend-item"><span class="swatch swatch-missing"></span>Missing (potential)</span>
-              <span class="legend-item"><span class="swatch swatch-extra"></span>Extra (potential)</span>
-            </div>
+      <div class="transcript-grid">
+        <div class="transcript-col">
+          <div class="col-label">Intended Script</div>
+          <div id="intended-tokens" class="token-stream" lang="hi" aria-label="Intended script tokens"></div>
+        </div>
+        <div class="transcript-col">
+          <div class="col-label">Observed Narration (Click Any Spoken Word to Seek)</div>
+          <div id="observed-tokens" class="token-stream" lang="hi" aria-label="Observed narration tokens"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="view-head">
+          <div>
+            <p class="step-caption">Step 2 · Review</p>
+            <h3>Actionable Mismatch (<span id="issues-count">0</span>)</h3>
+            <div id="review-status" class="muted-meta">Pre-saved Sarvam 105B classification · Decisions persist locally</div>
           </div>
+        </div>
+        <div id="issues-empty" class="muted-meta hidden" style="margin-top: 12px;">No word-level mismatches detected.</div>
+        <div id="issues-list" class="issues-list" style="margin-top: 16px;"></div>
+      </div>
 
-          <div id="caution-banner" class="alert alert-caution" role="note">
+      <details id="sr-metrics-disclosure" class="minimal-disclosure">
+        <summary>Detailed alignment metrics, script text &amp; methodology caution</summary>
+        <div class="disclosure-body">
+          <div id="caution-banner" class="notice-bar is-caution" role="note">
             <strong>Potential mismatches only:</strong>
             <span id="caution-text">
-              Differences highlighted below may reflect script edits, orthographic spelling differences, or ASR uncertainty — not proven pronunciation errors. Click any spoken word or Listen below to verify against the audio.
+              Differences highlighted above may reflect script edits, orthographic spelling differences, or ASR uncertainty — not proven pronunciation errors.
             </span>
           </div>
 
@@ -142,171 +210,288 @@
             </div>
             <div class="metric-card">
               <span class="metric-label">Matched Words</span>
-              <strong id="metric-matched" class="metric-value text-matched">—</strong>
+              <strong id="metric-matched" class="metric-value">—</strong>
               <span id="metric-accuracy" class="metric-sub">—</span>
             </div>
             <div class="metric-card">
               <span class="metric-label">Changed</span>
-              <strong id="metric-changed" class="metric-value text-changed">—</strong>
+              <strong id="metric-changed" class="metric-value">—</strong>
               <span class="metric-sub">Substitutions</span>
             </div>
             <div class="metric-card">
               <span class="metric-label">Missing</span>
-              <strong id="metric-missing" class="metric-value text-missing">—</strong>
+              <strong id="metric-missing" class="metric-value">—</strong>
               <span class="metric-sub">Omitted in ASR</span>
             </div>
             <div class="metric-card">
               <span class="metric-label">Extra</span>
-              <strong id="metric-extra" class="metric-value text-extra">—</strong>
+              <strong id="metric-extra" class="metric-value">—</strong>
               <span class="metric-sub">Added in ASR</span>
             </div>
             <div class="metric-card">
-              <span class="metric-label">Recorded Clip</span>
+              <span class="metric-label">Recorded Metadata</span>
               <strong id="metric-duration" class="metric-value">—</strong>
               <span id="metric-lang" class="metric-sub">—</span>
             </div>
           </div>
 
-          <div class="comparison-grid">
-            <div class="pane">
-              <div class="pane-title">Intended Script</div>
-              <div id="intended-tokens" class="token-stream" lang="hi" aria-label="Intended script tokens"></div>
+          <div class="field-group">
+            <div class="field-header">
+              <label for="script-input">Intended Hindi Script</label>
+              <span id="script-word-count" class="muted-meta">0 words</span>
             </div>
-            <div class="pane">
-              <div class="pane-title">Observed Narration (Click Any Spoken Word to Seek)</div>
-              <div id="observed-tokens" class="token-stream" lang="hi" aria-label="Observed narration tokens"></div>
+            <textarea id="script-input" class="script-hi" lang="hi" rows="4" readonly></textarea>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- VIEW 3: VOICE LAB -->
+    <section id="view-voice-lab" class="app-view" data-view="voice-lab" hidden aria-label="Voice Lab">
+      <div class="view-head">
+        <div>
+          <h2 class="view-title">Voice Quality Lab</h2>
+          <p class="view-subtitle">Inspect Track A source narration alongside recorded evaluation measurements from the local Voice Lab benchmark.</p>
+        </div>
+      </div>
+
+      <div class="notice-bar is-demo" role="status">
+        <span class="demo-tag">Recorded Data Only</span>
+        <span>
+          Track A plays static public Meghalaya narration. Live TTS synthesis and private beta Track B audio are kept out of the public static demo and run only in the local FastAPI workspace.
+        </span>
+      </div>
+
+      <div class="vl-ab-players">
+        <div class="vl-track-box">
+          <div class="field-header">
+            <span class="col-label" style="margin:0;">Track A · Public Hindi Narration</span>
+            <span class="muted-meta">25.90 s · Recorded WAV</span>
+          </div>
+          <audio id="vl-audio-a" controls preload="none"></audio>
+          <div class="muted-meta">Saaras v4 ASR: 1.37% WER (72/73 matches; 1 orthographic difference <em>नदियां</em>).</div>
+        </div>
+
+        <div class="vl-track-box">
+          <div class="field-header">
+            <span class="col-label" style="margin:0;">Track B · Recorded Local TTS Summary</span>
+            <span class="muted-meta">Local-only audio</span>
+          </div>
+          <div class="panel-subtle" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="muted-meta"><strong>Measured Track B WER:</strong> 1.37% (paired 327-char Meghalaya script in local Voice Lab)</div>
+            <div class="muted-meta"><strong>Live Synthesis Unavailable Publicly:</strong> Live TTS playback and model configuration require private local credentials (<code>.env</code>).</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="view-head" style="margin-bottom: 16px;">
+          <div>
+            <h3>Track A Human Listening Rating (Browser-Local)</h3>
+            <span id="vl-public-saved-meta" class="muted-meta">Listen to Track A above and record your own listening scores locally.</span>
+          </div>
+          <button id="vl-public-save-btn" type="button" class="ts-button">Save Local Rating</button>
+        </div>
+
+        <div class="vl-ratings-grid">
+          <div class="panel-subtle">
+            <div class="col-label">Track A · Meghalaya Narration</div>
+            <div class="vl-score-row" data-dim="naturalness">
+              <span>Naturalness</span>
+              <div class="vl-stars" id="vl-pub-naturalness"></div>
+            </div>
+            <div class="vl-score-row" data-dim="clarity">
+              <span>Clarity</span>
+              <div class="vl-stars" id="vl-pub-clarity"></div>
+            </div>
+            <div class="vl-score-row" data-dim="pronunciation">
+              <span>Pronunciation</span>
+              <div class="vl-stars" id="vl-pub-pronunciation"></div>
             </div>
           </div>
+          <div class="field-group">
+            <label for="vl-public-notes">Listening Notes (Stored in localStorage)</label>
+            <textarea id="vl-public-notes" rows="4" maxlength="500" placeholder="Record observations after listening to Track A…"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
 
-          <div class="issues-panel" aria-label="Potential mismatches and Sarvam 105B review">
-            <div class="section-header">
-              <div>
-                <h3>Potential Mismatches (<span id="issues-count">0</span>) — Listen &amp; Decide</h3>
-                <div id="review-status" class="muted-meta">Pre-saved Sarvam 105B classification</div>
-              </div>
-              <span class="badge badge-phase">Browser-Local Accept / Reject</span>
+    <!-- VIEW 4: CAPTIONS -->
+    <section id="view-captions" class="app-view" data-view="captions" hidden aria-label="Captions">
+      <div class="view-head">
+        <div>
+          <h2 class="view-title">Captions Editor &amp; SRT Export</h2>
+          <p class="view-subtitle">Edit sentence-aware Tamil cues locally while preserving original timestamps verbatim, then download Hindi or Tamil SRT.</p>
+        </div>
+        <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>Download Tamil .srt</button>
+      </div>
+
+      <div id="cs-approval-banner" class="notice-bar is-caution" role="status">
+        Review the Hindi mismatch in Script Review above (Accept or Reject) — decisions persist locally in your browser.
+      </div>
+
+      <div id="cs-review-caution-note" class="notice-bar is-caution" role="note">
+        <strong>Machine Translation — Human Review Required:</strong> Recorded Mayura Hindi→Tamil outputs preserve original <code>first_start → last_end</code> timestamps verbatim, but introduced factual meaning shifts in Sentence #2 (added unstated <em>"fastest in India"</em>) and Sentence #3 (shifted meaning to <em>"leading in planting rubber trees"</em>). Edit cues below before exporting.
+      </div>
+
+      <div class="panel" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="view-head">
+          <div>
+            <p class="step-caption">Step 3 · Correct</p>
+            <div class="review-badges">
+              <h3>Sentence-Aware Tamil Cue Editor</h3>
+              <span id="cs-review-status-pill" class="tier-pill tier-documented">Machine Translation · Review Required</span>
             </div>
-
-            <div id="issues-empty" class="empty-note hidden">No word-level mismatches detected.</div>
-            <div id="issues-list" class="issues-list"></div>
+            <span id="cs-edit-status" class="muted-meta">All cues synced (browser localStorage)</span>
+          </div>
+          <div class="export-actions">
+            <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save Local Edits</button>
+            <button id="cs-copy-srt-btn" type="button" class="btn-secondary" disabled>Copy Tamil SRT</button>
           </div>
         </div>
-      </section>
+        <div id="cs-cues-list" class="cs-cues-list"></div>
+      </div>
 
-      <!-- STEP 3: CORRECT -->
-      <section id="step-3-correct" class="card studio-section caption-studio-card" aria-label="Step 3 Correct captions and refine Tamil translation">
-        <div class="step-header">
-          <div class="step-title-group">
-            <span class="step-pill">Step 3 · Correct</span>
-            <h2>Multilingual Caption Refinement (Sentence-Aware Tamil Fixture)</h2>
-          </div>
-          <span id="cs-review-status-pill" class="tier-pill tier-documented">Machine Translation · Review Required</span>
-        </div>
-
-        <p class="subtitle">
-          Pre-saved live Mayura output grouped into 6 complete-sentence cues while leaving the original 11-cue SRT untouched. All edits stay in your browser and preserve original <code>first_start → last_end</code> timestamps verbatim.
-        </p>
-
-        <div id="cs-approval-banner" class="alert alert-caution" role="status">
-          Review the Hindi mismatch in Step 2 above (Accept or Reject) — decisions persist locally in your browser.
-        </div>
-
-        <div id="cs-review-caution-note" class="alert alert-caution" role="note">
-          <strong>Machine Translation — Human Review Required:</strong> Recorded Mayura Hindi→Tamil outputs preserve original <code>first_start → last_end</code> timestamps verbatim, but introduced factual meaning shifts in Sentence #2 (added unstated <em>"fastest in India"</em>) and Sentence #3 (shifted meaning to <em>"leading in planting rubber trees"</em>). Edit cues carefully below before exporting.
-        </div>
-
-        <div class="cs-metrics-grid" aria-label="Recorded translation metrics">
-          <div class="metric-card">
-            <span class="metric-label">Recorded Model</span>
-            <strong id="cs-metric-model" class="metric-value">—</strong>
-            <span id="cs-metric-lang-pair" class="metric-sub">—</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Source Chars / Requests</span>
-            <strong id="cs-metric-chars" class="metric-value">—</strong>
-            <span id="cs-metric-calls" class="metric-sub">—</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Recorded Latency</span>
-            <strong id="cs-metric-latency" class="metric-value">—</strong>
-            <span id="cs-metric-reqid" class="metric-sub">—</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Public Isolation</span>
-            <strong class="metric-value">0 API Calls</strong>
-            <span class="metric-sub">Browser localStorage only</span>
-          </div>
-        </div>
-
-        <div class="cs-cues-panel">
-          <div class="card-header">
+      <div class="export-split">
+        <div class="panel" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="view-head">
             <div>
-              <h3>Sentence-Aware Preview &amp; Human Cue Editor</h3>
-              <p class="subtitle">Original cue timestamps remain locked; click Save Local Edits to update the Tamil SRT below.</p>
+              <p class="step-caption">Step 4 · Export</p>
+              <h3>Hindi Captions (11 Cues)</h3>
+              <div id="srt-status" class="muted-meta">Preserves verified Saaras v4 word timestamps</div>
             </div>
-            <div class="srt-actions">
-              <span id="cs-edit-status" class="muted-meta">All cues synced (browser localStorage)</span>
-              <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save Local Edits</button>
+            <div class="export-actions">
+              <button id="copy-srt-btn" type="button" class="btn-secondary">Copy</button>
+              <button id="download-srt-btn" type="button" class="btn-secondary">Download .srt</button>
             </div>
           </div>
-          <div id="cs-cues-list" class="cs-cues-list"></div>
-        </div>
-      </section>
-
-      <!-- STEP 4: EXPORT -->
-      <section id="step-4-export" class="card studio-section export-studio-card" aria-label="Step 4 Export verified Hindi and Tamil SRT files">
-        <div class="step-header">
-          <div class="step-title-group">
-            <span class="step-pill">Step 4 · Export</span>
-            <h2>Verified-Timestamp SRT Export Studio</h2>
+          <div class="srt-tabs" role="tablist" aria-label="Hindi SRT view">
+            <button id="tab-observed-srt" type="button" class="tab-btn active" role="tab" aria-selected="true">Observed</button>
+            <button id="tab-corrected-srt" type="button" class="tab-btn" role="tab" aria-selected="false">
+              Corrected (<span id="applied-count-badge">0</span> applied)
+            </button>
           </div>
-          <span class="muted-meta">Exact millisecond timestamps preserved across every export</span>
+          <textarea id="srt-output" class="srt-textarea" lang="hi" rows="10" readonly aria-label="Exported Hindi SRT captions"></textarea>
         </div>
 
-        <div class="export-grid">
-          <div class="export-pane srt-card">
-            <div class="section-header">
-              <div>
-                <h3>Hindi Captions (11 Cues · Saaras v4 Timing)</h3>
-                <div id="srt-status" class="muted-meta">Preserves verified Saaras v4 word timestamps</div>
-              </div>
-              <div class="srt-actions">
-                <button id="copy-srt-btn" type="button" class="btn-secondary">Copy SRT</button>
-                <button id="download-srt-btn" type="button" class="btn-secondary">Download .srt</button>
-              </div>
+        <div class="panel" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="view-head">
+            <div>
+              <p class="step-caption">Step 4 · Export</p>
+              <h3>Tamil Sentence Captions (6 Cues)</h3>
+              <div class="muted-meta">First start → last end timestamps preserved</div>
             </div>
-            <div class="srt-tabs" role="tablist" aria-label="SRT export view">
-              <button id="tab-observed-srt" type="button" class="tab-btn active" role="tab" aria-selected="true">
-                Observed SRT
-              </button>
-              <button id="tab-corrected-srt" type="button" class="tab-btn" role="tab" aria-selected="false">
-                Corrected SRT (<span id="applied-count-badge">0</span> applied)
-              </button>
-            </div>
-            <textarea id="srt-output" class="srt-textarea" lang="hi" rows="11" readonly aria-label="Exported Hindi SRT captions"></textarea>
           </div>
+          <textarea id="cs-trans-srt" class="srt-textarea" lang="ta" rows="10" readonly aria-label="Exported Tamil SRT captions"></textarea>
+          <details class="minimal-disclosure">
+            <summary>Original 11-Cue Approved Hindi SRT Reference (Unchanged)</summary>
+            <textarea id="cs-orig-srt" class="srt-textarea" lang="hi" rows="6" readonly style="margin-top:8px;"></textarea>
+          </details>
+        </div>
+      </div>
 
-          <div class="export-pane">
-            <div class="section-header">
-              <div>
-                <h3>Tamil Sentence Captions (6 Merged Cues)</h3>
-                <div class="muted-meta">Reflects saved local edits; first_start → last_end preserved</div>
-              </div>
-              <div class="srt-actions">
-                <button id="cs-copy-srt-btn" type="button" class="btn-secondary" disabled>Copy Tamil SRT</button>
-                <button id="cs-download-srt-btn" type="button" class="btn-secondary" disabled>Download Tamil .srt</button>
-              </div>
+      <details class="minimal-disclosure">
+        <summary>Recorded translation run metadata (<span id="cs-metric-model">mayura:v1</span> · <span id="cs-metric-latency">8592 ms</span>)</summary>
+        <div class="disclosure-body">
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Language Pair</span>
+              <strong id="cs-metric-lang-pair" class="metric-value">—</strong>
             </div>
-            <textarea id="cs-trans-srt" class="srt-textarea" lang="ta" rows="11" readonly aria-label="Exported Tamil SRT captions"></textarea>
-            <details class="cs-orig-reference">
-              <summary>Reference: Original 11-Cue Approved Hindi SRT (Unchanged)</summary>
-              <textarea id="cs-orig-srt" class="srt-textarea" lang="hi" rows="7" readonly aria-label="Original 11-cue approved SRT"></textarea>
-            </details>
+            <div class="metric-card">
+              <span class="metric-label">Chars &amp; Calls</span>
+              <strong id="cs-metric-chars" class="metric-value">—</strong>
+              <span id="cs-metric-calls" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">First Request ID</span>
+              <span id="cs-metric-reqid" class="muted-meta">—</span>
+            </div>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+      </details>
+    </section>
+
+    <!-- VIEW 5: EVALUATION REPORT -->
+    <section id="view-report" class="app-view" data-view="report" hidden aria-label="Evaluation Report">
+      <div class="view-head">
+        <div>
+          <h2 class="view-title">Evaluation Report</h2>
+          <p class="view-subtitle">Measured metrics, automated verification evidence, and exact Sarvam model contributions on the recorded Meghalaya sample.</p>
+        </div>
+        <button id="report-export-btn" type="button" class="ts-button">Download Report JSON</button>
+      </div>
+
+      <div class="report-kpi-strip">
+        <div class="report-kpi">
+          <span class="metric-label">Audio Duration</span>
+          <strong>25.90 s</strong>
+          <span class="muted-meta">Public Meghalaya WAV</span>
+        </div>
+        <div class="report-kpi">
+          <span class="metric-label">Hindi ASR WER</span>
+          <strong>1.37%</strong>
+          <span class="muted-meta">72 / 73 matches</span>
+        </div>
+        <div class="report-kpi">
+          <span class="metric-label">Mismatch Classified</span>
+          <strong lang="hi">नदियाँ → नदियां</strong>
+          <span class="muted-meta" id="rep-decision-status">Browser state: pending</span>
+        </div>
+        <div class="report-kpi">
+          <span class="metric-label">Tamil Sentence Mode</span>
+          <strong>6 cues · 8.59 s</strong>
+          <span class="muted-meta" id="rep-tamil-edits-status">0 cues edited locally</span>
+        </div>
+      </div>
+
+      <div class="panel" style="padding:0;overflow:hidden;">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Sarvam Product</th>
+              <th>Role in BoloBetter</th>
+              <th>Measured Finding &amp; Honest Boundary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Saaras v4</strong></td>
+              <td>Transcription &amp; word-level alignment</td>
+              <td>Anchored every spoken word cleanly (5.314s–5.712s on <span lang="hi">नदियां</span>) so creators verify audio before changing spelling.</td>
+            </tr>
+            <tr>
+              <td><strong>Sarvam 105B</strong></td>
+              <td>Contextual mismatch classification</td>
+              <td>Flagged <span lang="hi">नदियाँ → नदियां</span> as an orthographic variant with 95% confidence and explicit ASR uncertainty caveat.</td>
+            </tr>
+            <tr>
+              <td><strong>Sarvam TTS</strong></td>
+              <td>Local Voice Quality Lab benchmark</td>
+              <td>Local A/B evaluation recorded 1.37% WER; live synthesis and private beta assets are intentionally excluded from this public demo.</td>
+            </tr>
+            <tr>
+              <td><strong>Mayura Translate</strong></td>
+              <td>Sentence-aware caption localization</td>
+              <td>Grouped 11 split Hindi cues into 6 complete-sentence Tamil cues (8592 ms); Cue #2 &amp; #3 meaning shifts remain editable before export.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-subtle">
+        <strong>Verification Evidence:</strong> Covered by automated pytest regression checks, HTTP Range (206) static audio seeking checks, <code>localStorage</code> persistence verification, and 1440px desktop + 390px mobile browser E2E testing with 0 live API calls.
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <a href="#view-home" class="footer-brand" data-view-target="home" aria-label="BoloBetter Home">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4266.7 679.2" aria-hidden="true"><path fill="currentColor" d="M0 666.7L0 16.7L255 16.7Q376.7 16.7 430.8 60.8Q485 105 485 180Q485 228.3 461.7 258.3Q438.3 288.3 390.8 302.5L390.8 322.5Q454.2 336.7 487.1 372.5Q520 408.3 520 476.7Q520 562.5 463.8 614.6Q407.5 666.7 278.3 666.7L0 666.7ZM133.3 566.7L260 566.7Q323.3 566.7 351.7 541.3Q380 515.8 380 471.7Q380 422.5 348.3 399.6Q316.7 376.7 260 376.7L133.3 376.7L133.3 566.7ZM133.3 278.3L245 278.3Q292.5 278.3 320.4 258.8Q348.3 239.2 348.3 197.5Q348.3 116.7 245 116.7L133.3 116.7L133.3 278.3ZM790 679.2Q665.8 679.2 604.6 607.9Q543.3 536.7 543.3 416.7Q543.3 296.7 604.6 225.4Q665.8 154.2 790 154.2Q914.2 154.2 975.4 225.4Q1036.7 296.7 1036.7 416.7Q1036.7 536.7 975.4 607.9Q914.2 679.2 790 679.2ZM790 589.2Q845 589.2 870.8 545.8Q896.7 502.5 896.7 415.8Q896.7 330 870.8 287.1Q845 244.2 790 244.2Q735 244.2 709.2 287.1Q683.3 330 683.3 415.8Q683.3 502.5 709.2 545.8Q735 589.2 790 589.2ZM1137.5 666.7Q1114.2 640 1104.6 606.3Q1095 572.5 1095 517.5L1095 0L1230 0L1230 503.3Q1230 566.7 1244.2 602.1Q1258.3 637.5 1281.7 661.7L1281.7 666.7L1137.5 666.7ZM1541.7 679.2Q1417.5 679.2 1356.3 607.9Q1295 536.7 1295 416.7Q1295 296.7 1356.3 225.4Q1417.5 154.2 1541.7 154.2Q1665.8 154.2 1727.1 225.4Q1788.3 296.7 1788.3 416.7Q1788.3 536.7 1727.1 607.9Q1665.8 679.2 1541.7 679.2ZM1541.7 589.2Q1596.7 589.2 1622.5 545.8Q1648.3 502.5 1648.3 415.8Q1648.3 330 1622.5 287.1Q1596.7 244.2 1541.7 244.2Q1486.7 244.2 1460.8 287.1Q1435 330 1435 415.8Q1435 502.5 1460.8 545.8Q1486.7 589.2 1541.7 589.2ZM1788.3 666.7L1788.3 16.7L2043.3 16.7Q2165 16.7 2219.2 60.8Q2273.3 105 2273.3 180Q2273.3 228.3 2250 258.3Q2226.7 288.3 2179.2 302.5L2179.2 322.5Q2242.5 336.7 2275.4 372.5Q2308.3 408.3 2308.3 476.7Q2308.3 562.5 2252.1 614.6Q2195.8 666.7 2066.7 666.7L1788.3 666.7ZM1921.7 566.7L2048.3 566.7Q2111.7 566.7 2140 541.3Q2168.3 515.8 2168.3 471.7Q2168.3 422.5 2136.7 399.6Q2105 376.7 2048.3 376.7L1921.7 376.7L1921.7 566.7ZM1921.7 278.3L2033.3 278.3Q2080.8 278.3 2108.8 258.8Q2136.7 239.2 2136.7 197.5Q2136.7 116.7 2033.3 116.7L1921.7 116.7L1921.7 278.3ZM2574.2 679.2Q2455.8 679.2 2393.8 608.3Q2331.7 537.5 2331.7 415.8Q2331.7 334.2 2359.6 275.8Q2387.5 217.5 2441.3 185.8Q2495 154.2 2572.5 154.2Q2684.2 154.2 2743.8 221.7Q2803.3 289.2 2803.3 420L2803.3 448.3L2463.3 448.3Q2467.5 511.7 2496.3 547.9Q2525 584.2 2574.2 584.2Q2613.3 584.2 2637.1 560.8Q2660.8 537.5 2668.3 506.7L2796.7 506.7Q2789.2 552.5 2763.3 591.7Q2737.5 630.8 2690.8 655Q2644.2 679.2 2574.2 679.2ZM2463.3 363.3L2671.7 363.3Q2668.3 306.7 2643.3 275.4Q2618.3 244.2 2571.7 244.2Q2525.8 244.2 2497.9 273.8Q2470 303.3 2463.3 363.3ZM2933.3 666.7Q2914.2 644.2 2902.9 612.5Q2891.7 580.8 2891.7 517.5L2891.7 261.7L2823.3 261.7L2823.3 166.7L2893.3 166.7L2893.3 41.7L3025.8 41.7L3025.8 166.7L3106.7 166.7L3106.7 261.7L3025.8 261.7L3025.8 503.3Q3025.8 569.2 3040.8 604.2Q3055.8 639.2 3076.7 661.7L3076.7 666.7L2933.3 666.7ZM3236.7 666.7Q3217.5 644.2 3206.3 612.5Q3195 580.8 3195 517.5L3195 261.7L3126.7 261.7L3126.7 166.7L3196.7 166.7L3196.7 41.7L3329.2 41.7L3329.2 166.7L3410 166.7L3410 261.7L3329.2 261.7L3329.2 503.3Q3329.2 569.2 3344.2 604.2Q3359.2 639.2 3380 661.7L3380 666.7L3236.7 666.7ZM3675.8 679.2Q3557.5 679.2 3495.4 608.3Q3433.3 537.5 3433.3 415.8Q3433.3 334.2 3461.3 275.8Q3489.2 217.5 3542.9 185.8Q3596.7 154.2 3674.2 154.2Q3785.8 154.2 3845.4 221.7Q3905 289.2 3905 420L3905 448.3L3565 448.3Q3569.2 511.7 3597.9 547.9Q3626.7 584.2 3675.8 584.2Q3715 584.2 3738.8 560.8Q3762.5 537.5 3770 506.7L3898.3 506.7Q3890.8 552.5 3865 591.7Q3839.2 630.8 3792.5 655Q3745.8 679.2 3675.8 679.2ZM3565 363.3L3773.3 363.3Q3770 306.7 3745 275.4Q3720 244.2 3673.3 244.2Q3627.5 244.2 3599.6 273.8Q3571.7 303.3 3565 363.3ZM3960 666.7L3960 166.7L4083.3 166.7L4083.3 258.3L4103.3 258.3Q4108.3 233.3 4122.1 211.3Q4135.8 189.2 4164.2 175.4Q4192.5 161.7 4240 161.7L4266.7 161.7L4266.7 283.3L4230 283.3Q4159.2 283.3 4127.1 319.2Q4095 355 4095 426.7L4095 666.7L3960 666.7Z"/></svg>
+    </a>
+    <span>Recorded static showcase · SIL OFL Familjen Grotesk &amp; Instrument Sans · MIT Three.js</span>
+  </footer>
 
   <script src="/app.js"></script>
 </body>

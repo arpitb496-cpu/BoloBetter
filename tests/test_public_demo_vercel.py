@@ -61,6 +61,11 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     assert 'lang="ta"' in combined
     assert "token-chip" in js
 
+    local_html = (REPO_ROOT / "bolobetter" / "static" / "index.html").read_text(encoding="utf-8")
+    for view_name in ("home", "script-review", "voice-lab", "captions", "report"):
+        assert f'data-view="{view_name}"' in html
+        assert f'data-view="{view_name}"' in local_html
+
     # Strictly isolated from live Sarvam backend endpoints and credentials
     assert '"/api/' not in js
     assert "'/api/" not in js

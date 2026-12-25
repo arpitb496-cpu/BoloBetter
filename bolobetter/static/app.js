@@ -57,6 +57,79 @@ let activeSeekToken = 0;
 let activeSegmentMonitor = null;
 let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
+let currentActiveView = "home";
+
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report"]);
+const navTabs = document.querySelectorAll(".nav-tab[data-view]");
+const appViews = document.querySelectorAll("main > .app-view[data-view]");
+const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
+const studioJumpBtns = document.querySelectorAll(".studio-step-btn[data-view-jump]");
+let heroWaveformCtrl = null;
+const srEmptyState = document.getElementById("sr-empty-state");
+const srLoadDemoBtn = document.getElementById("sr-load-demo-btn");
+const srNextCaptionsBtn = document.getElementById("sr-next-captions-btn");
+const homeResumeBtn = document.getElementById("home-resume-btn");
+const repDurationEl = document.getElementById("rep-duration");
+const repWerEl = document.getElementById("rep-wer");
+
+function setActiveView(viewName, options = {}) {
+  const { updateHash = true } = options;
+  const target = VALID_VIEWS.has(viewName) ? viewName : "home";
+  if (currentActiveView === "script-review" && target !== "script-review") {
+    stopSegmentMonitor();
+    if (audioPlayer && !audioPlayer.paused) {
+      audioPlayer.pause();
+    }
+  }
+  if (currentActiveView === "voice-lab" && target !== "voice-lab") {
+    stopAbPlayback();
+  }
+  currentActiveView = target;
+  navTabs.forEach((tab) => {
+    const active = tab.dataset.view === target;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  appViews.forEach((section) => {
+    section.hidden = section.dataset.view !== target;
+  });
+  if (heroWaveformCtrl) {
+    heroWaveformCtrl.setActive(target === "home");
+  }
+  if (updateHash && window.location.hash !== `#${target}`) {
+    history.replaceState(null, "", `#${target}`);
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+navTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    setActiveView(tab.dataset.view || "home");
+  });
+});
+
+navBrandLink.forEach((link) => {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    setActiveView("home");
+  });
+});
+
+studioJumpBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setActiveView(btn.dataset.viewJump || "script-review");
+  });
+});
+
+homeResumeBtn?.addEventListener("click", () => setActiveView("script-review"));
+srNextCaptionsBtn?.addEventListener("click", () => setActiveView("captions"));
+
+window.addEventListener("hashchange", () => {
+  const hashView = window.location.hash.replace(/^#/, "");
+  if (VALID_VIEWS.has(hashView)) {
+    setActiveView(hashView, { updateHash: false });
+  }
+});
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -676,7 +749,16 @@ function renderResults(data, options = {}) {
   renderSideBySide(alignment.items);
   renderIssuesList(alignment.potential_issues);
   updateSrtView();
+  if (repDurationEl) {
+    repDurationEl.textContent = `${Number(data.audio_duration_seconds).toFixed(2)} s`;
+  }
+  if (repWerEl) {
+    repWerEl.textContent = `${metrics.wer_percent}%`;
+  }
+  srEmptyState?.classList.add("hidden");
   resultsSection.classList.remove("hidden");
+  srNextCaptionsBtn?.classList.remove("hidden");
+  homeResumeBtn?.classList.remove("hidden");
   clearSessionBtn.classList.remove("hidden");
 }
 
@@ -786,6 +868,7 @@ form.addEventListener("submit", async (event) => {
     renderResults(payload);
     await refreshVoiceLabState({ syncScriptIfBlank: true });
     await refreshCaptionStudioState();
+    setActiveView("script-review");
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to analyze narration.");
   } finally {
@@ -877,6 +960,9 @@ clearSessionBtn.addEventListener("click", async () => {
   currentIsRecordedDemo = false;
   demoBanner.classList.add("hidden");
   resultsSection.classList.add("hidden");
+  srEmptyState?.classList.remove("hidden");
+  srNextCaptionsBtn?.classList.add("hidden");
+  homeResumeBtn?.classList.add("hidden");
   clearSessionBtn.classList.add("hidden");
   audioPlayer.removeAttribute("src");
   audioPlayer.load();
@@ -884,6 +970,7 @@ clearSessionBtn.addEventListener("click", async () => {
   nowPlayingWord.textContent = "Session cleared. Select an audio file to preview playback.";
   resetVoiceLabSessionView();
   resetCaptionStudioSessionView();
+  setActiveView("home");
 });
 
 function applySessionPayload(payload, statusMessage) {
@@ -919,7 +1006,7 @@ async function loadRecordedDemo() {
   clearError();
   clearReviewError();
   loadDemoBtn.disabled = true;
-  loadDemoBtn.textContent = "Loading Recorded Demo…";
+  loadDemoBtn.textContent = "Loading Demo…";
   try {
     const res = await fetch("/api/demo/meghalaya", { method: "POST" });
     const payload = await res.json();
@@ -930,15 +1017,20 @@ async function loadRecordedDemo() {
       payload,
       `Recorded demo loaded (${payload.analysis.audio_filename}, 0 API calls) — press play or click any word.`
     );
+    const hashView = window.location.hash.replace(/^#/, "");
+    if (!VALID_VIEWS.has(hashView) || hashView === "home") {
+      setActiveView("script-review");
+    }
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load recorded demo.");
   } finally {
     loadDemoBtn.disabled = false;
-    loadDemoBtn.textContent = "Load Recorded Demo (No API Call)";
+    loadDemoBtn.textContent = "Try Recorded Demo";
   }
 }
 
 loadDemoBtn.addEventListener("click", loadRecordedDemo);
+srLoadDemoBtn?.addEventListener("click", loadRecordedDemo);
 
 async function loadSessionState() {
   const params = new URLSearchParams(window.location.search);
@@ -2289,10 +2381,25 @@ csSendTtsBtn.addEventListener("click", () => {
     }
     vlSpeakerSelect.value = preferredVoice;
   }
-  document.getElementById("voice-lab-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  setActiveView("voice-lab");
 });
+
+const initialHashView = window.location.hash.replace(/^#/, "");
+if (VALID_VIEWS.has(initialHashView)) {
+  setActiveView(initialHashView, { updateHash: false });
+} else {
+  setActiveView("home", { updateHash: false });
+}
 
 updateScriptWordCount();
 checkHealth();
 loadVoiceLabSuite();
 loadCaptionStudioCatalog().then(() => loadSessionState());
+import("/static/hero_waveform.js")
+  .then((mod) => {
+    heroWaveformCtrl = mod.initHeroWaveform();
+    if (heroWaveformCtrl) {
+      heroWaveformCtrl.setActive(currentActiveView === "home");
+    }
+  })
+  .catch(() => {});

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <style>
+    .bg { fill: #faf7f2; }
+    .ink { fill: #161412; }
+    .accent { fill: #c2410c; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #161412; }
+      .ink { fill: #faf7f2; }
+      .accent { fill: #ea580c; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="7" />
+  <path class="ink" d="M6 8h11v3H9v10h8v3H6V8Z" />
+  <path class="accent" d="M19 8h7v16h-7v-3h4V11h-4V8Z" />
+  <circle class="accent" cx="15" cy="16" r="2.5" />
+</svg>
