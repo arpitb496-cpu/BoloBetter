@@ -78,10 +78,45 @@ BoloBetter maps Sarvam AI SDK errors (`ApiError`) to sanitized HTTP responses (n
 .venv/bin/python -m pytest -v
 ```
 
-## Run the Web UI
+## Run the Local Full-Featured Web UI
 
 ```bash
 .venv/bin/python -m bolobetter.main
 ```
 
-Then open http://127.0.0.1:8000 in your browser.
+Then open http://127.0.0.1:8000 in your browser for the full local FastAPI workflow (live `saaras:v4` uploads, Sarvam 105B mismatch review, Voice Quality Lab TTS synthesis, and live Multilingual Caption Studio).
+
+## Public Static Demo Deployment (Vercel Free Hobby Plan)
+
+For public sharing without exposing API keys, private beta models, or serverless in-memory sessions, BoloBetter ships an isolated static demo in [`public/`](public/) driven by [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore):
+
+- **Pure static assets only** (`framework: null`, `buildCommand: null`, `outputDirectory: "public"`) — zero Python serverless functions and zero backend session state.
+- **Static recorded fixtures + audio seeking**: [`public/audio/meghalaya_sample.wav`](public/audio/meghalaya_sample.wav) is served with `Accept-Ranges: bytes` alongside pre-saved Hindi (`meghalaya_recorded_demo.json`) and Tamil sentence-aware (`meghalaya_tamil_sentence_demo.json`) fixtures.
+- **Browser-local state**: Accept/Reject decisions, `Corrected SRT` generation, Tamil cue edits, and `.srt` downloads run client-side in `localStorage` with `0` live Sarvam API calls.
+- **Excluded from Vercel deploy**: `.vercelignore` excludes `.env`, `bolobetter/`, `tests/`, `verify_sarvam.py`, and Python configs.
+
+### Deploy on Vercel Hobby (Free Tier)
+
+**Option A — GitHub Import in Vercel Dashboard (Recommended)**
+1. Push your repository to GitHub (`main` branch).
+2. In Vercel Dashboard (**Hobby** personal account), click **Add New → Project** and import your GitHub repository.
+3. Verify project settings (auto-loaded from `vercel.json`):
+   - **Framework Preset**: `Other`
+   - **Root Directory**: `./`
+   - **Build Command**: *(leave empty / override off)*
+   - **Output Directory**: `public`
+   - **Environment Variables**: **Do not add** `SARVAM_API_KEY`, `SARVAM_TTS_MODEL`, or any private credentials.
+4. Click **Deploy**.
+
+**Option B — Vercel CLI (Free Hobby Account)**
+```bash
+npx vercel login
+npx vercel --prod
+```
+Accept default root (`./`), confirm settings from `vercel.json`, and do not configure any environment variables on Vercel.
+
+**Local Preview of the Isolated Static Site (Optional)**
+```bash
+python3 -m http.server 4173 --directory public
+```
+*(For local `Accept-Ranges` byte-range seeking preview during testing, see `tests/` or deploy directly to Vercel CDN.)*

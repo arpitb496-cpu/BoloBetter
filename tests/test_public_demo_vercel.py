@@ -1,0 +1,87 @@
+"""Tests verifying the isolated Vercel Hobby static public demo and deployment config."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from bolobetter.app import create_app
+from bolobetter.sarvam_client import get_sensitive_redaction_values
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PUBLIC_DIR = REPO_ROOT / "public"
+
+
+def test_vercel_hobby_static_config_and_ignore_isolation():
+    vercel_cfg = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
+    assert vercel_cfg["framework"] is None
+    assert vercel_cfg["buildCommand"] is None
+    assert vercel_cfg["outputDirectory"] == "public"
+
+    headers_rules = vercel_cfg.get("headers", [])
+    audio_rule = next((r for r in headers_rules if r.get("source") == "/audio/(.*)"), None)
+    assert audio_rule is not None
+    header_map = {h["key"]: h["value"] for h in audio_rule["headers"]}
+    assert header_map["Accept-Ranges"] == "bytes"
+
+    # Zero serverless functions deployed on Vercel Hobby
+    assert not (REPO_ROOT / "api").exists()
+
+    vercelignore = (REPO_ROOT / ".vercelignore").read_text(encoding="utf-8")
+    for pattern in (".env", "bolobetter/", "tests/", "verify_sarvam.py"):
+        assert pattern in vercelignore
+
+
+def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
+    expected_files = (
+        PUBLIC_DIR / "index.html",
+        PUBLIC_DIR / "app.js",
+        PUBLIC_DIR / "styles.css",
+        PUBLIC_DIR / "audio" / "meghalaya_sample.wav",
+        PUBLIC_DIR / "fixtures" / "meghalaya_recorded_demo.json",
+        PUBLIC_DIR / "fixtures" / "meghalaya_tamil_sentence_demo.json",
+    )
+    for f in expected_files:
+        assert f.is_file(), f"Missing public demo file: {f}"
+
+    html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
+    js = (PUBLIC_DIR / "app.js").read_text(encoding="utf-8")
+    combined = (html + "\n" + js).lower()
+
+    assert "localstorage" in combined
+    assert "/fixtures/meghalaya_recorded_demo.json" in combined
+    assert "/fixtures/meghalaya_tamil_sentence_demo.json" in combined
+    assert "/audio/meghalaya_sample.wav" in combined
+    assert "human review required" in combined
+
+    # Strictly isolated from live Sarvam backend endpoints and credentials
+    assert '"/api/' not in js
+    assert "'/api/" not in js
+    for forbidden in (
+        "sarvam_api_key",
+        "sarvam_tts_model",
+        "sk_",
+        "sarvam-beta-private",
+        "api.sarvam.ai",
+        "bulbul",
+    ):
+        assert forbidden not in combined
+
+    for configured_secret in get_sensitive_redaction_values():
+        assert configured_secret.lower() not in combined
+
+    hindi_demo = json.loads((PUBLIC_DIR / "fixtures" / "meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
+    tamil_demo = json.loads((PUBLIC_DIR / "fixtures" / "meghalaya_tamil_sentence_demo.json").read_text(encoding="utf-8"))
+    assert hindi_demo["analysis"]["audio_filename"] == "meghalaya_sample.wav"
+    assert len(hindi_demo["analysis"]["alignment"]["potential_issues"]) == 1
+    assert len(tamil_demo["translation"]["cues"]) == 6
+    assert tamil_demo["translation"]["translation_unit"] == "sentence"
+
+
+def test_local_fastapi_app_preserved_alongside_vercel_public_demo():
+    client = TestClient(create_app())
+    assert client.get("/").status_code == 200
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/caption-studio/languages").status_code == 200
