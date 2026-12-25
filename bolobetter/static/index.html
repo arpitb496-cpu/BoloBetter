@@ -13,10 +13,10 @@
       <div>
         <div class="brand-row">
           <h1>BoloBetter AI</h1>
-          <span class="badge badge-phase">Phase 1–3 · Saaras v4 + Sarvam 105B + Voice Quality Lab</span>
+          <span class="badge badge-phase">Phase 1–4 · Saaras v4 + Sarvam 105B + Voice Lab + Caption Studio</span>
         </div>
         <p class="subtitle">
-          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s), review potential mismatches with Sarvam 105B, and evaluate Sarvam&#39;s latest TTS model side-by-side.
+          Compare intended scripts against spoken narration (up to 30s), review mismatches with Sarvam 105B, evaluate TTS quality side-by-side, and translate human-approved SRT captions across Indian languages.
         </p>
       </div>
       <div class="topbar-actions">
@@ -71,11 +71,38 @@
                 </div>
 
                 <div class="field-group">
-                  <label for="language-select">Language Hint</label>
+                  <label for="language-select">Language Hint (Saaras v4 REST)</label>
                   <select id="language-select" name="language_code">
-                    <option value="hi-IN" selected>hi-IN (Hindi)</option>
-                    <option value="unknown">Auto-detect</option>
-                    <option value="en-IN">en-IN (Indian English)</option>
+                    <optgroup label="Live-Verified in BoloBetter">
+                      <option value="hi-IN" selected>hi-IN — Hindi (live verified)</option>
+                      <option value="unknown">unknown — Auto-detect</option>
+                      <option value="en-IN">en-IN — Indian English (live verified)</option>
+                    </optgroup>
+                    <optgroup label="Core Indic (Documented · Fixture/Untested STT)">
+                      <option value="mr-IN">mr-IN — Marathi</option>
+                      <option value="bn-IN">bn-IN — Bengali</option>
+                      <option value="gu-IN">gu-IN — Gujarati</option>
+                      <option value="pa-IN">pa-IN — Punjabi</option>
+                      <option value="ta-IN">ta-IN — Tamil</option>
+                      <option value="te-IN">te-IN — Telugu</option>
+                      <option value="kn-IN">kn-IN — Kannada</option>
+                      <option value="ml-IN">ml-IN — Malayalam</option>
+                      <option value="od-IN">od-IN — Odia (use od-IN, not or-IN)</option>
+                    </optgroup>
+                    <optgroup label="Extended Indic (Documented · Untested STT)">
+                      <option value="as-IN">as-IN — Assamese</option>
+                      <option value="ur-IN">ur-IN — Urdu</option>
+                      <option value="ne-IN">ne-IN — Nepali</option>
+                      <option value="kok-IN">kok-IN — Konkani</option>
+                      <option value="ks-IN">ks-IN — Kashmiri</option>
+                      <option value="sd-IN">sd-IN — Sindhi</option>
+                      <option value="sa-IN">sa-IN — Sanskrit</option>
+                      <option value="sat-IN">sat-IN — Santali</option>
+                      <option value="mni-IN">mni-IN — Manipuri</option>
+                      <option value="brx-IN">brx-IN — Bodo</option>
+                      <option value="mai-IN">mai-IN — Maithili</option>
+                      <option value="doi-IN">doi-IN — Dogri</option>
+                    </optgroup>
                   </select>
                 </div>
               </div>
@@ -474,6 +501,210 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section id="caption-studio-section" class="card caption-studio-card" aria-label="Multilingual Caption Studio">
+        <div class="card-header">
+          <div>
+            <div class="brand-row">
+              <h2>Multilingual Caption Studio</h2>
+              <span class="badge badge-phase">Phase 4 · Mayura / Sarvam-Translate</span>
+            </div>
+            <p class="subtitle">
+              Translate human-approved Corrected SRT captions into Indian languages while preserving exact Saaras v4 cue timestamps.
+            </p>
+          </div>
+          <div class="srt-actions">
+            <button id="cs-copy-srt-btn" type="button" class="btn-secondary" disabled>Copy Translated SRT</button>
+            <button id="cs-download-srt-btn" type="button" class="btn-secondary" disabled>Download Translated .srt</button>
+          </div>
+        </div>
+
+        <div id="cs-verification-legend" class="cs-legend-bar" role="note">
+          <span class="cs-legend-title">Verification Tiers:</span>
+          <span class="tier-pill tier-live">Live Verified</span>
+          <span class="tier-pill tier-fixture">Fixture Verified</span>
+          <span class="tier-pill tier-documented">Documented (Untested)</span>
+          <span class="tier-pill tier-unsupported">Unsupported</span>
+          <span id="cs-odia-note" class="muted-meta">Odia requires od-IN on REST STT, Translate, and TTS (never or-IN).</span>
+        </div>
+
+        <div id="cs-approval-banner" class="alert alert-caution" role="status">
+          Analyze narration in Phase 1 and complete Phase 2 Accept/Reject review to unlock human-approved caption translation.
+        </div>
+
+        <form id="cs-translate-form" class="cs-form" novalidate>
+          <div class="cs-controls-grid">
+            <div class="field-group">
+              <label for="cs-source-lang">Source Language</label>
+              <select id="cs-source-lang">
+                <option value="hi-IN" selected>hi-IN — Hindi</option>
+                <option value="en-IN">en-IN — English (India)</option>
+                <option value="auto">auto — Auto-detect (Mayura only)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-target-lang">Target Language</label>
+              <select id="cs-target-lang"></select>
+            </div>
+            <div class="field-group">
+              <label for="cs-model-select">Translation Model</label>
+              <select id="cs-model-select">
+                <option value="auto" selected>Auto (Mayura for 11 core ≤1000ch; Sarvam-Translate otherwise)</option>
+                <option value="mayura:v1">mayura:v1 (11 core langs, max 1000 chars)</option>
+                <option value="sarvam-translate:v1">sarvam-translate:v1 (23 langs, max 2000 chars, formal only)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-mode-select">Translation Style Mode</label>
+              <select id="cs-mode-select">
+                <option value="formal" selected>formal</option>
+                <option value="modern-colloquial">modern-colloquial (Mayura only)</option>
+                <option value="classic-colloquial">classic-colloquial (Mayura only)</option>
+                <option value="code-mixed">code-mixed (Mayura only)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-script-select">Output Script (Mayura only)</label>
+              <select id="cs-script-select">
+                <option value="" selected>Default Native Script</option>
+                <option value="roman">roman (Romanized transliteration)</option>
+                <option value="fully-native">fully-native</option>
+                <option value="spoken-form-in-native">spoken-form-in-native</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-numerals-select">Numerals Format</label>
+              <select id="cs-numerals-select">
+                <option value="international" selected>international (0–9)</option>
+                <option value="native">native script digits</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-gender-select">Speaker Gender</label>
+              <select id="cs-gender-select">
+                <option value="" selected>Unspecified</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="cs-unit-select">SRT Grouping Mode</label>
+              <select id="cs-unit-select">
+                <option value="cue" selected>Cue-by-cue (1:1 cue blocks)</option>
+                <option value="sentence">Sentence-aware (merge split cues → complete sentences)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="cs-capability-card" class="cs-capability-card">
+            <div class="cs-cap-header">
+              <div>
+                <strong id="cs-cap-title">Select a target language</strong>
+                <span id="cs-cap-script" class="muted-meta"></span>
+              </div>
+              <div id="cs-cap-badges" class="cs-cap-badges"></div>
+            </div>
+            <p id="cs-cap-model-note" class="cs-cap-note"></p>
+            <div class="cs-cap-footer">
+              <span id="cs-cap-tts-note" class="cs-cap-note"></span>
+              <button id="cs-send-tts-btn" type="button" class="btn-secondary hidden" disabled>
+                Send Translated Text to Voice Lab TTS
+              </button>
+            </div>
+          </div>
+
+          <div class="cs-submit-bar">
+            <button id="cs-translate-btn" type="submit" class="btn-primary" disabled>
+              Translate Approved Captions
+            </button>
+            <label id="cs-override-wrap" class="cs-override-check hidden">
+              <input id="cs-allow-unapproved" type="checkbox" />
+              <span>Translate current observed/partial captions without finishing Phase 2 approval</span>
+            </label>
+            <span id="cs-meta-status" class="muted-meta">Waiting for analyzed captions</span>
+          </div>
+          <div id="cs-error-banner" class="alert alert-error hidden" role="alert"></div>
+        </form>
+
+        <div id="cs-workspace" class="cs-workspace hidden">
+          <div class="cs-metrics-grid" aria-label="Translation run metrics">
+            <div class="metric-card">
+              <span class="metric-label">Model &amp; Mode</span>
+              <strong id="cs-metric-model" class="metric-value">—</strong>
+              <span id="cs-metric-lang-pair" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Source Chars / Calls</span>
+              <strong id="cs-metric-chars" class="metric-value">—</strong>
+              <span id="cs-metric-calls" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Measured Latency</span>
+              <strong id="cs-metric-latency" class="metric-value">—</strong>
+              <span id="cs-metric-reqid" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Target TTS Pairing</span>
+              <strong id="cs-metric-tts" class="metric-value">—</strong>
+              <span id="cs-metric-tts-voice" class="metric-sub">—</span>
+            </div>
+          </div>
+
+          <div id="cs-review-caution-note" class="alert alert-caution" role="note">
+            <strong>Machine Translation — Human Review Required:</strong> Automated Mayura / Sarvam-Translate outputs preserve SRT cue timestamps verbatim, but can paraphrase or alter meaning (for example adding unstated superlatives or replacing factual phrasing). Review and edit every translated cue below before publishing your SRT.
+          </div>
+
+          <div class="cs-cues-panel">
+            <div class="card-header">
+              <div>
+                <div class="brand-row">
+                  <h3>Cue-by-Cue Original vs Translated Preview &amp; Editor</h3>
+                  <span id="cs-review-status-pill" class="tier-pill tier-documented">Review Required</span>
+                </div>
+                <p class="subtitle">All cues remain human-editable before SRT download; original timestamps stay locked to verified Saaras v4 timing.</p>
+              </div>
+              <div class="srt-actions">
+                <span id="cs-edit-status" class="muted-meta">All cues synced</span>
+                <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save Cue Edits</button>
+              </div>
+            </div>
+            <div id="cs-cues-list" class="cs-cues-list"></div>
+          </div>
+
+          <div class="cs-srt-grid">
+            <div class="field-group">
+              <label for="cs-orig-srt">Original Approved SRT</label>
+              <textarea id="cs-orig-srt" class="srt-textarea" rows="8" readonly></textarea>
+            </div>
+            <div class="field-group">
+              <label for="cs-trans-srt">Translated SRT (Verbatim Timestamps Preserved)</label>
+              <textarea id="cs-trans-srt" class="srt-textarea" rows="8" readonly></textarea>
+            </div>
+          </div>
+        </div>
+
+        <details class="cs-matrix-details">
+          <summary>Verified Sarvam Language Support Matrix (23 Saaras v4 REST · Mayura vs Sarvam-Translate · TTS Pairs)</summary>
+          <p class="subtitle cs-matrix-hint">
+            Support claims reflect official Sarvam API docs plus explicit fixture vs live verification status in BoloBetter AI.
+          </p>
+          <div class="cs-matrix-wrap">
+            <table class="cs-matrix-table">
+              <thead>
+                <tr>
+                  <th>Language</th>
+                  <th>Script</th>
+                  <th>Saaras v4 REST</th>
+                  <th>Mayura (≤1000ch)</th>
+                  <th>Sarvam-Translate (≤2000ch)</th>
+                  <th>TTS &amp; Verified Voices</th>
+                </tr>
+              </thead>
+              <tbody id="cs-matrix-body"></tbody>
+            </table>
+          </div>
+        </details>
       </section>
     </main>
   </div>

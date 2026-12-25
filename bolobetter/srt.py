@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
+import re
+from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence, Tuple
 
 from .normalization import NormalizedWord, normalize_word
 
@@ -12,7 +13,129 @@ if TYPE_CHECKING:
     from .review import MismatchReviewItem
 
 _SENTENCE_END_CHARS = (".", "।", "॥", "?", "!")
+_ALL_SENTENCE_END_CHARS = (".", "।", "॥", "?", "!", "…", "۔")
+_CLOSING_WRAPPER_CHARS = "\"'”’)]}»"
 _TRAILING_PUNCT_CHARS = (",", ".", "।", "॥", "?", "!", ";", ":")
+_SRT_TIME_LINE_RE = re.compile(
+    r"^(\d{2}:\d{2}:\d{2},\d{3})\s+-->\s+(\d{2}:\d{2}:\d{2},\d{3})$"
+)
+
+
+@dataclass(frozen=True)
+class ParsedSrtCue:
+    """Losslessly parsed SRT cue preserving exact timestamp formatting strings."""
+
+    index: int
+    start_srt: str
+    end_srt: str
+    text: str
+
+
+def parse_srt_cues(srt_text: str) -> List[ParsedSrtCue]:
+    """Parse standard SRT subtitle blocks without modifying timestamp formatting."""
+    cleaned = srt_text.strip()
+    if not cleaned:
+        return []
+
+    blocks = re.split(r"\r?\n\r?\n+", cleaned)
+    cues: List[ParsedSrtCue] = []
+    for block in blocks:
+        lines = [ln.rstrip() for ln in block.splitlines() if ln.strip() != ""]
+        if len(lines) < 3:
+            continue
+        try:
+            cue_index = int(lines[0].strip())
+        except ValueError:
+            continue
+        match = _SRT_TIME_LINE_RE.match(lines[1].strip())
+        if not match:
+            continue
+        cues.append(
+            ParsedSrtCue(
+                index=cue_index,
+                start_srt=match.group(1),
+                end_srt=match.group(2),
+                text="\n".join(lines[2:]).strip(),
+            )
+        )
+    return cues
+
+
+def format_srt_blocks(cues: Sequence[ParsedSrtCue]) -> str:
+    """Render SRT text verbatim from cue index, timestamps, and text."""
+    if not cues:
+        return ""
+    blocks = [
+        f"{cue.index}\n{cue.start_srt} --> {cue.end_srt}\n{cue.text}"
+        for cue in cues
+    ]
+    return "\n\n".join(blocks) + "\n"
+
+
+def srt_timestamp_to_ms(ts: str) -> int:
+    """Convert a strict `HH:MM:SS,mmm` timestamp string into milliseconds."""
+    match = re.match(r"^(\d{2}):(\d{2}):(\d{2}),(\d{3})$", ts.strip())
+    if not match:
+        raise ValueError(f"Invalid SRT timestamp: {ts!r}")
+    hours, minutes, secs, millis = (int(g) for g in match.groups())
+    return (((hours * 60 + minutes) * 60) + secs) * 1000 + millis
+
+
+def _cue_ends_sentence(text: str) -> bool:
+    cleaned = " ".join(text.splitlines()).strip().rstrip(_CLOSING_WRAPPER_CHARS).strip()
+    return bool(cleaned) and cleaned.endswith(_ALL_SENTENCE_END_CHARS)
+
+
+@dataclass(frozen=True)
+class SentenceGroupedSrtCue:
+    """Adjacent SRT cues merged until a complete sentence end, preserving first start & last end."""
+
+    index: int
+    start_srt: str
+    end_srt: str
+    text: str
+    source_cue_indices: Tuple[int, ...]
+
+
+def group_srt_cues_into_sentences(
+    cues: Sequence[ParsedSrtCue],
+) -> List[SentenceGroupedSrtCue]:
+    """Merge adjacent SRT cues into complete-sentence blocks without modifying original cue timestamps."""
+    if not cues:
+        return []
+
+    grouped: List[SentenceGroupedSrtCue] = []
+    bucket: List[ParsedSrtCue] = []
+
+    def _flush() -> None:
+        if not bucket:
+            return
+        joined_text = " ".join(
+            " ".join(cue.text.splitlines()).strip()
+            for cue in bucket
+            if cue.text.strip()
+        ).strip()
+        grouped.append(
+            SentenceGroupedSrtCue(
+                index=len(grouped) + 1,
+                start_srt=bucket[0].start_srt,
+                end_srt=bucket[-1].end_srt,
+                text=joined_text,
+                source_cue_indices=tuple(cue.index for cue in bucket),
+            )
+        )
+        bucket.clear()
+
+    for cue in cues:
+        cleaned_text = " ".join(cue.text.splitlines()).strip()
+        if not cleaned_text:
+            continue
+        bucket.append(cue)
+        if _cue_ends_sentence(cleaned_text):
+            _flush()
+
+    _flush()
+    return grouped
 
 
 @dataclass(frozen=True)

@@ -1,10 +1,10 @@
-"""FastAPI web application for BoloBetter AI Phases 1, 2, and 3 (Voice Quality Lab)."""
+"""FastAPI web application for BoloBetter AI Phases 1, 2, 3, and 4 (Multilingual Caption Studio)."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 import pydantic
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -14,6 +14,22 @@ from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from .audio import AudioValidationError, MAX_AUDIO_SECONDS, validate_audio_bytes
+from .caption_studio import (
+    LANGUAGE_REGISTRY,
+    MAYURA_MAX_CHARS,
+    MAYURA_MODEL,
+    SARVAM_TRANSLATE_MAX_CHARS,
+    SARVAM_TRANSLATE_MODEL,
+    TRANSLATE_MODES,
+    TRANSLATE_NUMERALS_FORMATS,
+    TRANSLATE_OUTPUT_SCRIPTS,
+    TRANSLATE_UNITS,
+    CaptionBatchLineMismatchError,
+    CaptionTranslationValidationError,
+    apply_translated_cue_edits,
+    translate_approved_cues,
+    validate_translation_options,
+)
 from .demo import load_meghalaya_recorded_demo
 from .errors import format_safe_sarvam_error, redact_sensitive_text
 from .review import (
@@ -98,6 +114,40 @@ class VoiceLabRatingsRequest(pydantic.BaseModel):
     preferred_output: Optional[str] = None
     mismatch_diagnosis: Optional[str] = None
     pronunciation_notes: str = ""
+
+
+class CaptionTranslateRequest(pydantic.BaseModel):
+    """Validated Phase 4 caption translation request."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    target_language_code: str
+    source_language_code: str = "hi-IN"
+    model: str = "auto"
+    mode: str = "formal"
+    output_script: Optional[str] = None
+    numerals_format: str = "international"
+    speaker_gender: Optional[str] = None
+    translation_unit: str = "cue"
+    allow_unapproved: bool = False
+    allow_per_cue_fallback: bool = False
+
+
+class CaptionCueEditItem(pydantic.BaseModel):
+    """Single manually edited translated caption cue."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    index: int
+    translated_text: str
+
+
+class CaptionCueEditsRequest(pydantic.BaseModel):
+    """Manual edits to translated captions preserving original timestamps."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    edits: List[CaptionCueEditItem]
 
 
 def _set_session_cookie(response: Response, session_id: str) -> None:
@@ -211,6 +261,56 @@ def _build_voice_lab_state_for_session(record: SessionData) -> Dict[str, object]
     )
 
 
+def _build_approval_summary(record: SessionData) -> Dict[str, object]:
+    assert record.analysis is not None
+    total_issues = len(record.analysis.alignment.potential_issues)
+    if total_issues == 0:
+        return {
+            "total_issues": 0,
+            "accepted_count": 0,
+            "rejected_count": 0,
+            "pending_count": 0,
+            "ready_for_translation": True,
+            "status_note": "No mismatches detected; observed SRT is ready for multilingual translation.",
+        }
+    accepted = sum(1 for i in range(total_issues) if record.decisions.get(i) == "accepted")
+    rejected = sum(1 for i in range(total_issues) if record.decisions.get(i) == "rejected")
+    pending = total_issues - accepted - rejected
+    if record.reviews is None:
+        return {
+            "total_issues": total_issues,
+            "accepted_count": 0,
+            "rejected_count": 0,
+            "pending_count": total_issues,
+            "ready_for_translation": False,
+            "status_note": f"Review {total_issues} mismatch(es) in Phase 2 and Accept/Reject before translating.",
+        }
+    if pending > 0:
+        return {
+            "total_issues": total_issues,
+            "accepted_count": accepted,
+            "rejected_count": rejected,
+            "pending_count": pending,
+            "ready_for_translation": False,
+            "status_note": f"{pending} mismatch(es) still pending human Accept/Reject decision in Phase 2.",
+        }
+    return {
+        "total_issues": total_issues,
+        "accepted_count": accepted,
+        "rejected_count": rejected,
+        "pending_count": 0,
+        "ready_for_translation": True,
+        "status_note": f"Human-approved Corrected SRT ready ({accepted} accepted, {rejected} rejected).",
+    }
+
+
+def _build_caption_studio_payload(record: SessionData) -> Dict[str, object]:
+    return {
+        "approval": _build_approval_summary(record),
+        "translation": record.caption_studio.to_dict() if record.caption_studio is not None else None,
+    }
+
+
 def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
     assert record.analysis is not None
     review_payload = None
@@ -247,6 +347,7 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
         "decisions": {str(k): v for k, v in record.decisions.items()},
         "corrected_srt": corrected_srt_payload,
         "voice_lab": _build_voice_lab_state_for_session(record),
+        "caption_studio": _build_caption_studio_payload(record),
     }
 
 
@@ -256,8 +357,8 @@ def create_app(
     session_store: Optional[SessionStore] = None,
     tts_model_provider: Optional[Callable[[], str]] = None,
 ) -> FastAPI:
-    """Create the Phase 1 + Phase 2 + Phase 3 FastAPI app with strict session isolation."""
-    app = FastAPI(title="BoloBetter AI", version="0.3.0")
+    """Create the Phase 1-4 FastAPI app with strict session isolation."""
+    app = FastAPI(title="BoloBetter AI", version="0.4.0")
     factory = client_factory if client_factory is not None else create_sarvam_client
     store = session_store if session_store is not None else SessionStore()
     tts_model_fn = tts_model_provider if tts_model_provider is not None else get_sarvam_tts_model
@@ -454,6 +555,7 @@ def create_app(
                     "applied_count": srt_result.applied_count,
                     "skipped_untimed_issues": srt_result.skipped_untimed_issues,
                 },
+                "caption_studio": _build_caption_studio_payload(updated),
             },
             headers={"Cache-Control": "no-store"},
         )
@@ -656,6 +758,140 @@ def create_app(
         )
         _set_session_cookie(response, record.session_id)
         return response
+
+    @app.get("/api/caption-studio/languages")
+    async def caption_studio_languages() -> JSONResponse:
+        return JSONResponse(
+            {
+                "languages": [lang.to_dict() for lang in LANGUAGE_REGISTRY],
+                "models": {
+                    MAYURA_MODEL: {
+                        "max_chars": MAYURA_MAX_CHARS,
+                        "modes": list(TRANSLATE_MODES),
+                        "output_scripts": list(TRANSLATE_OUTPUT_SCRIPTS),
+                        "supports_auto_source": True,
+                        "language_count": 11,
+                    },
+                    SARVAM_TRANSLATE_MODEL: {
+                        "max_chars": SARVAM_TRANSLATE_MAX_CHARS,
+                        "modes": ["formal"],
+                        "output_scripts": [],
+                        "supports_auto_source": False,
+                        "language_count": 23,
+                    },
+                },
+                "numerals_formats": list(TRANSLATE_NUMERALS_FORMATS),
+                "translation_units": list(TRANSLATE_UNITS),
+                "odia_note": "Use 'od-IN' for REST STT, Text Translation, and TTS ('or-IN' applies only to Realtime STT/Dictate/Dubbing/Document Translation).",
+                "verification_legend": {
+                    "live_verified": "Executed against live Sarvam API on this project",
+                    "fixture_verified": "Validated with structured offline test fixtures matching Sarvam API docs (not yet live-tested)",
+                    "documented_untested": "Documented in official Sarvam API reference; not yet tested live or by fixture",
+                    "unsupported": "Not supported by that Sarvam API tier",
+                },
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/caption-studio/state")
+    async def caption_studio_state(request: Request) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        return JSONResponse(
+            _build_caption_studio_payload(record),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/caption-studio/translate")
+    async def caption_studio_translate(
+        request: Request,
+        body: CaptionTranslateRequest,
+    ) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+
+        approval = _build_approval_summary(record)
+        if not approval["ready_for_translation"] and not body.allow_unapproved:
+            raise HTTPException(status_code=400, detail=str(approval["status_note"]))
+
+        if record.reviews is not None:
+            approved_srt = export_corrected_srt(
+                record.analysis.observed_words,
+                potential_issues=record.analysis.alignment.potential_issues,
+                reviews=record.reviews,
+                decisions=record.decisions,
+            ).srt_text
+        else:
+            approved_srt = record.analysis.srt_text
+
+        try:
+            options = validate_translation_options(
+                source_language_code=body.source_language_code,
+                target_language_code=body.target_language_code,
+                model=body.model,
+                mode=body.mode,
+                output_script=body.output_script,
+                numerals_format=body.numerals_format,
+                speaker_gender=body.speaker_gender,
+                translation_unit=body.translation_unit,
+            )
+            client = factory()
+            result = translate_approved_cues(
+                srt_text=approved_srt,
+                options=options,
+                client=client,
+                allow_per_cue_fallback=body.allow_per_cue_fallback,
+            )
+        except CaptionBatchLineMismatchError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=redact_sensitive_text(
+                    f"{exc} Raw output: {exc.raw_translated_text}",
+                ),
+            ) from exc
+        except CaptionTranslationValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=redact_sensitive_text(
+                    f"Failed to translate captions: {type(exc).__name__}",
+                ),
+            ) from exc
+
+        updated = store.save_caption_studio(record.session_id, result=result)
+        return JSONResponse(
+            _build_caption_studio_payload(updated),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.put("/api/caption-studio/cues")
+    async def caption_studio_update_cues(
+        request: Request,
+        body: CaptionCueEditsRequest,
+    ) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        if record.caption_studio is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Translate corrected captions in Multilingual Caption Studio before editing cues.",
+            )
+
+        edits: List[Tuple[int, str]] = [(item.index, item.translated_text) for item in body.edits]
+        try:
+            updated_result = apply_translated_cue_edits(record.caption_studio, edits)
+        except CaptionTranslationValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        updated = store.save_caption_studio(record.session_id, result=updated_result)
+        return JSONResponse(
+            _build_caption_studio_payload(updated),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.delete("/api/session")
     async def clear_session(request: Request) -> JSONResponse:

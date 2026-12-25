@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional
 
+from .caption_studio import MultilingualCaptionResult
 from .review import MismatchReviewItem
 from .stt import TranscriptionAnalysis
 from .voice_lab import TtsSynthesisResult, VoiceLabRatings
@@ -37,6 +38,7 @@ class SessionData:
     voice_lab_tts_analysis: Optional[TranscriptionAnalysis] = None
     voice_lab_verify_latency_ms: Optional[float] = None
     voice_lab_ratings: VoiceLabRatings = field(default_factory=VoiceLabRatings)
+    caption_studio: Optional[MultilingualCaptionResult] = None
 
 
 class SessionStore:
@@ -112,6 +114,7 @@ class SessionStore:
             record.is_recorded_demo = False
             record.demo_label = None
             record.decisions = {}
+            record.caption_studio = None
         return record
 
     def save_recorded_demo(
@@ -144,6 +147,7 @@ class SessionStore:
             record.voice_lab_tts_analysis = None
             record.voice_lab_verify_latency_ms = None
             record.voice_lab_ratings = VoiceLabRatings()
+            record.caption_studio = None
         return record
 
     def save_reviews(
@@ -166,6 +170,7 @@ class SessionStore:
             record.review_request_id = request_id
             record.review_skipped_reason = skipped_reason
             record.decisions = {item.issue_index: "pending" for item in reviews}
+            record.caption_studio = None
             return record
 
     def set_decision(
@@ -185,6 +190,7 @@ class SessionStore:
                 raise ValueError(f"Invalid issue_index {issue_index}.")
             record.updated_at = time.monotonic()
             record.decisions[issue_index] = decision
+            record.caption_studio = None
             return record
 
     def save_voice_lab_tts(
@@ -230,6 +236,21 @@ class SessionStore:
         with self._lock:
             record.updated_at = time.monotonic()
             record.voice_lab_ratings = ratings
+            return record
+
+    def save_caption_studio(
+        self,
+        session_id: str,
+        *,
+        result: MultilingualCaptionResult,
+    ) -> SessionData:
+        """Persist translated multilingual captions/edits strictly inside the caller's session."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None or record.analysis is None:
+                raise KeyError("Session analysis not found")
+            record.updated_at = time.monotonic()
+            record.caption_studio = result
             return record
 
     def delete(self, session_id: Optional[str]) -> bool:

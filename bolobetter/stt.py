@@ -15,7 +15,32 @@ from .srt import export_observed_srt
 
 SAARAS_V4_MODEL = "saaras:v4"
 SUPPORTED_WORD_TIMESTAMP_MODES: Tuple[str, ...] = ("transcribe", "codemix", "verbatim", "translit")
-SUPPORTED_LANGUAGE_CODES: Tuple[str, ...] = ("hi-IN", "en-IN", "unknown")
+SUPPORTED_LANGUAGE_CODES: Tuple[str, ...] = (
+    "hi-IN",
+    "en-IN",
+    "unknown",
+    "bn-IN",
+    "gu-IN",
+    "kn-IN",
+    "ml-IN",
+    "mr-IN",
+    "od-IN",
+    "pa-IN",
+    "ta-IN",
+    "te-IN",
+    "as-IN",
+    "ur-IN",
+    "ne-IN",
+    "kok-IN",
+    "ks-IN",
+    "sd-IN",
+    "sa-IN",
+    "sat-IN",
+    "mni-IN",
+    "brx-IN",
+    "mai-IN",
+    "doi-IN",
+)
 
 
 @dataclass(frozen=True)
@@ -77,6 +102,11 @@ def analyze_narration(
         raise ValueError(
             f"Unsupported mode '{mode}' for Saaras v4 word timestamps. "
             f"Choose one of: {', '.join(SUPPORTED_WORD_TIMESTAMP_MODES)}."
+        )
+    if language_code == "or-IN":
+        raise ValueError(
+            "Unsupported language_code 'or-IN' for Saaras v4 REST speech-to-text. "
+            "Use 'od-IN' for Odia on REST speech-to-text (while 'or-IN' applies only to Realtime STT/Dictate/Dubbing)."
         )
     if language_code not in SUPPORTED_LANGUAGE_CODES:
         raise ValueError(

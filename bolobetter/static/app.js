@@ -447,6 +447,9 @@ async function submitDecision(issueIndex, decision) {
 
     renderIssuesList(currentAnalysis.alignment.potential_issues);
     updateSrtView();
+    if (payload.caption_studio) {
+      renderCaptionStudioState(payload.caption_studio);
+    }
   } catch (err) {
     showReviewError(err instanceof Error ? err.message : "Failed to save decision.");
   }
@@ -782,6 +785,7 @@ form.addEventListener("submit", async (event) => {
     }
     renderResults(payload);
     await refreshVoiceLabState({ syncScriptIfBlank: true });
+    await refreshCaptionStudioState();
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to analyze narration.");
   } finally {
@@ -811,6 +815,7 @@ reviewBtn.addEventListener("click", async () => {
       `Reviewed by ${currentReview.model} (${currentReview.reviews.length} item(s))`;
     renderIssuesList(currentAnalysis.alignment.potential_issues);
     updateSrtView();
+    await refreshCaptionStudioState();
   } catch (err) {
     showReviewError(err instanceof Error ? err.message : "Failed to review mismatches.");
     reviewBtn.disabled = false;
@@ -878,6 +883,7 @@ clearSessionBtn.addEventListener("click", async () => {
   audioMeta.textContent = "No file selected";
   nowPlayingWord.textContent = "Session cleared. Select an audio file to preview playback.";
   resetVoiceLabSessionView();
+  resetCaptionStudioSessionView();
 });
 
 function applySessionPayload(payload, statusMessage) {
@@ -906,6 +912,7 @@ function applySessionPayload(payload, statusMessage) {
   } else {
     syncTrackAudioFromSession();
   }
+  renderCaptionStudioState(payload.caption_studio || null);
 }
 
 async function loadRecordedDemo() {
@@ -1677,7 +1684,615 @@ vlExportBtn.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+// ---------- Phase 4: Multilingual Caption Studio ----------
+const csCopySrtBtn = document.getElementById("cs-copy-srt-btn");
+const csDownloadSrtBtn = document.getElementById("cs-download-srt-btn");
+const csApprovalBanner = document.getElementById("cs-approval-banner");
+const csTranslateForm = document.getElementById("cs-translate-form");
+const csSourceLang = document.getElementById("cs-source-lang");
+const csTargetLang = document.getElementById("cs-target-lang");
+const csModelSelect = document.getElementById("cs-model-select");
+const csModeSelect = document.getElementById("cs-mode-select");
+const csScriptSelect = document.getElementById("cs-script-select");
+const csNumeralsSelect = document.getElementById("cs-numerals-select");
+const csGenderSelect = document.getElementById("cs-gender-select");
+const csUnitSelect = document.getElementById("cs-unit-select");
+const csCapTitle = document.getElementById("cs-cap-title");
+const csCapScript = document.getElementById("cs-cap-script");
+const csCapBadges = document.getElementById("cs-cap-badges");
+const csCapModelNote = document.getElementById("cs-cap-model-note");
+const csCapTtsNote = document.getElementById("cs-cap-tts-note");
+const csSendTtsBtn = document.getElementById("cs-send-tts-btn");
+const csTranslateBtn = document.getElementById("cs-translate-btn");
+const csOverrideWrap = document.getElementById("cs-override-wrap");
+const csAllowUnapproved = document.getElementById("cs-allow-unapproved");
+const csMetaStatus = document.getElementById("cs-meta-status");
+const csErrorBanner = document.getElementById("cs-error-banner");
+
+const csWorkspace = document.getElementById("cs-workspace");
+const csMetricModel = document.getElementById("cs-metric-model");
+const csMetricLangPair = document.getElementById("cs-metric-lang-pair");
+const csMetricChars = document.getElementById("cs-metric-chars");
+const csMetricCalls = document.getElementById("cs-metric-calls");
+const csMetricLatency = document.getElementById("cs-metric-latency");
+const csMetricReqid = document.getElementById("cs-metric-reqid");
+const csMetricTts = document.getElementById("cs-metric-tts");
+const csMetricTtsVoice = document.getElementById("cs-metric-tts-voice");
+const csEditStatus = document.getElementById("cs-edit-status");
+const csReviewStatusPill = document.getElementById("cs-review-status-pill");
+const csSaveEditsBtn = document.getElementById("cs-save-edits-btn");
+const csCuesList = document.getElementById("cs-cues-list");
+const csOrigSrt = document.getElementById("cs-orig-srt");
+const csTransSrt = document.getElementById("cs-trans-srt");
+const csMatrixBody = document.getElementById("cs-matrix-body");
+
+const TIER_LABELS = {
+  live_verified: "Live Verified",
+  fixture_verified: "Fixture Verified",
+  documented_untested: "Documented (Untested)",
+  unsupported: "Unsupported",
+};
+
+const TIER_CSS = {
+  live_verified: "tier-pill tier-live",
+  fixture_verified: "tier-pill tier-fixture",
+  documented_untested: "tier-pill tier-documented",
+  unsupported: "tier-pill tier-unsupported",
+};
+
+let csCatalog = null;
+let csLanguageMap = new Map();
+let currentCaptionApproval = null;
+let currentCaptionTranslation = null;
+let csDraftEdits = new Map();
+
+function createTierPill(prefix, tier) {
+  const span = document.createElement("span");
+  span.className = TIER_CSS[tier] || "tier-pill tier-documented";
+  const label = TIER_LABELS[tier] || tier;
+  span.textContent = prefix ? `${prefix}: ${label}` : label;
+  return span;
+}
+
+function showCsError(msg) {
+  csErrorBanner.textContent = msg;
+  csErrorBanner.classList.remove("hidden");
+}
+
+function clearCsError() {
+  csErrorBanner.textContent = "";
+  csErrorBanner.classList.add("hidden");
+}
+
+function resolveEffectiveModelForUi(langCap) {
+  const chosen = csModelSelect.value;
+  if (chosen === "mayura:v1" && langCap && !langCap.mayura_supported) {
+    return "sarvam-translate:v1";
+  }
+  if (chosen === "auto") {
+    if (langCap && !langCap.mayura_supported) {
+      return "sarvam-translate:v1";
+    }
+    if (currentCorrectedSrt && currentCorrectedSrt.length > 1000) {
+      return "sarvam-translate:v1";
+    }
+    return "mayura:v1";
+  }
+  return chosen;
+}
+
+function updateCaptionCapabilityPreview() {
+  const cap = csLanguageMap.get(csTargetLang.value);
+  if (!cap) {
+    return;
+  }
+
+  const mayuraOpt = csModelSelect.querySelector('option[value="mayura:v1"]');
+  if (mayuraOpt) {
+    mayuraOpt.disabled = !cap.mayura_supported;
+  }
+  if (!cap.mayura_supported && csModelSelect.value === "mayura:v1") {
+    csModelSelect.value = "sarvam-translate:v1";
+  }
+
+  const effectiveModel = resolveEffectiveModelForUi(cap);
+  const isSarvamTranslate = effectiveModel === "sarvam-translate:v1";
+
+  Array.from(csModeSelect.options).forEach((opt) => {
+    opt.disabled = isSarvamTranslate && opt.value !== "formal";
+  });
+  if (isSarvamTranslate && csModeSelect.value !== "formal") {
+    csModeSelect.value = "formal";
+  }
+
+  csScriptSelect.disabled = isSarvamTranslate;
+  if (isSarvamTranslate && csScriptSelect.value !== "") {
+    csScriptSelect.value = "";
+  }
+
+  const autoSourceOpt = csSourceLang.querySelector('option[value="auto"]');
+  if (autoSourceOpt) {
+    autoSourceOpt.disabled = isSarvamTranslate;
+  }
+  if (isSarvamTranslate && csSourceLang.value === "auto") {
+    csSourceLang.value = "hi-IN";
+  }
+
+  csCapTitle.textContent = `${cap.name} (${cap.native_name}) · ${cap.code}`;
+  csCapScript.textContent = ` · Script: ${cap.script}`;
+  csCapBadges.innerHTML = "";
+  csCapBadges.append(
+    createTierPill("STT", cap.stt_status),
+    createTierPill("Translate", cap.translate_status),
+    createTierPill("TTS", cap.tts_status)
+  );
+
+  if (cap.code === "od-IN") {
+    csCapModelNote.textContent =
+      "Odia uses code 'od-IN' on REST STT, Text Translation, and TTS ('or-IN' is rejected on POST /translate). " +
+      (isSarvamTranslate
+        ? "sarvam-translate:v1: max 2000 chars, formal mode only."
+        : "mayura:v1: max 1000 chars, supports colloquial/code-mixed modes & script transliteration.");
+  } else if (isSarvamTranslate) {
+    csCapModelNote.textContent = cap.mayura_supported
+      ? "Using sarvam-translate:v1 (max 2000 chars/call, formal mode, native output script; auto source disabled)."
+      : `${cap.name} requires sarvam-translate:v1 (not in mayura:v1's 11-language set). Max 2000 chars/call, formal mode only.`;
+  } else {
+    csCapModelNote.textContent =
+      "Using mayura:v1 (max 1000 chars/call, supports formal/colloquial/code-mixed modes & output_script options).";
+  }
+
+  if (csUnitSelect.value === "sentence") {
+    csCapModelNote.textContent +=
+      " Sentence-aware mode: merges adjacent split cues using original first start → last end timestamps (1 request per sentence group; original SRT unchanged).";
+  } else if (!isSarvamTranslate) {
+    csCapModelNote.textContent +=
+      " Tip: if Mayura collapses line breaks on split cues, switch SRT Grouping Mode to Sentence-aware.";
+  }
+
+  if (cap.tts_supported) {
+    const voicePreview = (cap.compatible_tts_voices || []).slice(0, 3).join(", ");
+    csCapTtsNote.textContent = `${cap.tts_note} Verified compatible voices: ${voicePreview}`;
+  } else {
+    csCapTtsNote.textContent = cap.tts_note;
+  }
+
+  const canSendTts = Boolean(
+    currentCaptionTranslation &&
+      currentCaptionTranslation.target_language_code === cap.code &&
+      cap.tts_supported
+  );
+  csSendTtsBtn.classList.toggle("hidden", !canSendTts);
+  csSendTtsBtn.disabled = !canSendTts;
+}
+
+function updateCsTranslateButtonState() {
+  if (!currentAnalysis) {
+    csTranslateBtn.disabled = true;
+    return;
+  }
+  const ready = Boolean(currentCaptionApproval?.ready_for_translation);
+  csTranslateBtn.disabled = !(ready || csAllowUnapproved.checked);
+}
+
+function syncCueEditStatus() {
+  if (csDraftEdits.size === 0) {
+    csEditStatus.textContent = "All cues synced";
+    csSaveEditsBtn.disabled = true;
+  } else {
+    csEditStatus.textContent = `${csDraftEdits.size} cue(s) have unsaved manual edits`;
+    csSaveEditsBtn.disabled = false;
+  }
+}
+
+function renderCaptionCuesEditor(cues, translationUnit = "cue") {
+  csDraftEdits = new Map();
+  csCuesList.innerHTML = "";
+
+  (cues || []).forEach((cue) => {
+    const row = document.createElement("div");
+    row.className = "cs-cue-row";
+
+    const meta = document.createElement("div");
+    meta.className = "cs-cue-meta";
+
+    const idxEl = document.createElement("span");
+    idxEl.className = "cs-cue-index";
+    idxEl.textContent = translationUnit === "sentence" ? `Sentence #${cue.index}` : `Cue #${cue.index}`;
+
+    const timeEl = document.createElement("span");
+    timeEl.className = "cs-cue-time";
+    timeEl.textContent = `${cue.start_srt} --> ${cue.end_srt}`;
+
+    meta.append(idxEl, timeEl);
+    const srcIndices = cue.source_cue_indices || [];
+    if (translationUnit === "sentence" && srcIndices.length > 0) {
+      const srcPill = document.createElement("span");
+      srcPill.className = "cs-cue-source-pill";
+      srcPill.textContent =
+        srcIndices.length > 1
+          ? `Merged cues ${srcIndices[0]}–${srcIndices[srcIndices.length - 1]}`
+          : `Source cue ${srcIndices[0]}`;
+      meta.appendChild(srcPill);
+    }
+    if (cue.is_edited) {
+      const editedPill = document.createElement("span");
+      editedPill.className = "cs-cue-edited-pill";
+      editedPill.textContent = "Manually Edited";
+      meta.appendChild(editedPill);
+    }
+
+    const origBox = document.createElement("div");
+    origBox.className = "cs-cue-orig";
+    origBox.textContent = cue.original_text;
+
+    const inputEl = document.createElement("textarea");
+    inputEl.className = "cs-cue-input";
+    inputEl.value = cue.translated_text;
+    inputEl.dataset.cueIndex = String(cue.index);
+    inputEl.setAttribute("aria-label", `Edited translation for cue ${cue.index}`);
+    inputEl.addEventListener("input", () => {
+      const trimmed = inputEl.value.trim();
+      if (trimmed !== cue.translated_text.trim()) {
+        csDraftEdits.set(cue.index, inputEl.value);
+      } else {
+        csDraftEdits.delete(cue.index);
+      }
+      syncCueEditStatus();
+    });
+
+    row.append(meta, origBox, inputEl);
+    csCuesList.appendChild(row);
+  });
+
+  syncCueEditStatus();
+}
+
+function renderCaptionStudioState(csPayload) {
+  clearCsError();
+  currentCaptionApproval = csPayload?.approval || null;
+  currentCaptionTranslation = csPayload?.translation || null;
+
+  if (!currentAnalysis || !currentCaptionApproval) {
+    csApprovalBanner.className = "alert alert-caution";
+    csApprovalBanner.textContent =
+      "Analyze narration in Phase 1 and complete Phase 2 Accept/Reject review to unlock human-approved caption translation.";
+    csOverrideWrap.classList.add("hidden");
+    csAllowUnapproved.checked = false;
+    csMetaStatus.textContent = "Waiting for analyzed captions";
+  } else if (currentCaptionApproval.ready_for_translation) {
+    csApprovalBanner.className = "alert alert-demo";
+    csApprovalBanner.textContent = currentCaptionApproval.status_note;
+    csOverrideWrap.classList.add("hidden");
+    csAllowUnapproved.checked = false;
+    csMetaStatus.textContent = `Ready · ${currentCaptionApproval.accepted_count} accepted / ${currentCaptionApproval.rejected_count} rejected`;
+  } else {
+    csApprovalBanner.className = "alert alert-caution";
+    csApprovalBanner.textContent = currentCaptionApproval.status_note;
+    csOverrideWrap.classList.remove("hidden");
+    csMetaStatus.textContent =
+      `${currentCaptionApproval.accepted_count} accepted · ${currentCaptionApproval.rejected_count} rejected · ${currentCaptionApproval.pending_count} pending`;
+  }
+
+  updateCsTranslateButtonState();
+
+  if (currentCaptionTranslation) {
+    if (csLanguageMap.has(currentCaptionTranslation.target_language_code)) {
+      csTargetLang.value = currentCaptionTranslation.target_language_code;
+    }
+    const unitMode = currentCaptionTranslation.translation_unit || "cue";
+    csUnitSelect.value = unitMode;
+    const targetInfo = currentCaptionTranslation.target_language || {};
+    csMetricModel.textContent = `${currentCaptionTranslation.model} · ${currentCaptionTranslation.mode}`;
+    csMetricLangPair.textContent =
+      `${currentCaptionTranslation.detected_source_language_code} → ${currentCaptionTranslation.target_language_code} (${unitMode})`;
+    csMetricChars.textContent = `${currentCaptionTranslation.source_char_count} chars`;
+    csMetricCalls.textContent =
+      unitMode === "sentence"
+        ? `${currentCaptionTranslation.api_call_count} sentence request(s)`
+        : `${currentCaptionTranslation.api_call_count} translation call(s)`;
+    csMetricLatency.textContent =
+      currentCaptionTranslation.latency_measured && currentCaptionTranslation.latency_ms !== null
+        ? `${Math.round(currentCaptionTranslation.latency_ms)} ms`
+        : "Not measured";
+    const reqIds = currentCaptionTranslation.request_ids || [];
+    csMetricReqid.textContent = reqIds.length > 0 ? `Req: ${reqIds[0]}` : "No request ID returned";
+
+    if (targetInfo.tts_supported) {
+      csMetricTts.textContent = "Compatible";
+      const firstVoice = (targetInfo.compatible_tts_voices || [])[0] || "Cross-lingual";
+      csMetricTtsVoice.textContent = `First verified voice: ${firstVoice}`;
+    } else {
+      csMetricTts.textContent = "Unsupported";
+      csMetricTtsVoice.textContent = "Text translation & SRT export supported; no TTS";
+    }
+
+    renderCaptionCuesEditor(
+      currentCaptionTranslation.cues || [],
+      currentCaptionTranslation.translation_unit || "cue"
+    );
+    const totalCues = (currentCaptionTranslation.cues || []).length;
+    const editedCues = (currentCaptionTranslation.cues || []).filter((c) => c.is_edited).length;
+    csReviewStatusPill.className = "tier-pill tier-documented";
+    csReviewStatusPill.textContent =
+      editedCues > 0
+        ? `Human Review · ${editedCues}/${totalCues} cue(s) edited`
+        : "Machine Translation · Review Required";
+    csOrigSrt.value = currentCaptionTranslation.original_srt_text || "";
+    csTransSrt.value = currentCaptionTranslation.translated_srt_text || "";
+    csCopySrtBtn.disabled = false;
+    csDownloadSrtBtn.disabled = false;
+    csWorkspace.classList.remove("hidden");
+  } else {
+    csCuesList.innerHTML = "";
+    csOrigSrt.value = "";
+    csTransSrt.value = "";
+    csCopySrtBtn.disabled = true;
+    csDownloadSrtBtn.disabled = true;
+    csWorkspace.classList.add("hidden");
+  }
+
+  updateCaptionCapabilityPreview();
+}
+
+function resetCaptionStudioSessionView() {
+  renderCaptionStudioState(null);
+}
+
+async function refreshCaptionStudioState() {
+  if (!currentAnalysis) {
+    resetCaptionStudioSessionView();
+    return;
+  }
+  try {
+    const res = await fetch("/api/caption-studio/state");
+    if (!res.ok) {
+      return;
+    }
+    const payload = await res.json();
+    renderCaptionStudioState(payload);
+  } catch {
+    // Keep current view if polling state fails silently.
+  }
+}
+
+function renderLanguageMatrixTable(languages) {
+  csMatrixBody.innerHTML = "";
+  (languages || []).forEach((lang) => {
+    const tr = document.createElement("tr");
+
+    const nameTd = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = `${lang.code} · ${lang.name}`;
+    const sub = document.createElement("div");
+    sub.className = "muted-meta";
+    sub.textContent = lang.native_name;
+    nameTd.append(strong, sub);
+
+    const scriptTd = document.createElement("td");
+    scriptTd.textContent = lang.script;
+
+    const sttTd = document.createElement("td");
+    sttTd.appendChild(createTierPill("", lang.stt_status));
+
+    const mayuraTd = document.createElement("td");
+    mayuraTd.appendChild(
+      lang.mayura_supported
+        ? createTierPill("", lang.translate_status)
+        : createTierPill("", "unsupported")
+    );
+
+    const sarvamTd = document.createElement("td");
+    sarvamTd.appendChild(
+      lang.sarvam_translate_supported
+        ? createTierPill("", lang.translate_status)
+        : createTierPill("", "unsupported")
+    );
+
+    const ttsTd = document.createElement("td");
+    ttsTd.appendChild(createTierPill("", lang.tts_status));
+    const voiceMeta = document.createElement("div");
+    voiceMeta.className = "muted-meta";
+    voiceMeta.textContent =
+      lang.tts_supported && (lang.compatible_tts_voices || []).length > 0
+        ? lang.compatible_tts_voices.slice(0, 2).join(", ")
+        : "No TTS voices";
+    ttsTd.appendChild(voiceMeta);
+
+    tr.append(nameTd, scriptTd, sttTd, mayuraTd, sarvamTd, ttsTd);
+    csMatrixBody.appendChild(tr);
+  });
+}
+
+async function loadCaptionStudioCatalog() {
+  try {
+    const res = await fetch("/api/caption-studio/languages");
+    if (!res.ok) {
+      return;
+    }
+    csCatalog = await res.json();
+    csLanguageMap = new Map();
+    csTargetLang.innerHTML = "";
+    csSourceLang.innerHTML = "";
+
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "auto";
+    autoOpt.textContent = "auto — Auto-detect (Mayura only)";
+    csSourceLang.appendChild(autoOpt);
+
+    const languages = csCatalog.languages || [];
+    languages.forEach((lang) => {
+      csLanguageMap.set(lang.code, lang);
+      const tierTxt = TIER_LABELS[lang.translate_status] || lang.translate_status;
+      const modelTxt = lang.mayura_supported ? "Mayura + Sarvam-Translate" : "Sarvam-Translate formal only";
+
+      const srcOpt = document.createElement("option");
+      srcOpt.value = lang.code;
+      srcOpt.textContent = `${lang.code} — ${lang.name} (${lang.native_name})`;
+      if (lang.code === "hi-IN") {
+        srcOpt.selected = true;
+      }
+      csSourceLang.appendChild(srcOpt);
+
+      const opt = document.createElement("option");
+      opt.value = lang.code;
+      opt.textContent = `${lang.code} — ${lang.name} (${lang.native_name}) · [${tierTxt} · ${modelTxt}]`;
+      if (lang.code === "ta-IN") {
+        opt.selected = true;
+      }
+      csTargetLang.appendChild(opt);
+    });
+
+    renderLanguageMatrixTable(languages);
+    updateCaptionCapabilityPreview();
+  } catch {
+    // Non-fatal if offline without server.
+  }
+}
+
+csTargetLang.addEventListener("change", updateCaptionCapabilityPreview);
+csModelSelect.addEventListener("change", updateCaptionCapabilityPreview);
+csSourceLang.addEventListener("change", updateCaptionCapabilityPreview);
+csUnitSelect.addEventListener("change", updateCaptionCapabilityPreview);
+csAllowUnapproved.addEventListener("change", updateCsTranslateButtonState);
+
+csTranslateForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearCsError();
+  if (!currentAnalysis) {
+    showCsError("Analyze narration in Phase 1 before translating captions.");
+    return;
+  }
+
+  csTranslateBtn.disabled = true;
+  const prevLabel = csTranslateBtn.textContent;
+  csTranslateBtn.textContent = "Translating Captions…";
+
+  try {
+    const res = await fetch("/api/caption-studio/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_language_code: csSourceLang.value,
+        target_language_code: csTargetLang.value,
+        model: csModelSelect.value,
+        mode: csModeSelect.value,
+        output_script: csScriptSelect.value || null,
+        numerals_format: csNumeralsSelect.value,
+        speaker_gender: csGenderSelect.value || null,
+        translation_unit: csUnitSelect.value,
+        allow_unapproved: Boolean(csAllowUnapproved.checked),
+      }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "Caption translation failed.");
+    }
+    renderCaptionStudioState(payload);
+  } catch (err) {
+    showCsError(err instanceof Error ? err.message : "Failed to translate captions.");
+  } finally {
+    csTranslateBtn.textContent = prevLabel;
+    updateCsTranslateButtonState();
+  }
+});
+
+csSaveEditsBtn.addEventListener("click", async () => {
+  clearCsError();
+  if (csDraftEdits.size === 0) {
+    return;
+  }
+  const edits = Array.from(csDraftEdits.entries()).map(([index, translated_text]) => ({
+    index,
+    translated_text,
+  }));
+  csSaveEditsBtn.disabled = true;
+  try {
+    const res = await fetch("/api/caption-studio/cues", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ edits }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "Failed to save translated cue edits.");
+    }
+    renderCaptionStudioState(payload);
+    csEditStatus.textContent = "Saved cue edits (timestamps unchanged)";
+  } catch (err) {
+    showCsError(err instanceof Error ? err.message : "Failed to save cue edits.");
+    syncCueEditStatus();
+  }
+});
+
+csCopySrtBtn.addEventListener("click", async () => {
+  if (!csTransSrt.value) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(csTransSrt.value);
+    csCopySrtBtn.textContent = "Copied!";
+    setTimeout(() => {
+      csCopySrtBtn.textContent = "Copy Translated SRT";
+    }, 1500);
+  } catch {
+    csTransSrt.select();
+  }
+});
+
+csDownloadSrtBtn.addEventListener("click", () => {
+  const text = csTransSrt.value;
+  if (!text) {
+    return;
+  }
+  const langCode = currentCaptionTranslation?.target_language_code || "translated";
+  const blob = new Blob([text], { type: "application/x-subrip;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `bolobetter-captions-${langCode}.srt`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
+csSendTtsBtn.addEventListener("click", () => {
+  if (!currentCaptionTranslation) {
+    return;
+  }
+  const target = currentCaptionTranslation.target_language || {};
+  if (!target.tts_supported) {
+    showCsError(`Sarvam TTS is not supported for ${target.name || currentCaptionTranslation.target_language_code}.`);
+    return;
+  }
+  const joinedText = (currentCaptionTranslation.cues || [])
+    .map((c) => (c.translated_text || "").trim())
+    .filter(Boolean)
+    .join(" ");
+  if (!joinedText) {
+    return;
+  }
+  vlScriptInput.value = joinedText;
+  updateVlCharCounter();
+  vlLanguageSelect.value = currentCaptionTranslation.target_language_code;
+
+  const compatVoices = target.compatible_tts_voices || [];
+  if (compatVoices.length > 0) {
+    const preferredVoice = compatVoices[0];
+    const hasOpt = Array.from(vlSpeakerSelect.options).some((o) => o.value === preferredVoice);
+    if (!hasOpt) {
+      const opt = document.createElement("option");
+      opt.value = preferredVoice;
+      opt.textContent = `${preferredVoice} (${target.code} verified)`;
+      vlSpeakerSelect.appendChild(opt);
+    }
+    vlSpeakerSelect.value = preferredVoice;
+  }
+  document.getElementById("voice-lab-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
 updateScriptWordCount();
 checkHealth();
 loadVoiceLabSuite();
-loadSessionState();
+loadCaptionStudioCatalog().then(() => loadSessionState());
