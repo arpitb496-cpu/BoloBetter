@@ -1,4 +1,4 @@
-"""Bounded, TTL-expiring per-session memory store isolating uploaded audio and analysis."""
+"""Bounded, TTL-expiring per-session memory store isolating uploaded audio, analysis, and Voice Lab state."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Dict, List, Literal, Optional
 
 from .review import MismatchReviewItem
 from .stt import TranscriptionAnalysis
+from .voice_lab import TtsSynthesisResult, VoiceLabRatings
 
 SESSION_COOKIE_NAME = "bolobetter_session"
 DecisionStatus = Literal["pending", "accepted", "rejected"]
@@ -17,7 +18,7 @@ DecisionStatus = Literal["pending", "accepted", "rejected"]
 
 @dataclass
 class SessionData:
-    """Private per-session workspace holding one creator's analysis, audio, and review decisions."""
+    """Private per-session workspace holding one creator's analysis, audio, reviews, and Voice Lab A/B state."""
 
     session_id: str
     created_at: float
@@ -32,10 +33,14 @@ class SessionData:
     is_recorded_demo: bool = False
     demo_label: Optional[str] = None
     decisions: Dict[int, DecisionStatus] = field(default_factory=dict)
+    voice_lab_tts: Optional[TtsSynthesisResult] = None
+    voice_lab_tts_analysis: Optional[TranscriptionAnalysis] = None
+    voice_lab_verify_latency_ms: Optional[float] = None
+    voice_lab_ratings: VoiceLabRatings = field(default_factory=VoiceLabRatings)
 
 
 class SessionStore:
-    """Thread-safe in-memory store ensuring uploads and reviews stay isolated per session cookie."""
+    """Thread-safe in-memory store ensuring uploads, reviews, and TTS clips stay isolated per session cookie."""
 
     def __init__(self, *, max_sessions: int = 32, ttl_seconds: float = 3600.0) -> None:
         self._max_sessions = max_sessions
@@ -135,6 +140,10 @@ class SessionStore:
             record.is_recorded_demo = True
             record.demo_label = demo_label
             record.decisions = {item.issue_index: "pending" for item in reviews}
+            record.voice_lab_tts = None
+            record.voice_lab_tts_analysis = None
+            record.voice_lab_verify_latency_ms = None
+            record.voice_lab_ratings = VoiceLabRatings()
         return record
 
     def save_reviews(
@@ -178,8 +187,53 @@ class SessionStore:
             record.decisions[issue_index] = decision
             return record
 
+    def save_voice_lab_tts(
+        self,
+        session_id: Optional[str],
+        *,
+        tts_result: TtsSynthesisResult,
+    ) -> SessionData:
+        """Save generated TTS clip strictly into caller's session and reset stale TTS transcription/ratings."""
+        record = self.get_or_create(session_id)
+        with self._lock:
+            record.updated_at = time.monotonic()
+            record.voice_lab_tts = tts_result
+            record.voice_lab_tts_analysis = None
+            record.voice_lab_verify_latency_ms = None
+            return record
+
+    def save_voice_lab_tts_analysis(
+        self,
+        session_id: str,
+        *,
+        tts_analysis: TranscriptionAnalysis,
+        verify_latency_ms: float,
+    ) -> SessionData:
+        """Attach Saaras v4 word-level transcript verification onto the session's TTS audio."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None or record.voice_lab_tts is None:
+                raise KeyError("Session TTS output not found")
+            record.updated_at = time.monotonic()
+            record.voice_lab_tts_analysis = tts_analysis
+            record.voice_lab_verify_latency_ms = verify_latency_ms
+            return record
+
+    def save_voice_lab_ratings(
+        self,
+        session_id: Optional[str],
+        *,
+        ratings: VoiceLabRatings,
+    ) -> SessionData:
+        """Save human evaluation scores/notes strictly inside caller's session."""
+        record = self.get_or_create(session_id)
+        with self._lock:
+            record.updated_at = time.monotonic()
+            record.voice_lab_ratings = ratings
+            return record
+
     def delete(self, session_id: Optional[str]) -> bool:
-        """Remove a session and its cached audio/analysis from server memory."""
+        """Remove a session and its cached audio, analysis, and Voice Lab state from memory."""
         if not session_id:
             return False
         with self._lock:

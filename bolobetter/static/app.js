@@ -151,13 +151,22 @@ function waitForAudioMetadata(audioEl, timeoutMs = 5000) {
   });
 }
 
-function seekAudioExact(audioEl, targetSeconds, timeoutMs = 4000) {
+function seekAudioExact(audioEl, targetSeconds, options = {}) {
+  const { timeoutMs = 4000, onSeekFlag = null } = options;
+  const setFlag = (v) => {
+    if (audioEl === audioPlayer) {
+      isProgrammaticSeek = v;
+    }
+    if (typeof onSeekFlag === "function") {
+      onSeekFlag(v);
+    }
+  };
   const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : targetSeconds;
   const clamped = Math.max(0, Math.min(Number(targetSeconds), duration));
   if (!audioEl.seeking && Math.abs(audioEl.currentTime - clamped) <= 0.005) {
-    isProgrammaticSeek = true;
+    setFlag(true);
     audioEl.currentTime = clamped;
-    isProgrammaticSeek = false;
+    setFlag(false);
     return Promise.resolve(audioEl.currentTime);
   }
   return new Promise((resolve) => {
@@ -167,7 +176,7 @@ function seekAudioExact(audioEl, targetSeconds, timeoutMs = 4000) {
         return;
       }
       settled = true;
-      isProgrammaticSeek = false;
+      setFlag(false);
       clearTimeout(timer);
       audioEl.removeEventListener("seeked", onSeeked);
     };
@@ -180,7 +189,7 @@ function seekAudioExact(audioEl, targetSeconds, timeoutMs = 4000) {
       resolve(audioEl.currentTime);
     };
     audioEl.addEventListener("seeked", onSeeked);
-    isProgrammaticSeek = true;
+    setFlag(true);
     audioEl.currentTime = clamped;
   });
 }
@@ -317,7 +326,8 @@ async function checkHealth() {
     }
     const data = await res.json();
     if (data.api_key_configured) {
-      healthPill.textContent = `Ready · ${data.model} + ${data.review_model} (max ${data.max_audio_seconds}s)`;
+      const ttsSuffix = data.tts_model_configured ? "Latest TTS env set" : "TTS env unset";
+      healthPill.textContent = `Ready · ${data.model} + ${data.review_model} (max ${data.max_audio_seconds}s) · ${ttsSuffix}`;
       healthPill.classList.add("ready");
     } else {
       healthPill.textContent = "SARVAM_API_KEY missing in .env";
@@ -771,6 +781,7 @@ form.addEventListener("submit", async (event) => {
       throw new Error(payload.detail || "Transcription request failed.");
     }
     renderResults(payload);
+    await refreshVoiceLabState({ syncScriptIfBlank: true });
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to analyze narration.");
   } finally {
@@ -866,6 +877,7 @@ clearSessionBtn.addEventListener("click", async () => {
   audioPlayer.load();
   audioMeta.textContent = "No file selected";
   nowPlayingWord.textContent = "Session cleared. Select an audio file to preview playback.";
+  resetVoiceLabSessionView();
 });
 
 function applySessionPayload(payload, statusMessage) {
@@ -889,6 +901,11 @@ function applySessionPayload(payload, statusMessage) {
     decisions: payload.decisions,
     correctedSrt: payload.corrected_srt,
   });
+  if (payload.voice_lab) {
+    renderVoiceLabState(payload.voice_lab, { syncScriptIfBlank: true });
+  } else {
+    syncTrackAudioFromSession();
+  }
 }
 
 async function loadRecordedDemo() {
@@ -925,16 +942,742 @@ async function loadSessionState() {
   }
   try {
     const res = await fetch("/api/session/state");
-    if (!res.ok) {
+    if (res.ok) {
+      const payload = await res.json();
+      applySessionPayload(payload);
       return;
     }
-    const payload = await res.json();
-    applySessionPayload(payload);
   } catch {
-    // Ignore when no session state exists.
+    // Ignore when no Phase 1 analysis exists.
+  }
+  await refreshVoiceLabState({ syncScriptIfBlank: true });
+}
+
+// ---------- Phase 3: Voice Quality Lab ----------
+const vlSuiteButtonsEl = document.getElementById("vl-suite-buttons");
+const vlCaseNotesEl = document.getElementById("vl-case-notes");
+const vlSyncScriptBtn = document.getElementById("vl-sync-script-btn");
+const vlTtsForm = document.getElementById("vl-tts-form");
+const vlScriptInput = document.getElementById("vl-script-input");
+const vlCharCounter = document.getElementById("vl-char-counter");
+const vlSpeakerSelect = document.getElementById("vl-speaker-select");
+const vlLanguageSelect = document.getElementById("vl-language-select");
+const vlPaceInput = document.getElementById("vl-pace-input");
+const vlPitchInput = document.getElementById("vl-pitch-input");
+const vlLoudnessInput = document.getElementById("vl-loudness-input");
+const vlSamplerateSelect = document.getElementById("vl-samplerate-select");
+const vlGenerateBtn = document.getElementById("vl-generate-btn");
+const vlVerifyTtsBtn = document.getElementById("vl-verify-tts-btn");
+const vlErrorBanner = document.getElementById("vl-error-banner");
+const vlWarningsBanner = document.getElementById("vl-warnings-banner");
+const vlExportBtn = document.getElementById("vl-export-btn");
+
+const vlDurAEl = document.getElementById("vl-dur-a");
+const vlMetaAEl = document.getElementById("vl-meta-a");
+const vlDurBEl = document.getElementById("vl-dur-b");
+const vlDurDeltaEl = document.getElementById("vl-dur-delta");
+const vlLatencyBEl = document.getElementById("vl-latency-b");
+const vlLatencySubEl = document.getElementById("vl-latency-sub");
+const vlWerAbEl = document.getElementById("vl-wer-ab");
+const vlWerSubEl = document.getElementById("vl-wer-sub");
+
+const vlAudioA = document.getElementById("vl-audio-a");
+const vlAudioB = document.getElementById("vl-audio-b");
+const vlPaneA = document.getElementById("vl-pane-a");
+const vlPaneB = document.getElementById("vl-pane-b");
+const vlTrackANote = document.getElementById("vl-track-a-note");
+const vlTrackBNote = document.getElementById("vl-track-b-note");
+const vlPlayABtn = document.getElementById("vl-play-a-btn");
+const vlPlayBBtn = document.getElementById("vl-play-b-btn");
+const vlSwitchAbBtn = document.getElementById("vl-switch-ab-btn");
+const vlSeqAbBtn = document.getElementById("vl-seq-ab-btn");
+const vlStopAbBtn = document.getElementById("vl-stop-ab-btn");
+const vlActiveTrackPill = document.getElementById("vl-active-track-pill");
+const vlSyncScrubber = document.getElementById("vl-sync-scrubber");
+const vlSyncStatus = document.getElementById("vl-sync-status");
+
+const vlTranscriptPanel = document.getElementById("vl-transcript-comparison");
+const vlTtsTranscriptBox = document.getElementById("vl-tts-transcript-box");
+const vlWordMatrixWrap = document.getElementById("vl-word-matrix-wrap");
+const vlWordMatrixBody = document.getElementById("vl-word-matrix-body");
+
+const vlSaveRatingsBtn = document.getElementById("vl-save-ratings-btn");
+const vlRatingSavedMeta = document.getElementById("vl-rating-saved-meta");
+const vlPreferredSelect = document.getElementById("vl-preferred-select");
+const vlDiagnosisSelect = document.getElementById("vl-diagnosis-select");
+const vlNotesInput = document.getElementById("vl-notes-input");
+
+let vlSuiteData = null;
+let currentVoiceLab = null;
+let vlActiveTrack = "idle";
+let vlSeqMode = false;
+let vlSyncSeekToken = 0;
+
+let vlRatingState = {
+  track_a_narration: { naturalness: null, clarity: null, pronunciation: null },
+  track_b_tts: { naturalness: null, clarity: null, pronunciation: null },
+};
+
+function updateVlCharCounter() {
+  const len = vlScriptInput.value.trim().length;
+  const chunks = len === 0 ? 0 : Math.ceil(len / 500);
+  vlCharCounter.textContent =
+    len > 500 ? `${len} chars (auto-splits into ~${chunks} chunks ≤ 500)` : `${len} / 500 chars`;
+  vlCharCounter.classList.toggle("over-limit", len > 500);
+}
+
+function showVlError(msg) {
+  vlErrorBanner.textContent = msg;
+  vlErrorBanner.classList.remove("hidden");
+}
+
+function clearVlError() {
+  vlErrorBanner.textContent = "";
+  vlErrorBanner.classList.add("hidden");
+}
+
+function syncTrackAudioFromSession() {
+  if (currentAnalysis) {
+    if (!vlAudioA.src || !vlAudioA.src.includes("/api/session/audio")) {
+      vlAudioA.src = `/api/session/audio?v=${Date.now()}`;
+    }
+    vlDurAEl.textContent = `${Number(currentAnalysis.audio_duration_seconds).toFixed(2)}s`;
+    vlMetaAEl.textContent = `${currentAnalysis.audio_filename} · WER ${currentAnalysis.alignment.metrics.wer_percent}%`;
+    vlTrackANote.textContent = `Existing narration (${currentAnalysis.audio_filename}) synced as Track A.`;
+    if (!vlScriptInput.value.trim() && currentAnalysis.intended_script) {
+      vlScriptInput.value = currentAnalysis.intended_script;
+      updateVlCharCounter();
+    }
+  } else {
+    vlAudioA.removeAttribute("src");
+    vlAudioA.load();
+    vlDurAEl.textContent = "—";
+    vlMetaAEl.textContent = "No narration loaded";
+    vlTrackANote.textContent = "Upload audio above or load Recorded Demo to pair Track A.";
+  }
+  updateAbControlAvailability();
+}
+
+function setActiveAbIndicator(track) {
+  vlActiveTrack = track;
+  vlPaneA.classList.toggle("track-active", track === "a");
+  vlPaneB.classList.toggle("track-active", track === "b");
+  vlActiveTrackPill.textContent =
+    track === "a" ? "TRACK A · NARRATION" : track === "b" ? "TRACK B · TTS" : "IDLE";
+}
+
+function stopAbPlayback() {
+  ++vlSyncSeekToken;
+  vlSeqMode = false;
+  vlAudioA.pause();
+  vlAudioB.pause();
+  setActiveAbIndicator("idle");
+}
+
+async function playVoiceLabTrack(track, seekSeconds = null) {
+  const targetEl = track === "a" ? vlAudioA : vlAudioB;
+  const otherEl = track === "a" ? vlAudioB : vlAudioA;
+  if (!targetEl.src) {
+    return;
+  }
+  const token = ++vlSyncSeekToken;
+  otherEl.pause();
+  try {
+    await waitForAudioMetadata(targetEl);
+    if (token !== vlSyncSeekToken) {
+      return;
+    }
+    if (seekSeconds !== null && Number.isFinite(seekSeconds)) {
+      await seekAudioExact(targetEl, seekSeconds);
+      if (token !== vlSyncSeekToken) {
+        return;
+      }
+    }
+    setActiveAbIndicator(track);
+    await targetEl.play();
+  } catch (err) {
+    if (token === vlSyncSeekToken) {
+      vlSyncStatus.textContent =
+        err instanceof Error ? `A/B playback error: ${err.message}` : "A/B playback failed.";
+    }
   }
 }
 
+function updateAbControlAvailability() {
+  const hasA = Boolean(vlAudioA.getAttribute("src"));
+  const hasB = Boolean(vlAudioB.getAttribute("src"));
+  vlPlayABtn.disabled = !hasA;
+  vlPlayBBtn.disabled = !hasB;
+  vlSwitchAbBtn.disabled = !(hasA && hasB);
+  vlSeqAbBtn.disabled = !(hasA && hasB);
+  vlStopAbBtn.disabled = !(hasA || hasB);
+  vlSyncScrubber.disabled = !(hasA || hasB);
+}
+
+function updateAbScrubberDisplay(sourceEl, label) {
+  if (!Number.isFinite(sourceEl.duration) || sourceEl.duration <= 0) {
+    return;
+  }
+  const ratio = Math.min(1, Math.max(0, sourceEl.currentTime / sourceEl.duration));
+  vlSyncScrubber.value = String(Math.round(ratio * 1000));
+  vlSyncStatus.textContent = `${label} · ${formatSec(sourceEl.currentTime)} / ${formatSec(sourceEl.duration)}`;
+}
+
+function buildRatingStars() {
+  document.querySelectorAll(".vl-stars").forEach((container) => {
+    const row = container.closest(".vl-score-row");
+    const trackKey = row.dataset.track === "a" ? "track_a_narration" : "track_b_tts";
+    const dim = row.dataset.dim;
+    container.innerHTML = "";
+    for (let score = 1; score <= 5; score += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vl-star-btn";
+      btn.textContent = String(score);
+      btn.classList.toggle("active", vlRatingState[trackKey][dim] === score);
+      btn.addEventListener("click", () => {
+        vlRatingState[trackKey][dim] = vlRatingState[trackKey][dim] === score ? null : score;
+        buildRatingStars();
+      });
+      container.appendChild(btn);
+    }
+  });
+}
+
+function applyRatingsToUi(ratings) {
+  if (!ratings) {
+    return;
+  }
+  vlRatingState = {
+    track_a_narration: {
+      naturalness: ratings.track_a_narration?.naturalness ?? null,
+      clarity: ratings.track_a_narration?.clarity ?? null,
+      pronunciation: ratings.track_a_narration?.pronunciation ?? null,
+    },
+    track_b_tts: {
+      naturalness: ratings.track_b_tts?.naturalness ?? null,
+      clarity: ratings.track_b_tts?.clarity ?? null,
+      pronunciation: ratings.track_b_tts?.pronunciation ?? null,
+    },
+  };
+  buildRatingStars();
+  vlPreferredSelect.value = ratings.preferred_output || "";
+  vlDiagnosisSelect.value = ratings.mismatch_diagnosis || "";
+  vlNotesInput.value = ratings.pronunciation_notes || "";
+  if (ratings.rated_at_iso) {
+    vlRatingSavedMeta.textContent = `Human evaluation saved (${ratings.rated_at_iso}).`;
+  } else {
+    vlRatingSavedMeta.textContent =
+      "Unrated — listen to A/B clips and record genuine human scores (1–5).";
+  }
+}
+
+function renderVoiceLabWordComparison(payload) {
+  const { tts_analysis: ttsAnalysis, comparison } = payload;
+  if (!ttsAnalysis && !(comparison && comparison.word_rows && comparison.word_rows.length)) {
+    vlTranscriptPanel.classList.add("hidden");
+    return;
+  }
+  vlTranscriptPanel.classList.remove("hidden");
+
+  if (ttsAnalysis) {
+    vlTtsTranscriptBox.innerHTML = "";
+    const title = document.createElement("div");
+    title.className = "pane-title";
+    title.textContent = `Track B (Latest TTS) Saaras v4 Transcript — WER ${ttsAnalysis.alignment.metrics.wer_percent}% (${ttsAnalysis.alignment.metrics.matches}/${ttsAnalysis.alignment.metrics.reference_words} matched)`;
+    vlTtsTranscriptBox.appendChild(title);
+
+    const stream = document.createElement("div");
+    stream.className = "token-stream";
+    ttsAnalysis.alignment.items.forEach((item) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `token-chip ${item.status}`;
+      const wordText = item.observed ?? `[missing: ${item.intended}]`;
+      const lbl = document.createElement("span");
+      lbl.textContent = wordText;
+      chip.appendChild(lbl);
+
+      const tVal = item.start !== null ? item.start : item.nearest_spoken_anchor;
+      const tSpan = document.createElement("span");
+      tSpan.className = "token-time";
+      tSpan.textContent = tVal !== null ? `${item.start !== null ? "" : "~"}${formatSec(tVal)}` : "untimed";
+      chip.appendChild(tSpan);
+
+      if (tVal !== null) {
+        chip.addEventListener("click", () => {
+          vlSeqMode = false;
+          playVoiceLabTrack("b", tVal);
+        });
+      } else {
+        chip.classList.add("no-seek");
+      }
+      stream.appendChild(chip);
+    });
+    vlTtsTranscriptBox.appendChild(stream);
+  }
+
+  const rows = comparison?.word_rows || [];
+  if (rows.length > 0) {
+    vlWordMatrixWrap.classList.remove("hidden");
+    vlWordMatrixBody.innerHTML = "";
+    rows.forEach((row) => {
+      const tr = document.createElement("tr");
+
+      const tdIdx = document.createElement("td");
+      tdIdx.textContent = String(row.ref_index + 1);
+
+      const tdIntended = document.createElement("td");
+      tdIntended.textContent = row.intended || "—";
+
+      const makeTrackCell = (sideObj, trackKey) => {
+        const td = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = `token-chip ${sideObj.status}`;
+        pill.textContent = `${sideObj.observed ?? "—"} (${sideObj.start !== null ? formatSec(sideObj.start) : "untimed"})`;
+        const jumpTarget = sideObj.start !== null ? sideObj.start : sideObj.nearest_spoken_anchor;
+        if (jumpTarget !== null) {
+          pill.addEventListener("click", () => {
+            vlSeqMode = false;
+            playVoiceLabTrack(trackKey, jumpTarget);
+          });
+        } else {
+          pill.classList.add("no-seek");
+        }
+        td.appendChild(pill);
+        return td;
+      };
+
+      const tdDiff = document.createElement("td");
+      tdDiff.textContent = row.differs_between_tracks
+        ? "Track difference (verify audio)"
+        : "Aligned";
+
+      tr.append(
+        tdIdx,
+        tdIntended,
+        makeTrackCell(row.narration, "a"),
+        makeTrackCell(row.tts, "b"),
+        tdDiff
+      );
+      vlWordMatrixBody.appendChild(tr);
+    });
+  } else {
+    vlWordMatrixWrap.classList.add("hidden");
+  }
+}
+
+function renderVoiceLabState(payload, options = {}) {
+  currentVoiceLab = payload;
+  vlExportBtn.disabled = false;
+  const { narration, tts, tts_analysis: ttsAnalysis, comparison, ratings } = payload;
+
+  if (narration && narration.available) {
+    if (!vlAudioA.src || !vlAudioA.src.includes("/api/session/audio")) {
+      vlAudioA.src = `${narration.audio_url}?v=${Date.now()}`;
+    }
+    vlDurAEl.textContent = `${Number(narration.duration_seconds).toFixed(2)}s`;
+    vlMetaAEl.textContent = `${narration.filename} · WER ${narration.wer_percent}%`;
+    vlTrackANote.textContent = `Existing narration (${narration.filename}) · ${narration.mismatch_count} potential mismatch(es).`;
+  } else {
+    vlAudioA.removeAttribute("src");
+    vlAudioA.load();
+    vlDurAEl.textContent = "—";
+    vlMetaAEl.textContent = "No narration loaded";
+    vlTrackANote.textContent = "Upload audio above or load Recorded Demo to pair Track A.";
+  }
+
+  if (tts) {
+    vlAudioB.src = `${tts.audio_url}?v=${Date.now()}`;
+    vlDurBEl.textContent = `${Number(tts.duration_seconds).toFixed(2)}s`;
+    const delta = comparison?.duration_delta_seconds;
+    const deltaTxt =
+      delta !== null && delta !== undefined
+        ? `Δ vs A: ${delta >= 0 ? "+" : ""}${Number(delta).toFixed(2)}s`
+        : `${tts.speaker} · ${tts.speech_sample_rate} Hz`;
+    vlDurDeltaEl.textContent = deltaTxt;
+
+    if (tts.latency_measured && tts.latency_ms !== null) {
+      vlLatencyBEl.textContent = `${Math.round(tts.latency_ms)} ms`;
+      vlLatencySubEl.textContent = `Measured across ${tts.chunk_count} request(s)`;
+    } else {
+      vlLatencyBEl.textContent = "Not measured";
+      vlLatencySubEl.textContent = "Latency reported only when measured live";
+    }
+
+    vlTrackBNote.textContent = `${tts.model_label} · ${tts.speaker} · ${tts.char_count} chars`;
+    vlVerifyTtsBtn.disabled = false;
+
+    if (tts.warnings && tts.warnings.length > 0) {
+      vlWarningsBanner.textContent = `TTS API warnings: ${tts.warnings.join(" | ")}`;
+      vlWarningsBanner.classList.remove("hidden");
+    } else {
+      vlWarningsBanner.textContent = "";
+      vlWarningsBanner.classList.add("hidden");
+    }
+
+    if (options.syncScriptIfBlank && !vlScriptInput.value.trim()) {
+      vlScriptInput.value = tts.script_text;
+      updateVlCharCounter();
+    }
+  } else {
+    vlAudioB.removeAttribute("src");
+    vlAudioB.load();
+    vlDurBEl.textContent = "—";
+    vlDurDeltaEl.textContent = "Generate TTS to compare";
+    vlLatencyBEl.textContent = "—";
+    vlLatencySubEl.textContent = "Actual wall-clock when measured";
+    vlTrackBNote.textContent = "Not synthesized yet. Configure SARVAM_TTS_MODEL in .env before live synthesis.";
+    vlVerifyTtsBtn.disabled = true;
+    vlWarningsBanner.classList.add("hidden");
+  }
+
+  if (narration && ttsAnalysis) {
+    vlWerAbEl.textContent = `${narration.wer_percent}% vs ${ttsAnalysis.alignment.metrics.wer_percent}%`;
+    vlWerSubEl.textContent =
+      comparison?.same_script_comparison === false
+        ? "Note: Track A & Track B scripts differ"
+        : "Same script: A vs B ASR match";
+  } else if (ttsAnalysis) {
+    vlWerAbEl.textContent = `TTS ${ttsAnalysis.alignment.metrics.wer_percent}%`;
+    vlWerSubEl.textContent = `${ttsAnalysis.alignment.metrics.matches}/${ttsAnalysis.alignment.metrics.reference_words} matched`;
+  } else if (narration) {
+    vlWerAbEl.textContent = `A: ${narration.wer_percent}%`;
+    vlWerSubEl.textContent = "Run Check TTS Transcript after synthesis for Track B WER";
+  } else {
+    vlWerAbEl.textContent = "—";
+    vlWerSubEl.textContent = "ASR transcript match vs script";
+  }
+
+  if (options.syncScriptIfBlank && !vlScriptInput.value.trim() && narration?.intended_script) {
+    vlScriptInput.value = narration.intended_script;
+    updateVlCharCounter();
+  }
+
+  renderVoiceLabWordComparison(payload);
+  applyRatingsToUi(ratings);
+  updateAbControlAvailability();
+}
+
+function resetVoiceLabSessionView() {
+  stopAbPlayback();
+  currentVoiceLab = null;
+  vlAudioA.removeAttribute("src");
+  vlAudioA.load();
+  vlAudioB.removeAttribute("src");
+  vlAudioB.load();
+  vlDurAEl.textContent = "—";
+  vlMetaAEl.textContent = "No narration loaded";
+  vlDurBEl.textContent = "—";
+  vlDurDeltaEl.textContent = "Generate TTS to compare";
+  vlLatencyBEl.textContent = "—";
+  vlLatencySubEl.textContent = "Actual wall-clock when measured";
+  vlWerAbEl.textContent = "—";
+  vlWerSubEl.textContent = "ASR transcript match vs script";
+  vlTrackANote.textContent = "Upload audio above or load Recorded Demo to pair Track A.";
+  vlTrackBNote.textContent = "Not synthesized yet. Configure SARVAM_TTS_MODEL in .env before live synthesis.";
+  vlVerifyTtsBtn.disabled = true;
+  vlExportBtn.disabled = true;
+  vlTranscriptPanel.classList.add("hidden");
+  vlWarningsBanner.classList.add("hidden");
+  clearVlError();
+  applyRatingsToUi({
+    track_a_narration: { naturalness: null, clarity: null, pronunciation: null },
+    track_b_tts: { naturalness: null, clarity: null, pronunciation: null },
+    preferred_output: null,
+    mismatch_diagnosis: null,
+    pronunciation_notes: "",
+    rated_at_iso: null,
+  });
+  updateAbControlAvailability();
+}
+
+async function refreshVoiceLabState(options = {}) {
+  try {
+    const res = await fetch("/api/voice-lab/state");
+    if (!res.ok) {
+      syncTrackAudioFromSession();
+      return;
+    }
+    const payload = await res.json();
+    renderVoiceLabState(payload, options);
+  } catch {
+    syncTrackAudioFromSession();
+  }
+}
+
+async function loadVoiceLabSuite() {
+  buildRatingStars();
+  updateVlCharCounter();
+  try {
+    const res = await fetch("/api/voice-lab/suite");
+    if (!res.ok) {
+      return;
+    }
+    vlSuiteData = await res.json();
+    vlSpeakerSelect.innerHTML = "";
+    (vlSuiteData.speakers || []).forEach((sp) => {
+      const opt = document.createElement("option");
+      opt.value = sp.id;
+      opt.textContent = sp.label;
+      if (sp.id === vlSuiteData.default_speaker) {
+        opt.selected = true;
+      }
+      vlSpeakerSelect.appendChild(opt);
+    });
+
+    vlSuiteButtonsEl.innerHTML = "";
+    (vlSuiteData.cases || []).forEach((testCase) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vl-suite-btn";
+      btn.textContent = testCase.title;
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".vl-suite-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        vlScriptInput.value = testCase.script_text;
+        vlLanguageSelect.value = testCase.language_code;
+        if (testCase.recommended_speaker) {
+          vlSpeakerSelect.value = testCase.recommended_speaker;
+        }
+        updateVlCharCounter();
+        vlCaseNotesEl.innerHTML = "";
+        (testCase.focus_points || []).forEach((pt) => {
+          const li = document.createElement("li");
+          li.textContent = pt;
+          vlCaseNotesEl.appendChild(li);
+        });
+        vlCaseNotesEl.classList.remove("hidden");
+      });
+      vlSuiteButtonsEl.appendChild(btn);
+    });
+  } catch {
+    // Non-fatal if suite metadata fails on offline static view
+  }
+}
+
+vlScriptInput.addEventListener("input", updateVlCharCounter);
+
+vlSyncScriptBtn.addEventListener("click", () => {
+  if (!scriptInput.value.trim()) {
+    showVlError("Phase 1 Intended Script is empty.");
+    return;
+  }
+  clearVlError();
+  vlScriptInput.value = scriptInput.value.trim();
+  updateVlCharCounter();
+});
+
+vlTtsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearVlError();
+  const text = vlScriptInput.value.trim();
+  if (!text) {
+    showVlError("Enter a script or pick a test suite prompt before synthesizing TTS.");
+    return;
+  }
+
+  vlGenerateBtn.disabled = true;
+  vlGenerateBtn.textContent = "Synthesizing with Latest TTS…";
+  try {
+    const res = await fetch("/api/voice-lab/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        script_text: text,
+        language_code: vlLanguageSelect.value,
+        speaker: vlSpeakerSelect.value,
+        pace: Number(vlPaceInput.value || 1.0),
+        pitch: Number(vlPitchInput.value || 0.0),
+        loudness: Number(vlLoudnessInput.value || 1.0),
+        speech_sample_rate: Number(vlSamplerateSelect.value || 22050),
+        output_audio_codec: "wav",
+      }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "TTS synthesis failed.");
+    }
+    renderVoiceLabState(payload);
+    clearSessionBtn.classList.remove("hidden");
+  } catch (err) {
+    showVlError(err instanceof Error ? err.message : "Failed to generate TTS output.");
+  } finally {
+    vlGenerateBtn.disabled = false;
+    vlGenerateBtn.textContent = "Synthesize TTS Output";
+  }
+});
+
+vlVerifyTtsBtn.addEventListener("click", async () => {
+  clearVlError();
+  vlVerifyTtsBtn.disabled = true;
+  vlVerifyTtsBtn.textContent = "Transcribing TTS (Saaras v4)…";
+  try {
+    const res = await fetch("/api/voice-lab/verify-tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        intended_script: vlScriptInput.value.trim() || null,
+        mode: "transcribe",
+      }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "TTS transcript verification failed.");
+    }
+    renderVoiceLabState(payload);
+  } catch (err) {
+    showVlError(err instanceof Error ? err.message : "Failed to verify TTS transcript.");
+    vlVerifyTtsBtn.disabled = false;
+  } finally {
+    vlVerifyTtsBtn.textContent = "Check TTS Transcript (Saaras v4)";
+  }
+});
+
+vlPlayABtn.addEventListener("click", () => {
+  vlSeqMode = false;
+  playVoiceLabTrack("a");
+});
+
+vlPlayBBtn.addEventListener("click", () => {
+  vlSeqMode = false;
+  playVoiceLabTrack("b");
+});
+
+vlStopAbBtn.addEventListener("click", () => {
+  stopAbPlayback();
+  vlSyncStatus.textContent = "A/B playback stopped.";
+});
+
+vlSeqAbBtn.addEventListener("click", () => {
+  if (!vlAudioA.src || !vlAudioB.src) {
+    return;
+  }
+  vlSeqMode = true;
+  playVoiceLabTrack("a", 0);
+});
+
+vlSwitchAbBtn.addEventListener("click", async () => {
+  if (!vlAudioA.src || !vlAudioB.src) {
+    return;
+  }
+  vlSeqMode = false;
+  const fromTrack = vlActiveTrack === "b" ? "b" : "a";
+  const toTrack = fromTrack === "a" ? "b" : "a";
+  const fromEl = fromTrack === "a" ? vlAudioA : vlAudioB;
+  const toEl = toTrack === "a" ? vlAudioA : vlAudioB;
+
+  await Promise.all([waitForAudioMetadata(fromEl), waitForAudioMetadata(toEl)]);
+  const ratio =
+    Number.isFinite(fromEl.duration) && fromEl.duration > 0
+      ? fromEl.currentTime / fromEl.duration
+      : 0;
+  const targetTime =
+    Number.isFinite(toEl.duration) && toEl.duration > 0 ? ratio * toEl.duration : 0;
+  await playVoiceLabTrack(toTrack, targetTime);
+});
+
+vlSyncScrubber.addEventListener("input", async () => {
+  const ratio = Number(vlSyncScrubber.value || 0) / 1000;
+  const ops = [];
+  if (vlAudioA.src && Number.isFinite(vlAudioA.duration) && vlAudioA.duration > 0) {
+    ops.push(seekAudioExact(vlAudioA, ratio * vlAudioA.duration));
+  }
+  if (vlAudioB.src && Number.isFinite(vlAudioB.duration) && vlAudioB.duration > 0) {
+    ops.push(seekAudioExact(vlAudioB, ratio * vlAudioB.duration));
+  }
+  await Promise.all(ops);
+});
+
+vlAudioA.addEventListener("play", () => {
+  if (vlActiveTrack !== "a") {
+    vlAudioB.pause();
+    setActiveAbIndicator("a");
+  }
+});
+
+vlAudioB.addEventListener("play", () => {
+  if (vlActiveTrack !== "b") {
+    vlAudioA.pause();
+    setActiveAbIndicator("b");
+  }
+});
+
+vlAudioA.addEventListener("timeupdate", () => {
+  if (vlActiveTrack === "a" || (!vlAudioA.paused && vlAudioB.paused)) {
+    updateAbScrubberDisplay(vlAudioA, "Track A (Narration)");
+  }
+});
+
+vlAudioB.addEventListener("timeupdate", () => {
+  if (vlActiveTrack === "b" || (!vlAudioB.paused && vlAudioA.paused)) {
+    updateAbScrubberDisplay(vlAudioB, "Track B (Latest TTS)");
+  }
+});
+
+vlAudioA.addEventListener("ended", () => {
+  if (vlSeqMode && vlAudioB.src) {
+    vlSeqMode = false;
+    playVoiceLabTrack("b", 0);
+  }
+});
+
+document.querySelectorAll(".vl-speed-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const rate = Number(btn.dataset.rate || 1);
+    vlAudioA.playbackRate = rate;
+    vlAudioB.playbackRate = rate;
+    document.querySelectorAll(".vl-speed-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+  });
+});
+
+vlSaveRatingsBtn.addEventListener("click", async () => {
+  clearVlError();
+  vlSaveRatingsBtn.disabled = true;
+  try {
+    const res = await fetch("/api/voice-lab/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        track_a_narration: vlRatingState.track_a_narration,
+        track_b_tts: vlRatingState.track_b_tts,
+        preferred_output: vlPreferredSelect.value || null,
+        mismatch_diagnosis: vlDiagnosisSelect.value || null,
+        pronunciation_notes: vlNotesInput.value.trim(),
+      }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload.detail || "Failed to save ratings.");
+    }
+    renderVoiceLabState(payload);
+    clearSessionBtn.classList.remove("hidden");
+  } catch (err) {
+    showVlError(err instanceof Error ? err.message : "Failed to save human ratings.");
+  } finally {
+    vlSaveRatingsBtn.disabled = false;
+  }
+});
+
+vlExportBtn.addEventListener("click", () => {
+  if (!currentVoiceLab) {
+    return;
+  }
+  const blob = new Blob([JSON.stringify(currentVoiceLab, null, 2)], {
+    type: "application/json;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "bolobetter-voice-lab-report.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
 updateScriptWordCount();
 checkHealth();
+loadVoiceLabSuite();
 loadSessionState();

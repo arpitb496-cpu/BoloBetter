@@ -13,10 +13,10 @@
       <div>
         <div class="brand-row">
           <h1>BoloBetter AI</h1>
-          <span class="badge badge-phase">Phase 1 + 2 · Saaras v4 + Sarvam 105B</span>
+          <span class="badge badge-phase">Phase 1–3 · Saaras v4 + Sarvam 105B + Voice Quality Lab</span>
         </div>
         <p class="subtitle">
-          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s), review potential mismatches with Sarvam 105B, and export verified-timestamp SRT captions.
+          Compare your intended Hindi / Hinglish script against spoken narration (up to 30s), review potential mismatches with Sarvam 105B, and evaluate Sarvam&#39;s latest TTS model side-by-side.
         </p>
       </div>
       <div class="topbar-actions">
@@ -218,6 +218,261 @@
 
             <textarea id="srt-output" class="srt-textarea" rows="12" readonly></textarea>
           </section>
+        </div>
+      </section>
+
+      <section id="voice-lab-section" class="card voice-lab-card" aria-label="Phase 3 Voice Quality Lab">
+        <div class="section-header">
+          <div>
+            <div class="brand-row">
+              <h2>Phase 3 · Voice Quality Lab</h2>
+              <span id="vl-model-badge" class="badge badge-phase">Sarvam&#39;s latest TTS model</span>
+            </div>
+            <p class="subtitle">
+              Side-by-side evaluation of existing Hindi narration (Track A) vs synthesized speech (Track B): synchronized A/B playback, duration, measured latency, word-level transcript checks, and human pronunciation ratings.
+            </p>
+          </div>
+          <button id="vl-export-btn" type="button" class="btn-secondary" disabled>Export Lab JSON</button>
+        </div>
+
+        <div id="vl-boundary-note" class="alert alert-caution" role="note">
+          <strong>Word Mismatch ≠ Pronunciation Error:</strong>
+          Transcript differences against your script (orthographic spelling, digit formatting, or ASR uncertainty) do not prove spoken mispronunciation. Use synchronized A/B listening and human ratings below to evaluate naturalness, clarity, and pronunciation.
+        </div>
+
+        <div class="vl-suite-bar">
+          <div class="field-header">
+            <label>Evaluation Test Suite (Hindi / Hinglish, Numbers, Proper Names)</label>
+            <button id="vl-sync-script-btn" type="button" class="btn-secondary">Use Phase 1 Script</button>
+          </div>
+          <div id="vl-suite-buttons" class="vl-suite-buttons" role="group" aria-label="Voice Quality Lab prompt suite"></div>
+          <ul id="vl-case-notes" class="vl-case-notes hidden"></ul>
+        </div>
+
+        <form id="vl-tts-form" class="vl-tts-form" novalidate>
+          <div class="vl-form-grid">
+            <div class="field-group">
+              <div class="field-header">
+                <label for="vl-script-input">Synthesis Script (per-request cap: 500 chars; auto-splits by sentence above 500)</label>
+                <span id="vl-char-counter" class="muted-meta">0 / 500 chars</span>
+              </div>
+              <textarea
+                id="vl-script-input"
+                rows="4"
+                placeholder="यहाँ TTS तुलना के लिए हिंदी, Hinglish, संख्याओं या नामों वाला स्क्रिप्ट लिखें या ऊपर टेस्ट केस चुनें…"
+              ></textarea>
+            </div>
+
+            <div class="vl-controls-box">
+              <div class="options-row">
+                <div class="field-group">
+                  <label for="vl-speaker-select">Voice Persona</label>
+                  <select id="vl-speaker-select"></select>
+                </div>
+                <div class="field-group">
+                  <label for="vl-language-select">Language Code</label>
+                  <select id="vl-language-select">
+                    <option value="hi-IN" selected>hi-IN (Hindi)</option>
+                    <option value="en-IN">en-IN (Indian English)</option>
+                    <option value="mr-IN">mr-IN (Marathi)</option>
+                    <option value="bn-IN">bn-IN (Bengali)</option>
+                    <option value="gu-IN">gu-IN (Gujarati)</option>
+                    <option value="pa-IN">pa-IN (Punjabi)</option>
+                    <option value="ta-IN">ta-IN (Tamil)</option>
+                    <option value="te-IN">te-IN (Telugu)</option>
+                    <option value="kn-IN">kn-IN (Kannada)</option>
+                    <option value="ml-IN">ml-IN (Malayalam)</option>
+                    <option value="od-IN">od-IN (Odia)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="vl-params-row">
+                <div class="field-group">
+                  <label for="vl-pace-input">Pace (0.5–2.0)</label>
+                  <input id="vl-pace-input" type="number" step="0.05" min="0.5" max="2.0" value="1.0" />
+                </div>
+                <div class="field-group">
+                  <label for="vl-pitch-input">Pitch (-0.5–0.5)</label>
+                  <input id="vl-pitch-input" type="number" step="0.05" min="-0.5" max="0.5" value="0.0" />
+                </div>
+                <div class="field-group">
+                  <label for="vl-loudness-input">Loudness (0.1–2.5)</label>
+                  <input id="vl-loudness-input" type="number" step="0.1" min="0.1" max="2.5" value="1.0" />
+                </div>
+                <div class="field-group">
+                  <label for="vl-samplerate-select">Sample Rate</label>
+                  <select id="vl-samplerate-select">
+                    <option value="22050" selected>22,050 Hz</option>
+                    <option value="24000">24,000 Hz</option>
+                    <option value="44100">44,100 Hz</option>
+                    <option value="48000">48,000 Hz</option>
+                    <option value="16000">16,000 Hz</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="vl-action-buttons">
+                <button id="vl-generate-btn" type="submit" class="btn-primary">Synthesize TTS Output</button>
+                <button id="vl-verify-tts-btn" type="button" class="btn-secondary" disabled>
+                  Check TTS Transcript (Saaras v4)
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="vl-error-banner" class="alert alert-error hidden" role="alert"></div>
+          <div id="vl-warnings-banner" class="alert alert-caution hidden" role="status"></div>
+        </form>
+
+        <div class="vl-metrics-grid" aria-label="Voice Quality Lab metrics">
+          <div class="metric-card">
+            <span class="metric-label">Track A Duration</span>
+            <strong id="vl-dur-a" class="metric-value">—</strong>
+            <span id="vl-meta-a" class="metric-sub">No narration loaded</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Track B (TTS) Duration</span>
+            <strong id="vl-dur-b" class="metric-value">—</strong>
+            <span id="vl-dur-delta" class="metric-sub">Generate TTS to compare</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">TTS Synthesis Latency</span>
+            <strong id="vl-latency-b" class="metric-value">—</strong>
+            <span id="vl-latency-sub" class="metric-sub">Actual wall-clock when measured</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Word Error Rate (A vs B)</span>
+            <strong id="vl-wer-ab" class="metric-value">—</strong>
+            <span id="vl-wer-sub" class="metric-sub">ASR transcript match vs script</span>
+          </div>
+        </div>
+
+        <div class="vl-ab-box">
+          <div class="player-header">
+            <div class="vl-ab-controls">
+              <button id="vl-play-a-btn" type="button" class="btn-secondary" disabled>▶ Play A (Narration)</button>
+              <button id="vl-play-b-btn" type="button" class="btn-secondary" disabled>▶ Play B (Latest TTS)</button>
+              <button id="vl-switch-ab-btn" type="button" class="btn-secondary" disabled>⇄ Switch A ↔ B (Sync)</button>
+              <button id="vl-seq-ab-btn" type="button" class="btn-secondary" disabled>▶ Play A → B</button>
+              <button id="vl-stop-ab-btn" type="button" class="btn-secondary" disabled>⏹ Stop</button>
+            </div>
+            <div class="speed-controls" role="group" aria-label="A/B playback speed">
+              <button type="button" class="vl-speed-btn speed-btn" data-rate="0.75">0.75x</button>
+              <button type="button" class="vl-speed-btn speed-btn active" data-rate="1">1x</button>
+              <button type="button" class="vl-speed-btn speed-btn" data-rate="1.25">1.25x</button>
+            </div>
+          </div>
+
+          <div class="vl-scrubber-row">
+            <span id="vl-active-track-pill" class="type-pill">IDLE</span>
+            <input id="vl-sync-scrubber" type="range" min="0" max="1000" value="0" disabled aria-label="Synchronized A/B position" />
+            <span id="vl-sync-status" class="now-playing">Load Track A narration or generate Track B TTS for synchronized A/B playback.</span>
+          </div>
+
+          <div class="vl-players-grid">
+            <div id="vl-pane-a" class="pane">
+              <div class="pane-title">Track A · Existing Hindi Narration</div>
+              <audio id="vl-audio-a" class="vl-audio-el" controls preload="auto"></audio>
+              <div id="vl-track-a-note" class="muted-meta">Upload audio above or load Recorded Demo to pair Track A.</div>
+            </div>
+            <div id="vl-pane-b" class="pane">
+              <div class="pane-title">Track B · Sarvam&#39;s Latest TTS Model</div>
+              <audio id="vl-audio-b" class="vl-audio-el" controls preload="auto"></audio>
+              <div id="vl-track-b-note" class="muted-meta">Not synthesized yet. Configure SARVAM_TTS_MODEL in .env before live synthesis.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="vl-transcript-comparison" class="vl-transcript-panel hidden">
+          <div class="section-header">
+            <h3>Word-Level Transcript Comparison</h3>
+            <span class="muted-meta">Click any timed word chip to seek Track A or Track B directly</span>
+          </div>
+          <div id="vl-tts-transcript-box" class="pane"></div>
+          <div id="vl-word-matrix-wrap" class="vl-matrix-wrap hidden">
+            <table class="vl-matrix-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Intended Script</th>
+                  <th>Track A (Narration ASR)</th>
+                  <th>Track B (TTS ASR)</th>
+                  <th>Comparison</th>
+                </tr>
+              </thead>
+              <tbody id="vl-word-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="vl-ratings-card">
+          <div class="section-header">
+            <div>
+              <h3>Human Listening Evaluation (No Fabricated Scores)</h3>
+              <span id="vl-rating-saved-meta" class="muted-meta">Unrated — listen to A/B clips and record genuine human scores (1–5).</span>
+            </div>
+            <button id="vl-save-ratings-btn" type="button" class="btn-secondary">Save Human Ratings</button>
+          </div>
+
+          <div class="vl-ratings-grid">
+            <div class="pane">
+              <div class="pane-title">Track A · Existing Narration Ratings</div>
+              <div class="vl-score-row" data-track="a" data-dim="naturalness">
+                <span>Naturalness</span>
+                <div class="vl-stars" id="vl-rate-a-naturalness"></div>
+              </div>
+              <div class="vl-score-row" data-track="a" data-dim="clarity">
+                <span>Clarity</span>
+                <div class="vl-stars" id="vl-rate-a-clarity"></div>
+              </div>
+              <div class="vl-score-row" data-track="a" data-dim="pronunciation">
+                <span>Pronunciation</span>
+                <div class="vl-stars" id="vl-rate-a-pronunciation"></div>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-title">Track B · Latest TTS Ratings</div>
+              <div class="vl-score-row" data-track="b" data-dim="naturalness">
+                <span>Naturalness</span>
+                <div class="vl-stars" id="vl-rate-b-naturalness"></div>
+              </div>
+              <div class="vl-score-row" data-track="b" data-dim="clarity">
+                <span>Clarity</span>
+                <div class="vl-stars" id="vl-rate-b-clarity"></div>
+              </div>
+              <div class="vl-score-row" data-track="b" data-dim="pronunciation">
+                <span>Pronunciation</span>
+                <div class="vl-stars" id="vl-rate-b-pronunciation"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="vl-judgment-row">
+            <div class="field-group">
+              <label for="vl-preferred-select">Overall Preference</label>
+              <select id="vl-preferred-select">
+                <option value="">Unset</option>
+                <option value="narration">Prefer Existing Narration (Track A)</option>
+                <option value="tts">Prefer Latest TTS (Track B)</option>
+                <option value="tie">Equal / Tie</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="vl-diagnosis-select">Mismatch vs Pronunciation Finding</label>
+              <select id="vl-diagnosis-select">
+                <option value="">Not evaluated yet</option>
+                <option value="word_mismatch_only">Word mismatch only (ASR/spelling/digits — speech accurate)</option>
+                <option value="pronunciation_issue_heard">Pronunciation issue heard during listening</option>
+                <option value="both_observed">Both word mismatch and pronunciation issue heard</option>
+                <option value="no_issues">No mismatch or pronunciation issue</option>
+              </select>
+            </div>
+            <div class="field-group vl-notes-field">
+              <label for="vl-notes-input">Listening Notes (specific words, stress, numbers, names)</label>
+              <input id="vl-notes-input" type="text" maxlength="1000" placeholder="Optional factual observations after listening to A &amp; B…" />
+            </div>
+          </div>
         </div>
       </section>
     </main>

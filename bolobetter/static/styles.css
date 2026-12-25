@@ -718,14 +718,237 @@ select:focus {
   padding: 8px 0;
 }
 
+.voice-lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vl-suite-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vl-suite-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vl-suite-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vl-suite-btn.active {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+.vl-case-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.vl-form-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 16px;
+}
+
+.vl-controls-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vl-params-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+input[type="number"],
+input[type="text"] {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.vl-action-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.vl-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vl-ab-box {
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vl-ab-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vl-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#vl-sync-scrubber {
+  flex: 1;
+  min-width: 180px;
+}
+
+.vl-players-grid,
+.vl-ratings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.vl-audio-el {
+  width: 100%;
+  height: 36px;
+  margin-bottom: 6px;
+}
+
+.pane.track-active {
+  border-color: var(--active-ring);
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.16);
+}
+
+.vl-transcript-panel,
+.vl-ratings-card {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vl-transcript-panel h3,
+.vl-ratings-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.vl-matrix-wrap {
+  max-height: 340px;
+  overflow-x: auto;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.vl-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.vl-matrix-table th,
+.vl-matrix-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.vl-matrix-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-subtle);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.vl-score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 0.88rem;
+}
+
+.vl-stars {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.vl-star-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 6px;
+  min-width: 30px;
+  padding: 3px 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vl-star-btn.active {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+.vl-judgment-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.6fr;
+  gap: 12px;
+}
+
 @media (max-width: 960px) {
   .form-grid,
   .comparison-grid,
-  .bottom-grid {
+  .bottom-grid,
+  .vl-form-grid,
+  .vl-players-grid,
+  .vl-ratings-grid,
+  .vl-judgment-row,
+  .vl-action-buttons {
     grid-template-columns: 1fr;
   }
 
-  .metrics-grid {
+  .metrics-grid,
+  .vl-metrics-grid,
+  .vl-params-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
