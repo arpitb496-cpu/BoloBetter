@@ -137,6 +137,44 @@
               placeholder="यहाँ अपनी हिंदी या Hinglish स्क्रिप्ट पेस्ट करें..."
               required
             ></textarea>
+            <details id="pdf-import-disclosure" class="language-options" style="margin-top: 8px;">
+              <summary>Or import script from a 1-page PDF (Sarvam Document AI · ₹0.50 + tax)</summary>
+              <div class="field-group" style="margin-top: 10px;">
+                <div class="field-header">
+                  <label for="pdf-input">Script PDF · 1 page max / 20 MiB</label>
+                  <span id="pdf-meta" class="muted-meta">No PDF selected</span>
+                </div>
+                <input
+                  id="pdf-input"
+                  type="file"
+                  accept=".pdf,application/pdf"
+                />
+                <label class="consent"><input id="pdf-consent" type="checkbox" autocomplete="off" />
+                  <span>Send this 1-page PDF to Sarvam Document AI Parse to preview extracted script text before applying. Estimated ₹0.50 + applicable tax from prepaid credits (no automatic retry).</span>
+                </label>
+                <div class="export-actions">
+                  <button id="import-pdf-btn" type="button" class="btn-secondary" disabled>Parse 1-page PDF</button>
+                </div>
+                <div id="pdf-import-status" class="muted-meta" role="status"></div>
+                <div id="pdf-preview-panel" class="panel-subtle" hidden style="margin-top: 8px;">
+                  <div class="field-header">
+                    <label for="pdf-preview-input">Extracted text preview (editable before applying)</label>
+                    <span id="pdf-preview-meta" class="muted-meta"></span>
+                  </div>
+                  <textarea
+                    id="pdf-preview-input"
+                    lang="hi"
+                    rows="5"
+                    maxlength="3000"
+                    placeholder="Extracted PDF script text will appear here for review..."
+                  ></textarea>
+                  <div class="export-actions" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                    <button id="apply-pdf-preview-btn" type="button" class="btn-secondary">Apply to script</button>
+                    <button id="discard-pdf-preview-btn" type="button" class="btn-quiet">Discard preview</button>
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div class="controls-column">
@@ -862,6 +900,11 @@
               <td><strong>Mayura / Sarvam Translate</strong></td>
               <td>Sentence-aware caption localization</td>
               <td>Preserved original first-start / last-end timing across 6 Hindi→Tamil cues; Cue #2 &amp; Cue #3 meaning shifts remain editable and labeled <em>Human Review Required</em>.</td>
+            </tr>
+            <tr>
+              <td><strong>Document AI Parse</strong></td>
+              <td>1-page PDF script import (local app only)</td>
+              <td>One 1-page Hindi/Hinglish test PDF completed in 8.42 s: 72/72 spoken words, 380/380 whitespace-normalized body chars, and 4/4 body paragraphs with header/footer excluded (2 blocks). One test PDF only, not a general accuracy claim; local app enforces 1-page limit &amp; editable preview (unavailable in static public demo).</td>
             </tr>
           </tbody>
         </table>

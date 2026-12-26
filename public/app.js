@@ -1103,6 +1103,21 @@ reportExportBtn?.addEventListener("click", () => {
       latency_ms: tamilBundle.translation.latency_ms,
       edited_cues: Object.keys(browserState.tamilEdits).map(Number),
     },
+    document_ai_script_import: {
+      availability: "local_app_only",
+      model_label: "Sarvam Document AI Parse",
+      test_pdf_count: 1,
+      page_limit_enforced_server_side: 1,
+      editable_preview_required: true,
+      status: "completed",
+      latency_seconds: 8.42,
+      spoken_words_matched: "72/72",
+      normalized_body_chars_matched: "380/380",
+      body_paragraphs_matched: "4/4",
+      header_footer_excluded: true,
+      excluded_chrome_blocks: 2,
+      limitation: "One 1-page Hindi/Hinglish test PDF only; not a general accuracy claim. Live PDF import runs in the local app only and is unavailable in the static public demo.",
+    },
     track_a_human_rating: browserState.trackARating,
   };
   downloadFile(

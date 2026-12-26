@@ -53,6 +53,19 @@ After the Meghalaya paired comparison, we ran three sequential single-request sy
 - **Limitations:** These three short prompts evaluated by a single unblinded listener cannot generalize across long-form narration, noisy conditions, or unseen voices, and do not establish universal accuracy or rank models. Raw audio files, private voice/model IDs, request IDs, and account billing records remain strictly offline outside the repository for authorized organizer review.
 - **Actionable feedback:** Single-chunk prompts (`<= 500` chars) handled dates, counts, currency, mixed Latin/Devanagari tokens, and proper nouns without warnings or truncation. The next evaluation step is running the blinded multi-listener protocol below paired with spoken human reference audio.
 
+## Single-page Document AI PDF import check (local app only)
+
+PDF script import via Sarvam Document AI Parse runs **only in the local FastAPI app** (it is excluded from the public static Vercel site). Before calling the SDK, the backend parses the PDF structure to enforce a **1-page limit** and reject malformed, encrypted, or multi-page uploads (`<= 20 MiB`, `max_retries=0`, bounded polling). Extracted text is placed into an **editable preview** so the creator can inspect or trim lines before applying them to the main script.
+
+| Single-Page Test PDF (`hi-IN`) | Observed Result | Scope & Safeguards |
+| --- | --- | --- |
+| Status & end-to-end latency | `completed` in **8.42 s** (`max_retries=0`, bounded polls) | Live in **local app only** (absent from public static Vercel demo) |
+| Spoken word coverage | **72 / 72** spoken words present | Computed against the known source text of one test PDF |
+| Normalized body characters | **380 / 380** whitespace-normalized body characters | Soft intra-paragraph line wraps preserved cleanly in editable preview |
+| Body paragraphs & chrome filter | **4 / 4** body paragraphs · **header & footer/page-number excluded** (2 blocks) | Filtered automatically by layout tag before creator preview |
+
+- **Limitation:** This check covers **one** non-sensitive digitally rendered single-page Hindi/Hinglish PDF only and is **not** a general accuracy claim across scanned documents, complex tables, or multi-page PDFs. Job IDs, secrets, private beta assets, and billing data remain offline outside the repository.
+
 ## Extended listening study protocol (for blinded multi-listener follow-up)
 
 Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.

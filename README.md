@@ -52,6 +52,14 @@ Tested three creator edge-case categories in `hi-IN` (`22,050 Hz` mono WAV) usin
 - **Limitations:** Three short prompts evaluated qualitatively by one unblinded listener cannot establish universal voice quality, long-form stability, or a model ranking. Numeric 1–5 ratings remain blank rather than fabricated, and private identifiers, raw beta audio, request IDs, and billing usage stay offline for authorized organizer review.
 - **Takeaway for creators:** Mixed Hinglish, numbers/dates/currency, and Indian proper names synthesized cleanly without splitting (`<= 500` chars) or API warnings; BoloBetter keeps text-alignment WER separate from human playback checks so orthographic/number formatting variants are never mislabeled as speech errors. See [Listening study and repeatable checks](docs/evaluation.md) and the **Evaluation Report** tab in the app.
 
+## Document AI 1-page PDF script import (local app only)
+
+The **local** FastAPI app adds an optional **Or import script from a 1-page PDF** drawer powered by Sarvam Document AI Parse (`max_retries=0`, bounded polling, unavailable in the static Vercel site):
+
+- **Server-side 1-page guard & editable preview:** Before any SDK call, pure-Python structural validation checks the `%PDF-` signature, trailer/`startxref` integrity, absence of `/Encrypt`, and exact `/Pages` tree count — rejecting malformed, encrypted, or multi-page (`> 1` page) PDFs locally. Extracted text opens in an editable preview box before the creator applies it to the script field.
+- **Single-page benchmark (one test PDF):** Tested once locally (`hi-IN`) on one original, non-sensitive single-page Hindi/Hinglish creator script PDF: **72/72 spoken words**, **380/380 whitespace-normalized body characters**, **4/4 body paragraphs** extracted, **header and page-number/footer chrome excluded** (2 blocks), job **completed in 8.42 seconds**.
+- **Scope limitation:** These results come from **one** clean single-page test PDF only and do **not** constitute a general accuracy claim for scanned PDFs, dense tables, or handwritten documents. Job IDs, secrets, and billing records stay offline outside the repository.
+
 ## Run the full application locally
 
 ```bash
@@ -67,7 +75,7 @@ Open [127.0.0.1:8000](http://127.0.0.1:8000) and select **Try the demo**. The ex
 
 For live use, create a local `.env` from `.env.example` only if one does not already exist. Set `SARVAM_API_KEY` privately and restart. Confirm credits and [provider retention](https://docs.sarvam.ai/api/platform/data-retention) before use. Leave optional synthesis settings unset unless authorized.
 
-1. Select **Check my own audio** or **More tools → Audio upload**. Paste up to 3,000 characters and select an audio clip up to 30 seconds and 25 MiB. Preview it locally. Hindi is the default. Select the code-mixed mode when appropriate.
+1. Select **Check my own audio** or **More tools → Audio upload**. Paste up to 3,000 characters (or expand **Or import script from a 1-page PDF** to preview text extracted from a 1-page PDF before applying; **live in the local app only**) and select an audio clip up to 30 seconds and 25 MiB. Preview it locally. Hindi is the default. Select the code-mixed mode when appropriate.
 2. Confirm permission and select **Transcribe & compare** to send the audio to Saaras once. The intended script is compared locally. **Ask Sarvam 105B** is a separate, optional metered action that shares the text for review. Synthesis, back-transcription and translation can each consume additional credits.
 3. Use **More tools → Clear session** to remove the local server session. The server uses bounded process memory. A server restart loses it. Clearing this session cannot remove provider data or downloaded files.
 
@@ -75,7 +83,7 @@ For live use, create a local `.env` from `.env.example` only if one does not alr
 
 ```bash
 .venv/bin/python -m pytest -q
-# 79 offline unit, contract, and fixture tests (zero live Sarvam API calls)
+# 84+ offline unit, contract, and fixture tests (zero live Sarvam API calls)
 ```
 
 For the optional browser checks, use Playwright for Python and an installed Chrome browser. With the local server running in another terminal, execute the following in the checkout.
@@ -90,8 +98,12 @@ The browser checks serve `public/` on loopback and test multipart uploads in a s
 ## Implementation & evidence
 
 <details>
-<summary><strong>Detailed feature list (Phases 1–4)</strong></summary>
+<summary><strong>Detailed feature list (Phases 1–5)</strong></summary>
 
+- **Document AI PDF Script Import (`POST /api/script/import-pdf`, local app only):**
+  - Enforces a strict **1-page limit** (`MAX_LOCAL_PDF_PAGES = 1`), `%PDF-` header, cross-reference integrity, and non-encrypted status locally before any SDK call
+  - Submits single-page PDFs with explicit metered consent (`max_retries=0`, bounded polling, `od-IN` language validation) and filters layout chrome (`header`, `footer`, `page-number`) in reading order
+  - Displays an **editable extracted-text preview** (`Apply to script` / `Discard preview`) before touching the creator's main script input
 - **Hindi & Multilingual Speech-to-Text (`saaras:v4` REST)** with `timestamp_granularity="word"` for audio clips up to 30 seconds across the 23 documented REST codes + `unknown` auto-detect (`hi-IN` and `en-IN` live-verified; regional Indic languages documented and/or fixture-verified; `or-IN` explicitly rejected in favor of `od-IN`).
 - **Unicode & Punctuation Normalization + Word-Level Edit Distance (WER)** highlighting potential `missing`, `extra`, and `changed` words with real spoken timestamps.
 - **Sarvam 105B Structured Mismatch Review (`sarvam-105b`)** using JSON validation to classify each mismatch as:

@@ -30,6 +30,15 @@ from .caption_studio import (
     validate_translation_options,
 )
 from .demo import load_meghalaya_recorded_demo
+from .doc_ai import (
+    DOC_AI_PARSE_MODEL,
+    MAX_LOCAL_PDF_PAGES,
+    MAX_PDF_BYTES,
+    DocAiImportError,
+    PdfValidationError,
+    parse_pdf_script,
+    validate_pdf_bytes,
+)
 from .errors import format_safe_sarvam_error, redact_sensitive_text
 from .review import (
     ModelReviewValidationError,
@@ -412,6 +421,9 @@ def create_app(
                 "supported_modes": list(SUPPORTED_WORD_TIMESTAMP_MODES),
                 "supported_languages": list(SUPPORTED_LANGUAGE_CODES),
                 "api_key_configured": api_key_configured,
+                "doc_ai_model": DOC_AI_PARSE_MODEL,
+                "max_pdf_bytes": MAX_PDF_BYTES,
+                "max_pdf_pages": MAX_LOCAL_PDF_PAGES,
                 "tts_model_configured": tts_configured,
                 "tts_model_label": PUBLIC_TTS_DISPLAY_LABEL,
                 "tts_max_chars_per_request": TTS_MAX_CHARS_PER_REQUEST,
@@ -475,6 +487,41 @@ def create_app(
         response = JSONResponse(analysis.to_dict(), headers={"Cache-Control": "no-store"})
         _set_session_cookie(response, record.session_id)
         return response
+
+    @app.post("/api/script/import-pdf")
+    async def import_pdf_script(
+        pdf_file: UploadFile = File(...),
+        language_code: str = Form("hi-IN"),
+    ) -> JSONResponse:
+        raw_bytes = await pdf_file.read(MAX_PDF_BYTES + 1)
+        try:
+            validated_pdf = validate_pdf_bytes(
+                raw_bytes,
+                pdf_file.filename or "script.pdf",
+                pdf_file.content_type,
+            )
+            client = factory()
+            parsed = parse_pdf_script(
+                pdf=validated_pdf,
+                language_code=language_code,
+                client=client,
+            )
+        except PdfValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except DocAiImportError as exc:
+            raise HTTPException(status_code=502, detail=redact_sensitive_text(str(exc))) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to import PDF script: {type(exc).__name__}",
+            ) from exc
+
+        return JSONResponse(parsed.to_dict(), headers={"Cache-Control": "no-store"})
 
     @app.get("/api/session/state")
     async def session_state(request: Request) -> JSONResponse:

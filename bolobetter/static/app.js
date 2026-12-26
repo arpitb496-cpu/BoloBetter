@@ -1,11 +1,23 @@
 const form = document.getElementById("analyze-form");
 const scriptInput = document.getElementById("script-input");
 const scriptWordCount = document.getElementById("script-word-count");
+const pdfInput = document.getElementById("pdf-input");
+const pdfMeta = document.getElementById("pdf-meta");
+const pdfConsent = document.getElementById("pdf-consent");
+const importPdfBtn = document.getElementById("import-pdf-btn");
+const pdfImportStatus = document.getElementById("pdf-import-status");
+const pdfPreviewPanel = document.getElementById("pdf-preview-panel");
+const pdfPreviewInput = document.getElementById("pdf-preview-input");
+const pdfPreviewMeta = document.getElementById("pdf-preview-meta");
+const applyPdfPreviewBtn = document.getElementById("apply-pdf-preview-btn");
+const discardPdfPreviewBtn = document.getElementById("discard-pdf-preview-btn");
+let lastParsedPdfInfo = null;
 const uploadPreview = document.getElementById("upload-preview");
 const consent = document.getElementById("upload-consent");
 const uploadHelp = document.getElementById("upload-help");
 let uploadReady = false;
 let uploading = false;
+let importingPdf = false;
 const audioInput = document.getElementById("audio-input");
 const audioMeta = document.getElementById("audio-meta");
 const audioPlayer = document.getElementById("audio-player");
@@ -397,6 +409,7 @@ async function checkHealth() {
       healthPill.textContent = "Key configured";
       uploadHelp.textContent = "Up to 3,000 characters. An analysis replaces the current review.";
       syncUploadButton();
+      syncImportPdfButton();
       healthPill.classList.add("ready");
     } else {
       healthPill.textContent = "Key missing";
@@ -583,10 +596,174 @@ function renderResults(data, options = {}) {
 
 function syncUploadButton() {
   const file = audioInput.files[0];
-  analyzeBtn.disabled = uploading || loadDemoBtn.disabled || !uploadReady || !consent.checked ||
+  analyzeBtn.disabled = uploading || importingPdf || loadDemoBtn.disabled || !uploadReady || !consent.checked ||
     !/[\p{L}\p{N}]/u.test(scriptInput.value) || !file?.size || file.size > 25 * 1024 * 1024 ||
     clientDetectedDuration > 30;
 }
+
+function isPdfSelectionValid() {
+  const file = pdfInput?.files?.[0];
+  if (!file || !file.size || file.size > 20 * 1024 * 1024) return false;
+  return file.name.toLowerCase().endsWith(".pdf");
+}
+
+function syncImportPdfButton() {
+  if (!importPdfBtn) return;
+  importPdfBtn.disabled =
+    importingPdf ||
+    uploading ||
+    loadDemoBtn.disabled ||
+    !uploadReady ||
+    !pdfConsent?.checked ||
+    !isPdfSelectionValid();
+}
+
+function syncApplyPdfPreviewButton() {
+  if (!applyPdfPreviewBtn || !pdfPreviewInput) return;
+  applyPdfPreviewBtn.disabled = !/[\p{L}\p{N}]/u.test(pdfPreviewInput.value);
+}
+
+function updatePdfPreviewMeta(extraSuffix = "") {
+  if (!pdfPreviewMeta || !pdfPreviewInput) return;
+  const charCount = pdfPreviewInput.value.length;
+  const words = pdfPreviewInput.value.trim() ? pdfPreviewInput.value.trim().split(/\s+/).length : 0;
+  const parts = [`${words} words`, `${charCount} chars`];
+  if (lastParsedPdfInfo?.latencyMs != null) {
+    parts.push(`${Math.round(lastParsedPdfInfo.latencyMs)} ms`);
+  }
+  if (extraSuffix) parts.push(extraSuffix);
+  pdfPreviewMeta.textContent = parts.join(" · ");
+}
+
+function clearPdfPreview() {
+  lastParsedPdfInfo = null;
+  if (pdfPreviewInput) pdfPreviewInput.value = "";
+  if (pdfPreviewMeta) pdfPreviewMeta.textContent = "";
+  if (pdfPreviewPanel) pdfPreviewPanel.hidden = true;
+  syncApplyPdfPreviewButton();
+}
+
+function resetPdfImport() {
+  if (pdfInput) pdfInput.value = "";
+  if (pdfConsent) pdfConsent.checked = false;
+  if (pdfMeta) {
+    pdfMeta.classList.remove("over-limit");
+    pdfMeta.textContent = "No PDF selected";
+  }
+  if (pdfImportStatus) pdfImportStatus.textContent = "";
+  clearPdfPreview();
+  syncImportPdfButton();
+}
+
+pdfInput?.addEventListener("change", () => {
+  clearError();
+  if (pdfConsent) pdfConsent.checked = false;
+  if (pdfImportStatus) pdfImportStatus.textContent = "";
+  clearPdfPreview();
+  const file = pdfInput.files[0];
+  if (!file) {
+    resetPdfImport();
+    return;
+  }
+  if (!file.name.toLowerCase().endsWith(".pdf")) {
+    pdfMeta.textContent = "Unsupported format. Choose a 1-page .pdf file.";
+    pdfMeta.classList.add("over-limit");
+    syncImportPdfButton();
+    return;
+  }
+  if (!file.size || file.size > 20 * 1024 * 1024) {
+    pdfMeta.textContent = "Choose a non-empty PDF up to 20 MiB.";
+    pdfMeta.classList.add("over-limit");
+    syncImportPdfButton();
+    return;
+  }
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  pdfMeta.textContent = `${sizeKb} KB · Check consent to parse (1-page max)`;
+  pdfMeta.classList.remove("over-limit");
+  syncImportPdfButton();
+});
+
+pdfConsent?.addEventListener("change", syncImportPdfButton);
+
+pdfPreviewInput?.addEventListener("input", () => {
+  updatePdfPreviewMeta("Edited");
+  syncApplyPdfPreviewButton();
+});
+
+applyPdfPreviewBtn?.addEventListener("click", () => {
+  if (!pdfPreviewInput || applyPdfPreviewBtn.disabled) return;
+  clearError();
+  const editedText = pdfPreviewInput.value.trim().slice(0, 3000);
+  if (!/[\p{L}\p{N}]/u.test(editedText)) return;
+  scriptInput.value = editedText;
+  updateScriptWordCount();
+  syncUploadButton();
+  const words = editedText.split(/\s+/).length;
+  const sourceLabel = lastParsedPdfInfo?.filename ? ` from ${lastParsedPdfInfo.filename}` : "";
+  if (pdfImportStatus) {
+    pdfImportStatus.textContent = `Applied ${words} words (${editedText.length} chars)${sourceLabel} to your script.`;
+  }
+  clearPdfPreview();
+});
+
+discardPdfPreviewBtn?.addEventListener("click", () => {
+  clearPdfPreview();
+  if (pdfImportStatus) {
+    pdfImportStatus.textContent = "Discarded PDF preview. Your main script was not changed.";
+  }
+});
+
+importPdfBtn?.addEventListener("click", async () => {
+  clearError();
+  if (importingPdf || importPdfBtn.disabled || !pdfConsent?.checked || !isPdfSelectionValid()) return;
+  const file = pdfInput.files[0];
+  const formData = new FormData();
+  formData.append("pdf_file", file);
+  formData.append("language_code", languageSelect.value || "hi-IN");
+
+  importingPdf = true;
+  clearPdfPreview();
+  if (pdfConsent) pdfConsent.checked = false;
+  importPdfBtn.textContent = "Parsing PDF with Document AI…";
+  if (pdfImportStatus) pdfImportStatus.textContent = "Validating 1-page PDF and waiting for Document AI Parse…";
+  syncImportPdfButton();
+  syncUploadButton();
+
+  try {
+    const response = await fetch("/api/script/import-pdf", {
+      method: "POST",
+      body: formData,
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.detail || "PDF script import failed.");
+    }
+    lastParsedPdfInfo = {
+      filename: payload.filename || file.name,
+      latencyMs: payload.latency_ms,
+      pagesProcessed: payload.pages_processed || payload.input_page_count || 1,
+      status: payload.status || "completed",
+    };
+    if (pdfPreviewInput) pdfPreviewInput.value = payload.imported_text || "";
+    if (pdfPreviewPanel) pdfPreviewPanel.hidden = false;
+    updatePdfPreviewMeta(lastParsedPdfInfo.status);
+    syncApplyPdfPreviewButton();
+    const pagesLabel = `${lastParsedPdfInfo.pagesProcessed} page${lastParsedPdfInfo.pagesProcessed === 1 ? "" : "s"}`;
+    const warnSuffix = payload.warnings && payload.warnings.length ? ` · ${payload.warnings.join(" ")}` : "";
+    if (pdfImportStatus) {
+      pdfImportStatus.textContent = `Preview ready (${pagesLabel}, ${Math.round(payload.latency_ms)} ms) from ${lastParsedPdfInfo.filename}. Review or edit below, then click Apply to script.${warnSuffix}`;
+    }
+  } catch (err) {
+    if (pdfImportStatus) pdfImportStatus.textContent = "";
+    showError((err instanceof Error ? err.message : "PDF import failed.") + " No automatic retry.");
+    errorBanner.scrollIntoView({ block: "nearest" });
+  } finally {
+    importingPdf = false;
+    importPdfBtn.textContent = "Parse 1-page PDF";
+    syncImportPdfButton();
+    syncUploadButton();
+  }
+});
 
 function resetPreview() {
   uploadPreview.pause();
@@ -810,6 +987,7 @@ clearSessionBtn.addEventListener("click", async () => {
   updateVlCharCounter();
   updateScriptWordCount();
   resetPreview();
+  resetPdfImport();
   document.getElementById("review-summary").textContent = "Load a clip to start reviewing.";
   srtOutputEl.value = "";
   intendedTokensEl.replaceChildren();

@@ -173,6 +173,14 @@ def public_edits(page):
     assert report["tamil_translation_summary"]["edited_cues"] == [2]
     assert report["recorded_comparison"]["blinded"] is False
     assert report["hindi_decisions"] == {"0": "accepted"}
+    doc_ai = report["document_ai_script_import"]
+    assert doc_ai["availability"] == "local_app_only"
+    assert doc_ai["spoken_words_matched"] == "72/72"
+    assert doc_ai["normalized_body_chars_matched"] == "380/380"
+    assert doc_ai["body_paragraphs_matched"] == "4/4"
+    assert doc_ai["header_footer_excluded"] is True
+    assert doc_ai["latency_seconds"] == 8.42
+    assert "job_id" not in doc_ai
     page.locator("#toolbox summary").click()
     page.locator("#reset-demo-btn").click()
     tools(page, "script-review")
