@@ -296,10 +296,11 @@ def run(browser, mode, base, size, width, height, fake=None):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, view)
             if mode == "public" and view in ("voice-lab", "captions", "report"):
                 capture(page, label + "-" + view)
-        if width == 390:
-            page.set_viewport_size({"width": 320, "height": 720})
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), label
-            page.set_viewport_size({"width": width, "height": height})
+            if width == 390:
+                page.set_viewport_size({"width": 320, "height": 720})
+                page.wait_for_timeout(40)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, "320", view)
+                page.set_viewport_size({"width": width, "height": height})
         if mode != "public":
             tools(page, "upload")
             if fake:

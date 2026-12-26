@@ -1130,17 +1130,23 @@ input:focus {
   gap: 20px;
 }
 
+.vl-ratings-grid > * {
+  min-width: 0;
+}
+
 .vl-score-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 6px 0;
   font-size: 0.94rem;
 }
 
 .vl-stars {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
