@@ -162,3 +162,32 @@ def test_controlled_example_matches_original_word_times_and_has_no_model_review(
     assert example["draft_srt"].strip() == example["recording_srt"].replace("तेज़", "धीरे").strip()
     for name in ("guide.js", "guide.css", "meghalaya.svg"):
         assert (PUBLIC_DIR / name).read_bytes() == (local / name).read_bytes()
+
+
+def test_cassette_kit_single_svg_fallback_creator_and_dynamic_retention_copy():
+    from bolobetter.public_custom import build_retention_disclosure
+
+    html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
+    css = (PUBLIC_DIR / "styles.css").read_text(encoding="utf-8")
+
+    # Single inline Cassette SVG prevents duplicate SVG defs/IDs when moving between fallback & uploader
+    assert html.count('id="pc-cassette-model"') == 1
+    assert html.count('class="bb-cassette"') == 1
+    assert 'id="bb-track-name"' in html
+    assert 'id="pc-creator-panel"' in html
+    assert 'id="pc-public-fallback"' in html
+    assert 'id="pc-info-dialog"' in html
+    assert '#view-public-custom [hidden]' in css
+    assert 'html.still .bb-cassette .bb-spool' in css
+    assert 'keeps nothing' not in html.lower()
+    assert 'keeps nothing' not in (PUBLIC_DIR / "app.js").read_text(encoding="utf-8").lower()
+    assert 'pseudonymous quota counters are retained' in html
+    assert 'pseudonymous quota counters are retained' in (PUBLIC_DIR / "app.js").read_text(encoding="utf-8")
+
+    stt_only_text = build_retention_disclosure(False)
+    assert "not sent to the STT provider" in stt_only_text
+    assert "105B" not in stt_only_text
+
+    with_105b_text = build_retention_disclosure(True)
+    assert "Sarvam 105B" in with_105b_text
+    assert "cannot promise zero third-party retention" in with_105b_text

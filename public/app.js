@@ -86,23 +86,48 @@ const srSourceLabel = document.getElementById("sr-source-label");
 const srRestoreDemoBtn = document.getElementById("sr-restore-demo-btn");
 const srClearCustomBtn = document.getElementById("sr-clear-custom-btn");
 
+const pcCreatorPanel = document.getElementById("pc-creator-panel");
+const pcPublicFallback = document.getElementById("pc-public-fallback");
+const pcFallbackBadge = document.getElementById("pc-fallback-badge");
+const pcCassetteSlot = document.getElementById("pc-cassette-slot");
+const pcFallbackTapeSlot = document.getElementById("pc-fallback-tape-slot");
+const pcCassetteModel = document.getElementById("pc-cassette-model");
+const bbTrackName = document.getElementById("bb-track-name");
 const pcTryRecordedBtn = document.getElementById("pc-try-recorded-btn");
 const pcAvailabilityBanner = document.getElementById("pc-availability-banner");
 const pcErrorBanner = document.getElementById("pc-error-banner");
 const pcForm = document.getElementById("pc-form");
 const pcScriptInput = document.getElementById("pc-script-input");
 const pcScriptCount = document.getElementById("pc-script-count");
+const pcUseSampleBtn = document.getElementById("pc-use-sample-btn");
+const pcDrop = document.getElementById("pc-drop");
 const pcAudioInput = document.getElementById("pc-audio-input");
 const pcAudioMeta = document.getElementById("pc-audio-meta");
 const pcAudioPreview = document.getElementById("pc-audio-preview");
+const pcLangSummary = document.getElementById("pc-lang-summary");
 const pcModeSelect = document.getElementById("pc-mode-select");
 const pcLanguageSelect = document.getElementById("pc-language-select");
+const pcAccessWrap = document.getElementById("pc-access-wrap");
 const pcAccessCode = document.getElementById("pc-access-code");
 const pcConsent = document.getElementById("pc-consent");
+const pcConsentText = document.getElementById("pc-consent-text");
+const pcPrivacyBtn = document.getElementById("pc-privacy-btn");
 const pcAnalyzeBtn = document.getElementById("pc-analyze-btn");
 const pcClearBtn = document.getElementById("pc-clear-btn");
+const pcCreatorPolicyNote = document.getElementById("pc-creator-policy-note");
 const pcStatusMeta = document.getElementById("pc-status-meta");
 const pcRetentionText = document.getElementById("pc-retention-text");
+const pcSampleWords = document.getElementById("pc-sample-words");
+const pcSamplePlayBtn = document.getElementById("pc-sample-play-btn");
+const pcOpenReviewBtn = document.getElementById("pc-open-review-btn");
+const pcSampleHint = document.getElementById("pc-sample-hint");
+const pcLocalSetupBtn = document.getElementById("pc-local-setup-btn");
+const pcSampleAudio = document.getElementById("pc-sample-audio");
+const pcInfoDialog = document.getElementById("pc-info-dialog");
+const pcInfoTitle = document.getElementById("pc-info-title");
+const pcInfoExtra = document.getElementById("pc-info-extra");
+const pcInfoCloseTop = document.getElementById("pc-info-close-top");
+const pcInfoCloseBtn = document.getElementById("pc-info-close-btn");
 
 let demoBundle = null;
 let tamilBundle = null;
@@ -126,7 +151,12 @@ let customState = null; // { bundle, decisions, file, objectUrl } kept in RAM on
 let pcPolicy = null;
 let pcPolicyLoading = false;
 let pcPreviewUrl = null;
+let pcDroppedFile = null;
 let pcInFlight = false;
+let pcSampleRaf = 0;
+let pcSamplePlayToken = 0;
+const PC_EXCERPT_FROM = 4.713;
+const PC_EXCERPT_TO = 6.603;
 
 // The waveform already downloads the public sample. Share that immutable
 // recording with the players for the life of the page, including when HTTP
@@ -187,6 +217,9 @@ function ensurePublicAudioLoaded(targetView) {
   if (targetView === "voice-lab") {
     bindPublicAudio(vlAudioA);
   }
+  if (targetView === "public-custom") {
+    bindPublicAudio(pcSampleAudio);
+  }
 }
 
 function setActiveView(viewName, options = {}) {
@@ -201,7 +234,7 @@ function setActiveView(viewName, options = {}) {
   }
   ensurePublicAudioLoaded(target);
   if (target === "public-custom") {
-    loadPublicCustomPolicy();
+    loadPublicCustomPolicy({ force: true });
   }
   if (currentActiveView === "script-review" && target !== "script-review") {
     ++activeSeekToken;
@@ -213,6 +246,15 @@ function setActiveView(viewName, options = {}) {
   if (currentActiveView === "voice-lab" && target !== "voice-lab") {
     if (vlAudioA && !vlAudioA.paused) {
       vlAudioA.pause();
+    }
+  }
+  if (currentActiveView === "public-custom" && target !== "public-custom") {
+    stopPcSamplePlayback({ resetText: false });
+    if (pcAudioPreview && !pcAudioPreview.paused) {
+      pcAudioPreview.pause();
+    }
+    if (pcInfoDialog && pcInfoDialog.open) {
+      pcInfoDialog.close();
     }
   }
   currentActiveView = target;
@@ -955,6 +997,7 @@ function applyScriptReviewBundle(bundle, { isCustom = false, audioUrl = null } =
 function clearCustomUpload({ restoreDemo = true } = {}) {
   ++activeSeekToken;
   stopSegmentMonitor();
+  stopPcSamplePlayback({ resetText: true });
   if (!audioPlayer.paused) audioPlayer.pause();
   if (pcAudioPreview && !pcAudioPreview.paused) pcAudioPreview.pause();
   if (customState?.objectUrl) {
@@ -965,15 +1008,19 @@ function clearCustomUpload({ restoreDemo = true } = {}) {
     pcPreviewUrl = null;
   }
   customState = null;
+  pcDroppedFile = null;
   activeReviewIsCustom = false;
   if (pcForm) pcForm.reset();
   if (pcConsent) pcConsent.checked = false;
-  if (pcScriptCount) pcScriptCount.textContent = `0 / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()} chars`;
-  if (pcAudioMeta) pcAudioMeta.textContent = "No file selected";
+  if (pcScriptCount) pcScriptCount.textContent = `0 / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()}`;
+  if (pcAudioMeta) pcAudioMeta.textContent = "PCM WAV · 30 s max · 3 MB max";
+  if (pcLangSummary) pcLangSummary.textContent = "hi-IN · transcribe";
   if (pcAudioPreview) {
     pcAudioPreview.removeAttribute("src");
     pcAudioPreview.hidden = true;
   }
+  setCassettePlaying(false);
+  updateCassetteTrackLabel();
   if (pcClearBtn) pcClearBtn.classList.add("hidden");
   if (pcErrorBanner) {
     pcErrorBanner.textContent = "";
@@ -1369,6 +1416,106 @@ function showPcError(message) {
   pcErrorBanner.classList.remove("hidden");
 }
 
+function setCassettePlaying(isPlaying) {
+  const svg = document.querySelector("#pc-cassette-model .bb-cassette");
+  if (svg) {
+    svg.dataset.playing = isPlaying ? "true" : "false";
+  }
+}
+
+function getSelectedPcFile() {
+  return (pcAudioInput?.files && pcAudioInput.files[0]) || pcDroppedFile || null;
+}
+
+function isCreatorModeEnabled() {
+  return Boolean(pcPolicy && pcPolicy.enabled && pcPolicy.configured && !pcPolicy.quota_exhausted);
+}
+
+function updateCassetteTrackLabel() {
+  if (!bbTrackName) return;
+  if (!isCreatorModeEnabled()) {
+    bbTrackName.textContent = "Meghalaya";
+    return;
+  }
+  const file = getSelectedPcFile();
+  if (!file || !file.name) {
+    bbTrackName.textContent = "";
+    return;
+  }
+  const base = file.name.replace(/\.[^.]+$/, "");
+  bbTrackName.textContent = base.length > 20 ? `${base.slice(0, 19)}…` : base;
+}
+
+function clearPcSampleWordHighlight() {
+  if (!pcSampleWords) return;
+  pcSampleWords.querySelectorAll("span[data-from][data-to]").forEach((span) => {
+    span.classList.remove("read");
+  });
+}
+
+function stopPcSamplePlayback({ resetText = true } = {}) {
+  ++pcSamplePlayToken;
+  if (pcSampleRaf) {
+    cancelAnimationFrame(pcSampleRaf);
+    pcSampleRaf = 0;
+  }
+  if (pcSampleAudio && !pcSampleAudio.paused) {
+    pcSampleAudio.pause();
+  }
+  clearPcSampleWordHighlight();
+  setCassettePlaying(false);
+  if (pcSamplePlayBtn) {
+    pcSamplePlayBtn.textContent = "▶ Play the sample";
+  }
+  if (resetText && pcSampleHint) {
+    pcSampleHint.textContent = "No access code needed · Recorded excerpt";
+  }
+}
+
+function tickPcSamplePlayback() {
+  if (!pcSampleAudio || pcSampleAudio.paused) {
+    pcSampleRaf = 0;
+    return;
+  }
+  const t = pcSampleAudio.currentTime;
+  if (t >= PC_EXCERPT_TO) {
+    pcSampleAudio.pause();
+    clearPcSampleWordHighlight();
+    setCassettePlaying(false);
+    if (pcSamplePlayBtn) pcSamplePlayBtn.textContent = "▶ Replay the line";
+    if (pcSampleHint) {
+      pcSampleHint.textContent = "Script says धीरे (slowly). Recording says तेज़ (fast).";
+    }
+    pcSampleRaf = 0;
+    return;
+  }
+  if (pcSampleWords) {
+    pcSampleWords.querySelectorAll("span[data-from][data-to]").forEach((span) => {
+      const from = Number(span.dataset.from);
+      const to = Number(span.dataset.to);
+      span.classList.toggle("read", t >= from && t < to);
+    });
+  }
+  pcSampleRaf = requestAnimationFrame(tickPcSamplePlayback);
+}
+
+function openPcInfoDialog({ mode = "privacy" } = {}) {
+  if (!pcInfoDialog) return;
+  if (pcInfoTitle) {
+    pcInfoTitle.textContent = mode === "local" ? "Run Locally with Your Own Key" : "Retention & Privacy Details";
+  }
+  if (pcRetentionText && pcPolicy?.retention_disclosure) {
+    pcRetentionText.textContent = pcPolicy.retention_disclosure;
+  }
+  if (pcInfoExtra) {
+    pcInfoExtra.innerHTML =
+      mode === "local"
+        ? 'For personal uploads without public quotas, follow the repository README to run the local FastAPI app with your own Sarvam API key. Review Sarvam AI\'s <a href="https://docs.sarvam.ai/api/platform/data-retention" rel="noreferrer" target="_blank">data-retention policy</a> before uploading.'
+        : 'Review Sarvam AI\'s <a href="https://docs.sarvam.ai/api/platform/data-retention" rel="noreferrer" target="_blank">data-retention policy</a>. Transcript differences from ASR alone never prove pronunciation errors.';
+  }
+  pcInfoDialog.showModal();
+}
+
 function clearPcError() {
   if (!pcErrorBanner) return;
   pcErrorBanner.textContent = "";
@@ -1376,29 +1523,64 @@ function clearPcError() {
 }
 
 function renderPcAvailability() {
-  if (!pcAvailabilityBanner || !pcAnalyzeBtn) return;
-  if (!pcPolicy) {
-    pcAvailabilityBanner.className = "notice-bar is-caution";
-    pcAvailabilityBanner.textContent =
-      "Public custom audio testing is disabled by default on this deployment. Try the recorded demo or run BoloBetter locally with your own credentials.";
-    pcAnalyzeBtn.disabled = true;
-    return;
+  const creatorEnabled = isCreatorModeEnabled();
+  if (pcCreatorPanel) pcCreatorPanel.hidden = !creatorEnabled;
+  if (pcPublicFallback) pcPublicFallback.hidden = creatorEnabled;
+
+  if (pcCassetteModel) {
+    const slot = creatorEnabled ? pcCassetteSlot : pcFallbackTapeSlot;
+    if (slot && pcCassetteModel.parentElement !== slot) {
+      slot.append(pcCassetteModel);
+    }
   }
-  if (pcRetentionText && pcPolicy.retention_disclosure) {
+  if (creatorEnabled) {
+    stopPcSamplePlayback({ resetText: false });
+  } else if (pcAudioPreview && !pcAudioPreview.paused) {
+    pcAudioPreview.pause();
+  }
+  setCassettePlaying(false);
+  updateCassetteTrackLabel();
+
+  if (pcAccessWrap) {
+    pcAccessWrap.hidden = pcPolicy?.access_code_required === false;
+  }
+
+  const sttOnly = Boolean(pcPolicy && pcPolicy.enable_105b_review === false);
+  if (pcRetentionText && pcPolicy?.retention_disclosure) {
     pcRetentionText.textContent = pcPolicy.retention_disclosure;
   }
-  if (!pcPolicy.enabled || !pcPolicy.configured || pcPolicy.quota_exhausted) {
-    pcAvailabilityBanner.className = "notice-bar is-caution";
-    pcAvailabilityBanner.textContent =
-      pcPolicy.status_reason ||
-      "Public custom audio testing is currently unavailable. Try the recorded demo instead.";
-    pcAnalyzeBtn.disabled = true;
-    return;
+  if (pcConsentText) {
+    pcConsentText.textContent = sttOnly
+      ? "I agree to send this verified PCM WAV (≤30 s, ≤3 MB) to Sarvam AI for speech-to-text timestamps. BoloBetter does not store your audio or script; pseudonymous quota counters are retained. Your script stays in BoloBetter server RAM; Sarvam AI may retain audio uploads under its workspace policy."
+      : "I agree to send this verified PCM WAV (≤30 s, ≤3 MB) and mismatch notes to Sarvam AI for one check. BoloBetter does not store your audio or script; pseudonymous quota counters are retained. Sarvam AI may retain uploads under its workspace policy.";
   }
-  pcAvailabilityBanner.className = "notice-bar is-demo";
-  pcAvailabilityBanner.textContent =
-    `Public preview enabled (verified PCM WAV · ≤${pcPolicy.max_audio_seconds} s · ≤3 MB · ≤${pcPolicy.max_script_chars.toLocaleString()} chars) · Ephemeral on BoloBetter; Sarvam AI retention policy applies`;
-  pcAnalyzeBtn.disabled = pcInFlight;
+  if (pcCreatorPolicyNote) {
+    pcCreatorPolicyNote.textContent = sttOnly
+      ? "Pipeline: saaras:v4 word timestamps only · Script stays in BoloBetter RAM · ASR differences do not prove pronunciation errors"
+      : "Pipeline: saaras:v4 timestamps + optional capped 105B notes (≤5 mismatches) · Ephemeral server RAM";
+  }
+
+  if (pcFallbackBadge) {
+    if (!pcPolicy || !pcPolicy.enabled) {
+      pcFallbackBadge.textContent = "● RECORDED DEMO · Public custom uploads disabled by default";
+    } else if (pcPolicy.quota_exhausted) {
+      pcFallbackBadge.textContent = "● BUDGET REACHED · Public testing paused · Recorded demo active";
+    } else if (!pcPolicy.configured) {
+      pcFallbackBadge.textContent = "● RECORDED DEMO · Public testing unavailable on this server";
+    } else {
+      pcFallbackBadge.textContent = "● RECORDED DEMO";
+    }
+  }
+
+  if (pcAvailabilityBanner) {
+    pcAvailabilityBanner.textContent =
+      pcPolicy?.status_reason ||
+      "Public custom audio testing is disabled by default on this deployment. Try the recorded demo or run BoloBetter locally with your own credentials.";
+  }
+
+  if (pcAnalyzeBtn) {
+    pcAnalyzeBtn.disabled = !creatorEnabled || pcInFlight;
+  }
 }
 
 async function loadPublicCustomPolicy({ force = false } = {}) {
@@ -1435,6 +1617,43 @@ pcTryRecordedBtn?.addEventListener("click", () => {
   setActiveView("home");
 });
 
+pcOpenReviewBtn?.addEventListener("click", () => {
+  setActiveView("script-review");
+});
+
+pcPrivacyBtn?.addEventListener("click", () => {
+  openPcInfoDialog({ mode: "privacy" });
+});
+
+pcLocalSetupBtn?.addEventListener("click", () => {
+  openPcInfoDialog({ mode: "local" });
+});
+
+pcInfoCloseTop?.addEventListener("click", () => pcInfoDialog?.close());
+pcInfoCloseBtn?.addEventListener("click", () => pcInfoDialog?.close());
+pcInfoDialog?.addEventListener("click", (event) => {
+  if (event.target === pcInfoDialog) pcInfoDialog.close();
+});
+
+pcUseSampleBtn?.addEventListener("click", () => {
+  if (!pcScriptInput) return;
+  if (!pcScriptInput.value.trim()) {
+    pcScriptInput.value = "मेघालय में नदियां धीरे बहती हैं।";
+    pcScriptInput.dispatchEvent(new Event("input"));
+    if (pcStatusMeta) pcStatusMeta.textContent = "Filled Meghalaya Cue 3 sample script.";
+  } else {
+    pcScriptInput.focus();
+  }
+});
+
+function syncPcLangSummary() {
+  if (!pcLangSummary || !pcLanguageSelect || !pcModeSelect) return;
+  pcLangSummary.textContent = `${pcLanguageSelect.value} · ${pcModeSelect.value}`;
+}
+
+pcLanguageSelect?.addEventListener("change", syncPcLangSummary);
+pcModeSelect?.addEventListener("change", syncPcLangSummary);
+
 srRestoreDemoBtn?.addEventListener("click", () => {
   activeReviewIsCustom = false;
   if (demoBundle) applyScriptReviewBundle(demoBundle, { isCustom: false });
@@ -1451,25 +1670,28 @@ pcClearBtn?.addEventListener("click", () => {
 pcScriptInput?.addEventListener("input", () => {
   const len = pcScriptInput.value.length;
   if (pcScriptCount) {
-    pcScriptCount.textContent = `${len.toLocaleString()} / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()} chars`;
+    pcScriptCount.textContent = `${len.toLocaleString()} / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()}`;
   }
 });
 
-pcAudioInput?.addEventListener("change", () => {
+function handleSelectedPcFile(file) {
   clearPcError();
   if (pcPreviewUrl) {
     URL.revokeObjectURL(pcPreviewUrl);
     pcPreviewUrl = null;
   }
-  const file = pcAudioInput.files && pcAudioInput.files[0];
+  setCassettePlaying(false);
   if (!file) {
-    if (pcAudioMeta) pcAudioMeta.textContent = "No file selected";
+    pcDroppedFile = null;
+    updateCassetteTrackLabel();
+    if (pcAudioMeta) pcAudioMeta.textContent = "PCM WAV · 30 s max · 3 MB max";
     if (pcAudioPreview) {
       pcAudioPreview.removeAttribute("src");
       pcAudioPreview.hidden = true;
     }
     return;
   }
+  updateCassetteTrackLabel();
   const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
   if (pcAudioMeta) pcAudioMeta.textContent = `${file.name} · ${sizeMb} MB`;
   if (file.size > CUSTOM_MAX_AUDIO_BYTES) {
@@ -1492,6 +1714,131 @@ pcAudioInput?.addEventListener("change", () => {
       }
     };
   }
+}
+
+pcAudioInput?.addEventListener("change", () => {
+  pcDroppedFile = null;
+  const file = pcAudioInput.files && pcAudioInput.files[0];
+  handleSelectedPcFile(file || null);
+});
+
+pcDrop?.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  pcDrop.classList.add("is-dragover");
+});
+
+pcDrop?.addEventListener("dragleave", () => {
+  pcDrop.classList.remove("is-dragover");
+});
+
+pcDrop?.addEventListener("drop", (event) => {
+  event.preventDefault();
+  pcDrop.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files && event.dataTransfer.files[0];
+  if (!file) return;
+  pcDroppedFile = file;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    if (pcAudioInput) pcAudioInput.files = dt.files;
+  } catch {
+    // Keep pcDroppedFile fallback in browsers disallowing programmatic .files assignment.
+  }
+  handleSelectedPcFile(file);
+});
+
+pcAudioPreview?.addEventListener("playing", () => {
+  if (isCreatorModeEnabled()) setCassettePlaying(true);
+});
+pcAudioPreview?.addEventListener("pause", () => setCassettePlaying(false));
+pcAudioPreview?.addEventListener("waiting", () => setCassettePlaying(false));
+pcAudioPreview?.addEventListener("ended", () => setCassettePlaying(false));
+
+async function startPcSampleExcerpt() {
+  if (!pcSampleAudio) return;
+  const token = ++pcSamplePlayToken;
+  bindPublicAudio(pcSampleAudio);
+  if (!pcSampleAudio.getAttribute("src")) {
+    setPublicAudioSource(pcSampleAudio, sampleUrl || AUDIO_URL);
+  }
+  if (pcSampleAudio.readyState < 1) {
+    await waitForAudioMetadata(pcSampleAudio, 3000);
+    if (token !== pcSamplePlayToken) return;
+  }
+  pcSampleAudio.currentTime = PC_EXCERPT_FROM;
+  if (pcSampleAudio.readyState < 2) {
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        pcSampleAudio.removeEventListener("seeked", done);
+        pcSampleAudio.removeEventListener("canplay", done);
+        resolve();
+      };
+      pcSampleAudio.addEventListener("seeked", done, { once: true });
+      pcSampleAudio.addEventListener("canplay", done, { once: true });
+      setTimeout(done, 1200);
+    });
+    if (token !== pcSamplePlayToken) return;
+  }
+  try {
+    await pcSampleAudio.play();
+  } catch {
+    if (token === pcSamplePlayToken && pcSampleHint) {
+      pcSampleHint.textContent = "Tap play to hear the recorded excerpt.";
+    }
+  }
+}
+
+pcSamplePlayBtn?.addEventListener("click", () => {
+  if (!pcSampleAudio) return;
+  if (pcSampleAudio.paused) {
+    startPcSampleExcerpt();
+  } else {
+    pcSampleAudio.pause();
+  }
+});
+
+pcSampleAudio?.addEventListener("playing", () => {
+  if (!isCreatorModeEnabled()) {
+    setCassettePlaying(true);
+    if (pcSamplePlayBtn) pcSamplePlayBtn.textContent = "⏸ Pause";
+    if (pcSampleHint) {
+      pcSampleHint.textContent = "Listen for the marked word — script says धीरे, recording says तेज़.";
+    }
+    if (!pcSampleRaf) {
+      pcSampleRaf = requestAnimationFrame(tickPcSamplePlayback);
+    }
+  }
+});
+
+pcSampleAudio?.addEventListener("pause", () => {
+  if (pcSampleRaf) {
+    cancelAnimationFrame(pcSampleRaf);
+    pcSampleRaf = 0;
+  }
+  setCassettePlaying(false);
+  if (pcSampleAudio.currentTime < PC_EXCERPT_TO && pcSamplePlayBtn) {
+    pcSamplePlayBtn.textContent = "▶ Play the sample";
+  }
+});
+
+pcSampleAudio?.addEventListener("waiting", () => {
+  setCassettePlaying(false);
+});
+
+pcSampleAudio?.addEventListener("ended", () => {
+  if (pcSampleRaf) {
+    cancelAnimationFrame(pcSampleRaf);
+    pcSampleRaf = 0;
+  }
+  clearPcSampleWordHighlight();
+  setCassettePlaying(false);
+  if (pcSamplePlayBtn) pcSamplePlayBtn.textContent = "▶ Replay the line";
+  if (pcSampleHint) {
+    pcSampleHint.textContent = "Script says धीरे (slowly). Recording says तेज़ (fast).";
+  }
 });
 
 pcForm?.addEventListener("submit", async (event) => {
@@ -1499,7 +1846,7 @@ pcForm?.addEventListener("submit", async (event) => {
   if (pcInFlight) return;
   clearPcError();
 
-  if (!pcPolicy || !pcPolicy.enabled || !pcPolicy.configured || pcPolicy.quota_exhausted) {
+  if (!isCreatorModeEnabled()) {
     showPcError(
       (pcPolicy && pcPolicy.status_reason) ||
         "Public custom audio testing is disabled on this deployment."
@@ -1508,7 +1855,8 @@ pcForm?.addEventListener("submit", async (event) => {
   }
 
   const scriptVal = (pcScriptInput?.value || "").trim();
-  const file = pcAudioInput?.files && pcAudioInput.files[0];
+  const file = getSelectedPcFile();
+  const codeRequired = pcPolicy?.access_code_required !== false;
   const accessCodeVal = (pcAccessCode?.value || "").trim();
   const consentChecked = Boolean(pcConsent && pcConsent.checked);
 
@@ -1537,7 +1885,7 @@ pcForm?.addEventListener("submit", async (event) => {
     pcAudioInput?.focus();
     return;
   }
-  if (!accessCodeVal) {
+  if (codeRequired && !accessCodeVal) {
     showPcError("Enter a granted creator access code before running custom analysis.");
     pcAccessCode?.focus();
     return;
@@ -1553,12 +1901,14 @@ pcForm?.addEventListener("submit", async (event) => {
   formData.append("audio_file", file, file.name);
   formData.append("language_code", pcLanguageSelect?.value || "hi-IN");
   formData.append("mode", pcModeSelect?.value || "transcribe");
-  formData.append("access_code", accessCodeVal);
+  if (codeRequired) formData.append("access_code", accessCodeVal);
   formData.append("consent", "true");
 
   pcInFlight = true;
-  pcAnalyzeBtn.disabled = true;
-  pcAnalyzeBtn.setAttribute("aria-busy", "true");
+  if (pcAnalyzeBtn) {
+    pcAnalyzeBtn.disabled = true;
+    pcAnalyzeBtn.setAttribute("aria-busy", "true");
+  }
   if (pcStatusMeta) pcStatusMeta.textContent = "Transcribing ephemerally in memory…";
 
   try {

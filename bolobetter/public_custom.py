@@ -69,13 +69,30 @@ _WEAK_CODE_PATTERNS = (
 )
 _REQ_ID_BRACKET_RE = re.compile(r"\s*\[request_id=[^\]]+\]", re.IGNORECASE)
 
-PUBLIC_RETENTION_DISCLOSURE = (
-    "BoloBetter handles your uploaded PCM WAV audio and script strictly in temporary server memory "
-    "for this single check and never saves them to BoloBetter storage, databases, server logs, or "
-    "browser localStorage. However, audio and text are sent once to Sarvam AI, which may retain "
-    "uploads under the server workspace's Sarvam data-retention policy. BoloBetter cannot promise "
-    "zero third-party retention — test with non-sensitive clips only."
-)
+def build_retention_disclosure(enable_105b_review: bool) -> str:
+    """Return exact first- vs third-party retention disclosure matching configured models."""
+    if enable_105b_review:
+        third_party = (
+            "Your audio clip is sent once to Sarvam AI (saaras:v4 STT), and on small mismatch "
+            "counts your script and transcript may also be sent to Sarvam 105B for spelling notes."
+        )
+    else:
+        third_party = (
+            "Only your PCM WAV audio clip (and filename) is sent to Sarvam AI for transcription "
+            "(saaras:v4); your intended script stays in BoloBetter server memory for alignment and "
+            "is not sent to the STT provider."
+        )
+    return (
+        "BoloBetter handles your uploaded PCM WAV audio and script strictly in temporary server memory "
+        "for this single check and never saves them to BoloBetter storage, databases, or server logs "
+        "(only pseudonymous HMAC quota counters persist in Redis). "
+        + third_party
+        + " Sarvam AI may retain uploads under the server workspace's data-retention policy — "
+        "BoloBetter cannot promise zero third-party retention. Test with non-sensitive clips only."
+    )
+
+
+PUBLIC_RETENTION_DISCLOSURE = build_retention_disclosure(True)
 PUBLIC_PRONUNCIATION_DISCLAIMER = (
     "Word mismatches reflect script vs. automatic transcript differences (or spelling variation) "
     "only and do not prove spoken pronunciation errors. Verify directly by listening."
@@ -440,7 +457,7 @@ def get_public_custom_policy(
         "supported_languages": list(PUBLIC_SUPPORTED_LANGUAGES),
         "supported_modes": list(SUPPORTED_WORD_TIMESTAMP_MODES),
         "supported_audio_formats": sorted(PUBLIC_PREVIEW_AUDIO_EXTENSIONS),
-        "retention_disclosure": PUBLIC_RETENTION_DISCLOSURE,
+        "retention_disclosure": build_retention_disclosure(config.enable_105b_review),
         "pronunciation_disclaimer": PUBLIC_PRONUNCIATION_DISCLAIMER,
     }
 
@@ -736,7 +753,9 @@ def run_public_custom_check(
     return {
         "mode": "public_custom_ephemeral",
         "ephemeral": True,
-        "retention_disclosure": PUBLIC_RETENTION_DISCLOSURE,
+        "retention_disclosure": build_retention_disclosure(
+            bool(config.enable_105b_review and config.global_max_105b_calls > 0)
+        ),
         "pronunciation_disclaimer": PUBLIC_PRONUNCIATION_DISCLAIMER,
         "analysis": analysis_dict,
         "review": review_dict,
