@@ -66,6 +66,18 @@ PDF script import via Sarvam Document AI Parse runs **only in the local FastAPI 
 
 - **Limitation:** This check covers **one** non-sensitive digitally rendered single-page Hindi/Hinglish PDF only and is **not** a general accuracy claim across scanned documents, complex tables, or multi-page PDFs. Job IDs, secrets, private beta assets, and billing data remain offline outside the repository.
 
+## Voice-to-script drafting check via Sarvam Dictate (local app only)
+
+Optional voice drafting runs **only in the local FastAPI app** via Sarvam Dictate (`POST /api/script/dictate`, excluded from the public static Vercel demo). Before any SDK call, the backend validates audio bounds (`<= 30 s`, `<= 25 MiB`), language/mode/preset options, and optional vocabulary entries (`max_retries=0`). The UI keeps the raw spoken transcript separate from the editable cleaned draft preview so the creator explicitly chooses **Apply**, **Use original**, or **Discard**, and labels drafting as text-only (no word timestamps or pronunciation verdicts).
+
+| Creator Draft Check (`hi-IN · codemix · clean`) | Observed Result | Scope & Privacy Boundary |
+| --- | --- | --- |
+| Status & latency | `1` successful request in **706.33 ms** (`0` retries, `0` warnings) | Live in **local app only** (`public/` static demo isolated) |
+| Clip duration & output count | **9.6 s** audio · **20 words** drafted | Drafting only; run `saaras:v4` separately for timed SRT cues |
+| Custom vocabulary & preview guard | **1 custom-vocabulary correction** · raw vs. cleaned preview separated | Main script stays unchanged until creator clicks Apply |
+
+- **Privacy & limitation:** Evidence reflects **one** local creator draft clip only and does **not** establish general dictation accuracy. The creator's voice recording, full transcript text, request ID, and billing details stay strictly private and gitignored outside the repository.
+
 ## Extended listening study protocol (for blinded multi-listener follow-up)
 
 Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.

@@ -12,6 +12,28 @@ const pdfPreviewMeta = document.getElementById("pdf-preview-meta");
 const applyPdfPreviewBtn = document.getElementById("apply-pdf-preview-btn");
 const discardPdfPreviewBtn = document.getElementById("discard-pdf-preview-btn");
 let lastParsedPdfInfo = null;
+const dictateAudioInput = document.getElementById("dictate-audio-input");
+const dictateAudioMeta = document.getElementById("dictate-audio-meta");
+const dictateAudioPreview = document.getElementById("dictate-audio-preview");
+const dictateLangMode = document.getElementById("dictate-lang-mode");
+const dictatePreset = document.getElementById("dictate-preset");
+const dictateVocabInput = document.getElementById("dictate-vocab-input");
+const dictateConsent = document.getElementById("dictate-consent");
+const dictateSubmitBtn = document.getElementById("dictate-submit-btn");
+const dictateStatus = document.getElementById("dictate-status");
+const dictatePreviewPanel = document.getElementById("dictate-preview-panel");
+const dictateResultMeta = document.getElementById("dictate-result-meta");
+const dictateWarningBanner = document.getElementById("dictate-warning-banner");
+const dictateRawTranscript = document.getElementById("dictate-raw-transcript");
+const dictatePreviewInput = document.getElementById("dictate-preview-input");
+const dictatePreviewMeta = document.getElementById("dictate-preview-meta");
+const applyDictateDraftBtn = document.getElementById("apply-dictate-draft-btn");
+const useRawDictateBtn = document.getElementById("use-raw-dictate-btn");
+const discardDictateBtn = document.getElementById("discard-dictate-btn");
+let localDictateUrl = null;
+let clientDetectedDictateDuration = null;
+let dictatingDraft = false;
+let lastDictateDraftInfo = null;
 const uploadPreview = document.getElementById("upload-preview");
 const consent = document.getElementById("upload-consent");
 const uploadHelp = document.getElementById("upload-help");
@@ -417,6 +439,7 @@ async function checkHealth() {
       uploadHelp.textContent = "Up to 3,000 characters. An analysis replaces the current review.";
       syncUploadButton();
       syncImportPdfButton();
+      syncDictateButton();
       healthPill.classList.add("ready");
     } else {
       healthPill.textContent = "Key missing";
@@ -603,7 +626,7 @@ function renderResults(data, options = {}) {
 
 function syncUploadButton() {
   const file = audioInput.files[0];
-  analyzeBtn.disabled = uploading || importingPdf || loadDemoBtn.disabled || !uploadReady || !consent.checked ||
+  analyzeBtn.disabled = uploading || importingPdf || dictatingDraft || loadDemoBtn.disabled || !uploadReady || !consent.checked ||
     !/[\p{L}\p{N}]/u.test(scriptInput.value) || !file?.size || file.size > 25 * 1024 * 1024 ||
     clientDetectedDuration > 30;
 }
@@ -619,6 +642,7 @@ function syncImportPdfButton() {
   importPdfBtn.disabled =
     importingPdf ||
     uploading ||
+    dictatingDraft ||
     loadDemoBtn.disabled ||
     !uploadReady ||
     !pdfConsent?.checked ||
@@ -767,6 +791,256 @@ importPdfBtn?.addEventListener("click", async () => {
   } finally {
     importingPdf = false;
     importPdfBtn.textContent = "Parse 1-page PDF";
+    syncImportPdfButton();
+    syncUploadButton();
+    syncDictateButton();
+  }
+});
+
+function isDictateSelectionValid() {
+  const file = dictateAudioInput?.files?.[0];
+  if (!file || !file.size || file.size > 25 * 1024 * 1024) return false;
+  if (clientDetectedDictateDuration !== null && clientDetectedDictateDuration > 30) return false;
+  return true;
+}
+
+function syncDictateButton() {
+  if (!dictateSubmitBtn) return;
+  dictateSubmitBtn.disabled =
+    dictatingDraft ||
+    uploading ||
+    importingPdf ||
+    loadDemoBtn.disabled ||
+    !uploadReady ||
+    !dictateConsent?.checked ||
+    !isDictateSelectionValid();
+}
+
+function syncApplyDictateButton() {
+  if (!applyDictateDraftBtn || !dictatePreviewInput) return;
+  applyDictateDraftBtn.disabled = !/[\p{L}\p{N}]/u.test(dictatePreviewInput.value);
+}
+
+function updateDictatePreviewMeta(extraSuffix = "") {
+  if (!dictatePreviewMeta || !dictatePreviewInput) return;
+  const charCount = dictatePreviewInput.value.length;
+  const words = dictatePreviewInput.value.trim() ? dictatePreviewInput.value.trim().split(/\s+/).length : 0;
+  const parts = [`${words} words`, `${charCount} chars`];
+  if (extraSuffix) parts.push(extraSuffix);
+  dictatePreviewMeta.textContent = parts.join(" · ");
+}
+
+function clearDictatePreview() {
+  lastDictateDraftInfo = null;
+  if (dictateResultMeta) dictateResultMeta.textContent = "";
+  if (dictateWarningBanner) {
+    dictateWarningBanner.textContent = "";
+    dictateWarningBanner.hidden = true;
+  }
+  if (dictateRawTranscript) dictateRawTranscript.value = "";
+  if (dictatePreviewInput) dictatePreviewInput.value = "";
+  if (dictatePreviewMeta) dictatePreviewMeta.textContent = "";
+  if (dictatePreviewPanel) dictatePreviewPanel.hidden = true;
+  if (useRawDictateBtn) useRawDictateBtn.disabled = true;
+  syncApplyDictateButton();
+}
+
+function resetDictateAudioPreview() {
+  if (dictateAudioPreview) {
+    dictateAudioPreview.pause();
+    dictateAudioPreview.removeAttribute("src");
+    dictateAudioPreview.load();
+    dictateAudioPreview.hidden = true;
+  }
+  if (localDictateUrl) URL.revokeObjectURL(localDictateUrl);
+  localDictateUrl = null;
+  clientDetectedDictateDuration = null;
+  if (dictateConsent) dictateConsent.checked = false;
+  if (dictateAudioMeta) {
+    dictateAudioMeta.classList.remove("over-limit");
+    dictateAudioMeta.textContent = "No audio selected";
+  }
+  syncDictateButton();
+}
+
+function resetDictateDraft() {
+  if (dictateAudioInput) dictateAudioInput.value = "";
+  if (dictateVocabInput) dictateVocabInput.value = "";
+  if (dictateStatus) dictateStatus.textContent = "";
+  resetDictateAudioPreview();
+  clearDictatePreview();
+}
+
+dictateAudioInput?.addEventListener("change", () => {
+  clearError();
+  resetDictateAudioPreview();
+  clearDictatePreview();
+  if (dictateStatus) dictateStatus.textContent = "";
+  const file = dictateAudioInput.files[0];
+  if (!file) return;
+  if (!file.size || file.size > 25 * 1024 * 1024) {
+    dictateAudioMeta.textContent = "Choose a non-empty audio file up to 25 MiB.";
+    dictateAudioMeta.classList.add("over-limit");
+    syncDictateButton();
+    return;
+  }
+  localDictateUrl = URL.createObjectURL(file);
+  if (dictateAudioPreview) {
+    dictateAudioPreview.src = localDictateUrl;
+    dictateAudioPreview.hidden = false;
+  }
+  dictateAudioMeta.textContent = "Checking duration…";
+  syncDictateButton();
+});
+
+dictateAudioPreview?.addEventListener("loadedmetadata", () => {
+  if (!localDictateUrl || !Number.isFinite(dictateAudioPreview.duration)) return;
+  clientDetectedDictateDuration = dictateAudioPreview.duration;
+  if (clientDetectedDictateDuration > 30) {
+    dictateAudioMeta.textContent = `${clientDetectedDictateDuration.toFixed(2)} s · Trim to 30 s or less.`;
+    dictateAudioMeta.classList.add("over-limit");
+  } else {
+    const estCost = ((clientDetectedDictateDuration / 60) * 0.5).toFixed(2);
+    dictateAudioMeta.textContent = `${clientDetectedDictateDuration.toFixed(2)} s · Est. ₹${estCost} excl. GST`;
+    dictateAudioMeta.classList.remove("over-limit");
+  }
+  syncDictateButton();
+});
+
+dictateAudioPreview?.addEventListener("error", () => {
+  if (localDictateUrl) {
+    dictateAudioMeta.textContent = "No browser preview. Server checks ≤30 s limit first.";
+    syncDictateButton();
+  }
+});
+
+dictateConsent?.addEventListener("change", syncDictateButton);
+
+dictatePreviewInput?.addEventListener("input", () => {
+  updateDictatePreviewMeta("Edited");
+  syncApplyDictateButton();
+});
+
+useRawDictateBtn?.addEventListener("click", () => {
+  if (!dictateRawTranscript || !dictatePreviewInput || !dictateRawTranscript.value) return;
+  dictatePreviewInput.value = dictateRawTranscript.value;
+  updateDictatePreviewMeta("Copied original transcript");
+  syncApplyDictateButton();
+});
+
+applyDictateDraftBtn?.addEventListener("click", () => {
+  if (!dictatePreviewInput || applyDictateDraftBtn.disabled) return;
+  clearError();
+  const editedDraft = dictatePreviewInput.value.trim().slice(0, 3000);
+  if (!/[\p{L}\p{N}]/u.test(editedDraft)) return;
+  scriptInput.value = editedDraft;
+  updateScriptWordCount();
+  syncUploadButton();
+  const words = editedDraft.split(/\s+/).length;
+  const sourceLabel = lastDictateDraftInfo?.filename ? ` from ${lastDictateDraftInfo.filename}` : "";
+  if (dictateStatus) {
+    dictateStatus.textContent = `Applied drafted script (${words} words, ${editedDraft.length} chars)${sourceLabel}. Remember: run Saaras v4 below if you want timestamped subtitle alignment.`;
+  }
+  clearDictatePreview();
+});
+
+discardDictateBtn?.addEventListener("click", () => {
+  clearDictatePreview();
+  if (dictateStatus) {
+    dictateStatus.textContent = "Discarded Dictate draft. Your main script was not changed.";
+  }
+});
+
+dictateSubmitBtn?.addEventListener("click", async () => {
+  clearError();
+  if (dictatingDraft || dictateSubmitBtn.disabled || !dictateConsent?.checked || !isDictateSelectionValid()) return;
+  const file = dictateAudioInput.files[0];
+  const [langCode, mode] = String(dictateLangMode?.value || "hi-IN|codemix").split("|");
+  const formData = new FormData();
+  formData.append("audio_file", file);
+  formData.append("language_code", langCode || "hi-IN");
+  formData.append("mode", mode || "codemix");
+  formData.append("preset", dictatePreset?.value || "clean");
+  formData.append("vocabulary", dictateVocabInput?.value || "");
+
+  dictatingDraft = true;
+  clearDictatePreview();
+  if (dictateConsent) dictateConsent.checked = false;
+  dictateSubmitBtn.textContent = "Drafting script with Dictate…";
+  if (dictateStatus) dictateStatus.textContent = "Validating audio and running Sarvam Dictate (max_retries=0)…";
+  syncDictateButton();
+  syncImportPdfButton();
+  syncUploadButton();
+
+  try {
+    const response = await fetch("/api/script/dictate", {
+      method: "POST",
+      body: formData,
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.detail || "Voice drafting with Dictate failed.");
+    }
+    lastDictateDraftInfo = {
+      filename: payload.filename || file.name,
+      latencyMs: payload.latency_ms,
+      degraded: Boolean(payload.degraded),
+      isEmpty: Boolean(payload.is_empty),
+    };
+    if (dictateRawTranscript) dictateRawTranscript.value = payload.raw_transcript || "";
+    if (dictatePreviewInput) dictatePreviewInput.value = payload.draft_text || "";
+    if (useRawDictateBtn) useRawDictateBtn.disabled = !payload.raw_transcript;
+
+    const metaParts = [
+      `${Number(payload.audio_duration_seconds || 0).toFixed(2)} s`,
+      `${payload.language_code || langCode} · ${payload.mode || mode}`,
+      `preset=${payload.preset || "clean"}`,
+      `${Math.round(payload.latency_ms || 0)} ms`,
+      payload.degraded ? "Est. ₹0.00 (degraded)" : `Est. ₹${Number(payload.estimated_cost_inr || 0).toFixed(4)} excl. GST`,
+    ];
+    if (dictateResultMeta) dictateResultMeta.textContent = metaParts.join(" · ");
+
+    const bannerNotes = [...(payload.warnings || [])];
+    if (payload.corrections && payload.corrections.length) {
+      const termList = payload.corrections
+        .map((c) => `${c.heard || "?"} → ${c.wrote || "?"}${c.source ? ` (${c.source})` : ""}`)
+        .join(", ");
+      bannerNotes.push(`Vocabulary/reference substitutions (text only, not pronunciation checks): ${termList}.`);
+    }
+    if (dictateWarningBanner) {
+      if (bannerNotes.length) {
+        dictateWarningBanner.textContent = bannerNotes.join(" ");
+        dictateWarningBanner.hidden = false;
+      } else {
+        dictateWarningBanner.textContent = "";
+        dictateWarningBanner.hidden = true;
+      }
+    }
+
+    if (dictatePreviewPanel) dictatePreviewPanel.hidden = false;
+    updateDictatePreviewMeta(
+      payload.is_empty
+        ? "Empty clip"
+        : payload.degraded
+          ? `Degraded (${payload.degraded_reason || "fallback"})`
+          : "Cleaned draft"
+    );
+    syncApplyDictateButton();
+    if (dictateStatus) {
+      dictateStatus.textContent = payload.is_empty
+        ? "Dictate returned an empty transcript. Your main script was not changed."
+        : payload.degraded
+          ? "Dictate clean finishing degraded; review raw transcript below before applying."
+          : `Draft ready (${Math.round(payload.latency_ms || 0)} ms) from ${lastDictateDraftInfo.filename}. Compare original vs cleaned text below before clicking Apply.`;
+    }
+  } catch (err) {
+    if (dictateStatus) dictateStatus.textContent = "";
+    showError((err instanceof Error ? err.message : "Dictate draft failed.") + " No automatic retry.");
+    errorBanner.scrollIntoView({ block: "nearest" });
+  } finally {
+    dictatingDraft = false;
+    dictateSubmitBtn.textContent = "Draft script from voice";
+    syncDictateButton();
     syncImportPdfButton();
     syncUploadButton();
   }
@@ -996,6 +1270,7 @@ clearSessionBtn.addEventListener("click", async () => {
   updateScriptWordCount();
   resetPreview();
   resetPdfImport();
+  resetDictateDraft();
   document.getElementById("review-summary").textContent = "Load a clip to start reviewing.";
   srtOutputEl.value = "";
   intendedTokensEl.replaceChildren();

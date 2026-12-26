@@ -30,6 +30,15 @@ from .caption_studio import (
     validate_translation_options,
 )
 from .demo import load_meghalaya_recorded_demo
+from .dictate import (
+    DICTATE_LANGUAGE_CODES,
+    DICTATE_MODES,
+    DICTATE_RATE_INR_PER_MIN,
+    DICTATE_STYLE_PRESETS,
+    DictateError,
+    DictateValidationError,
+    draft_script_from_voice,
+)
 from .doc_ai import (
     DOC_AI_PARSE_MODEL,
     MAX_LOCAL_PDF_PAGES,
@@ -424,6 +433,10 @@ def create_app(
                 "doc_ai_model": DOC_AI_PARSE_MODEL,
                 "max_pdf_bytes": MAX_PDF_BYTES,
                 "max_pdf_pages": MAX_LOCAL_PDF_PAGES,
+                "dictate_supported_languages": list(DICTATE_LANGUAGE_CODES),
+                "dictate_supported_modes": list(DICTATE_MODES),
+                "dictate_style_presets": list(DICTATE_STYLE_PRESETS),
+                "dictate_rate_inr_per_min": DICTATE_RATE_INR_PER_MIN,
                 "tts_model_configured": tts_configured,
                 "tts_model_label": PUBLIC_TTS_DISPLAY_LABEL,
                 "tts_max_chars_per_request": TTS_MAX_CHARS_PER_REQUEST,
@@ -522,6 +535,49 @@ def create_app(
             ) from exc
 
         return JSONResponse(parsed.to_dict(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/script/dictate")
+    async def dictate_script_draft(
+        audio_file: UploadFile = File(...),
+        language_code: str = Form("hi-IN"),
+        mode: str = Form("codemix"),
+        preset: str = Form("clean"),
+        vocabulary: str = Form(""),
+        style_rules: str = Form(""),
+    ) -> JSONResponse:
+        raw_bytes = await audio_file.read(MAX_AUDIO_BYTES + 1)
+        try:
+            validated_audio = validate_audio_bytes(
+                raw_bytes,
+                audio_file.filename or "draft.wav",
+                audio_file.content_type,
+            )
+            client = factory()
+            drafted = draft_script_from_voice(
+                audio=validated_audio,
+                language_code=language_code,
+                mode=mode,
+                preset=preset,
+                vocabulary=vocabulary,
+                style_rules=style_rules or None,
+                client=client,
+            )
+        except (AudioValidationError, DictateValidationError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except DictateError as exc:
+            raise HTTPException(status_code=502, detail=redact_sensitive_text(str(exc))) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to draft script with Dictate: {type(exc).__name__}",
+            ) from exc
+
+        return JSONResponse(drafted.to_dict(), headers={"Cache-Control": "no-store"})
 
     @app.get("/api/session/state")
     async def session_state(request: Request) -> JSONResponse:

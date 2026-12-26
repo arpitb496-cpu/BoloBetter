@@ -60,6 +60,14 @@ The **local** FastAPI app adds an optional **Or import script from a 1-page PDF*
 - **Single-page benchmark (one test PDF):** Tested once locally (`hi-IN`) on one original, non-sensitive single-page Hindi/Hinglish creator script PDF: **72/72 spoken words**, **380/380 whitespace-normalized body characters**, **4/4 body paragraphs** extracted, **header and page-number/footer chrome excluded** (2 blocks), job **completed in 8.42 seconds**.
 - **Scope limitation:** These results come from **one** clean single-page test PDF only and do **not** constitute a general accuracy claim for scanned PDFs, dense tables, or handwritten documents. Job IDs, secrets, and billing records stay offline outside the repository.
 
+## Sarvam Dictate voice-to-script drafting (local app only)
+
+The **local** FastAPI app adds an optional **Or draft script from voice** drawer (`POST /api/script/dictate`) inside the script upload workflow, powered by Sarvam Dictate (`client.dictate.transcribe`, `max_retries=0`, excluded from the static Vercel demo):
+
+- **Pre-call checks & separate raw-vs-cleaned workflow:** Validates audio bounds locally (`<= 30 s`, `<= 25 MiB`) alongside `language_code`, `mode`, `style.preset`, and optional custom vocabulary before any SDK request. Displays the **original spoken transcript** alongside an **editable cleaned draft preview**, never modifies the creator's main script until clicked (**Apply draft to script** / **Use original transcript** / **Discard draft**), and clearly states Dictate is for drafting text only — not timed subtitles or pronunciation checks (`Saaras v4` handles word-timestamped alignment separately).
+- **Verified local creator check (public-safe summary):** **1** successful request (`hi-IN`, `codemix`, `clean` preset) on a **9.6 s** clip: **20 words** drafted in **706.33 ms** with **0 retries**, **0 warnings**, and **1 custom-vocabulary correction**.
+- **Privacy & scope limitation:** Results are from **one** short creator voice clip only and do **not** constitute a general accuracy claim. The creator's voice recording, full transcript text, request ID, and billing details remain private and gitignored.
+
 ## Run the full application locally
 
 ```bash
@@ -75,7 +83,7 @@ Open [127.0.0.1:8000](http://127.0.0.1:8000) and select **Try the demo**. The ex
 
 For live use, create a local `.env` from `.env.example` only if one does not already exist. Set `SARVAM_API_KEY` privately and restart. Confirm credits and [provider retention](https://docs.sarvam.ai/api/platform/data-retention) before use. Leave optional synthesis settings unset unless authorized.
 
-1. Select **Check my own audio** or **More tools → Audio upload**. Paste up to 3,000 characters (or expand **Or import script from a 1-page PDF** to preview text extracted from a 1-page PDF before applying; **live in the local app only**) and select an audio clip up to 30 seconds and 25 MiB. Preview it locally. Hindi is the default. Select the code-mixed mode when appropriate.
+1. Select **Check my own audio** or **Studio menu → Audio upload · PDF · Dictate**. Paste up to 3,000 characters — or use **Or import script from a 1-page PDF** / **Or draft script from voice** (**live in the local app only**) — and select an audio clip up to 30 seconds and 25 MiB. Preview it locally. Hindi is the default. Select the code-mixed mode when appropriate.
 2. Confirm permission and select **Transcribe & compare** to send the audio to Saaras once. The intended script is compared locally. **Ask Sarvam 105B** is a separate, optional metered action that shares the text for review. Synthesis, back-transcription and translation can each consume additional credits.
 3. Use **More tools → Clear session** to remove the local server session. The server uses bounded process memory. A server restart loses it. Clearing this session cannot remove provider data or downloaded files.
 
@@ -83,7 +91,7 @@ For live use, create a local `.env` from `.env.example` only if one does not alr
 
 ```bash
 .venv/bin/python -m pytest -q
-# 84+ offline unit, contract, and fixture tests (zero live Sarvam API calls)
+# 89 offline unit, contract, and fixture tests (zero live Sarvam API calls)
 ```
 
 For the optional browser checks, use Playwright for Python and an installed Chrome browser. With the local server running in another terminal, execute the following in the checkout.
@@ -98,7 +106,11 @@ The browser checks serve `public/` on loopback and test multipart uploads in a s
 ## Implementation & evidence
 
 <details>
-<summary><strong>Detailed feature list (Phases 1–5)</strong></summary>
+<summary><strong>Detailed feature list (Phases 1–6)</strong></summary>
+
+- **Sarvam Dictate Voice-to-Script Drafting (`POST /api/script/dictate`, local app only):**
+  - Enforces local audio validation (`<= 30 s`, `<= 25 MiB`), option checks (`or-IN` vs `od-IN`, presets, vocabulary deduplication), and explicit consent (`max_retries=0`) before calling `client.dictate.transcribe`
+  - Preserves unmodified `raw_transcript` separately from editable `cleaned_transcript` (`Apply draft to script` / `Use original transcript` / `Discard draft`), surfaces degraded/empty responses honestly without inventing text, and distinguishes text drafting from `saaras:v4` word-timestamp alignment
 
 - **Document AI PDF Script Import (`POST /api/script/import-pdf`, local app only):**
   - Enforces a strict **1-page limit** (`MAX_LOCAL_PDF_PAGES = 1`), `%PDF-` header, cross-reference integrity, and non-encrypted status locally before any SDK call

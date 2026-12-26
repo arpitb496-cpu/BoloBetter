@@ -41,7 +41,7 @@
               <button id="try-demo-btn" type="button" class="cta primary"><span class="play" aria-hidden="true"></span>Play the demo</button>
               <button id="own-clip" type="button" class="cta" hidden>Check my own audio <span aria-hidden="true" class="arrow">→</span></button>
             </div>
-            <span class="footnote">Recorded sample · We changed one word in the script. Custom uploads stay local.</span>
+            <span class="footnote">Recorded sample · We changed one word in the script. Custom uploads &amp; drafting stay local.</span>
           </div>
           <div id="tour" class="stage-wrap" hidden>
             <div id="tour-tag" class="tag">01 / Listen</div>
@@ -227,6 +227,82 @@
                   <div class="export-actions" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
                     <button id="apply-pdf-preview-btn" type="button" class="btn-secondary">Apply to script</button>
                     <button id="discard-pdf-preview-btn" type="button" class="btn-quiet">Discard preview</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details id="dictate-disclosure" class="language-options" style="margin-top: 8px;">
+              <summary>Or draft script from voice (Sarvam Dictate · ₹0.50/min excl. GST)</summary>
+              <div class="field-group" style="margin-top: 10px;">
+                <div class="field-header">
+                  <label for="dictate-audio-input">Voice note · up to 30 s / 25 MiB</label>
+                  <span id="dictate-audio-meta" class="muted-meta">No audio selected</span>
+                </div>
+                <input
+                  id="dictate-audio-input"
+                  type="file"
+                  accept=".wav,.mp3,.m4a,.mp4,.aac,.flac,.ogg,.opus,.aiff,.amr,.wma,.webm,audio/*"
+                />
+                <audio id="dictate-audio-preview" controls preload="metadata" hidden style="width: 100%; height: 40px;"></audio>
+                <div class="field-group" style="margin-top: 6px;">
+                  <label for="dictate-lang-mode">Language &amp; dictation mode</label>
+                  <select id="dictate-lang-mode">
+                    <option value="hi-IN|codemix" selected>Hindi + Hinglish mix (hi-IN · codemix)</option>
+                    <option value="hi-IN|transcribe">Hindi Devanagari (hi-IN · transcribe)</option>
+                    <option value="en-IN|transcribe">Indian English (en-IN · transcribe)</option>
+                    <option value="hi-IN|verbatim">Hindi verbatim / number words (hi-IN · verbatim)</option>
+                    <option value="auto|codemix">Auto-detect language + codemix</option>
+                  </select>
+                </div>
+                <div class="field-group" style="margin-top: 6px;">
+                  <label for="dictate-preset">Finishing preset</label>
+                  <select id="dictate-preset">
+                    <option value="clean" selected>clean (punctuated, fillers removed)</option>
+                    <option value="light">light (punctuation &amp; capitalization)</option>
+                    <option value="none">none (minimal finishing)</option>
+                  </select>
+                </div>
+                <div class="field-group" style="margin-top: 6px;">
+                  <label for="dictate-vocab-input">Optional names / vocabulary</label>
+                  <input
+                    id="dictate-vocab-input"
+                    type="text"
+                    maxlength="500"
+                    placeholder="e.g. BoloBetter, मेघालय, Saaras v4 (comma-separated)"
+                  />
+                </div>
+                <label class="consent"><input id="dictate-consent" type="checkbox" autocomplete="off" />
+                  <span>Send this audio (≤30 s) to Sarvam Dictate once to draft script text before applying. Estimated ₹0.50/min excluding GST from prepaid credits (no automatic retry). Drafting only — no word timestamps or pronunciation checks.</span>
+                </label>
+                <div class="export-actions">
+                  <button id="dictate-submit-btn" type="button" class="btn-secondary" disabled>Draft script from voice</button>
+                </div>
+                <div id="dictate-status" class="muted-meta" role="status"></div>
+                <div id="dictate-preview-panel" class="panel-subtle" hidden style="margin-top: 8px;">
+                  <div id="dictate-result-meta" class="muted-meta" style="margin-bottom: 6px;"></div>
+                  <div id="dictate-warning-banner" class="notice-bar is-caution" hidden style="margin-bottom: 8px;"></div>
+                  <div class="field-group">
+                    <label for="dictate-raw-transcript">Original spoken transcript (unmodified ASR)</label>
+                    <textarea id="dictate-raw-transcript" lang="hi" rows="3" readonly></textarea>
+                  </div>
+                  <div class="field-group" style="margin-top: 8px;">
+                    <div class="field-header">
+                      <label for="dictate-preview-input">Cleaned draft preview (editable before applying)</label>
+                      <span id="dictate-preview-meta" class="muted-meta"></span>
+                    </div>
+                    <textarea
+                      id="dictate-preview-input"
+                      lang="hi"
+                      rows="4"
+                      maxlength="3000"
+                      placeholder="Cleaned Dictate draft will appear here for review..."
+                    ></textarea>
+                    <span class="muted-meta">Drafting only: Dictate does not produce word-level timestamps or pronunciation verdicts. Apply to the script above, then run Transcribe &amp; compare for timed subtitle checks.</span>
+                  </div>
+                  <div class="export-actions" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                    <button id="apply-dictate-draft-btn" type="button" class="btn-secondary" disabled>Apply draft to script</button>
+                    <button id="use-raw-dictate-btn" type="button" class="btn-quiet">Use original transcript</button>
+                    <button id="discard-dictate-btn" type="button" class="btn-quiet">Discard draft</button>
                   </div>
                 </div>
               </div>
@@ -962,6 +1038,11 @@
               <td>1-page PDF script import (local app only)</td>
               <td>One 1-page Hindi/Hinglish test PDF completed in 8.42 s: 72/72 spoken words, 380/380 whitespace-normalized body chars, and 4/4 body paragraphs with header/footer excluded (2 blocks). One test PDF only, not a general accuracy claim; local app enforces 1-page limit &amp; editable preview (unavailable in static public demo).</td>
             </tr>
+            <tr>
+              <td><strong>Sarvam Dictate</strong></td>
+              <td>Optional voice-to-script drafting (local app only)</td>
+              <td>One local <code>hi-IN</code> codemix check: 9.6 s clip, 20 words, 706.33 ms, 1 successful request, 0 retries, 0 warnings, and 1 custom-vocabulary correction. Keeps raw transcript separate from editable cleaned draft with explicit Apply/Discard; no word timestamps or pronunciation verdicts. Creator recording, full transcript, request ID &amp; billing kept private offline (unavailable in static public demo).</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -1039,7 +1120,7 @@
     </div>
     <nav class="tool-menu" aria-label="Studio menu">
       <button type="button" class="nav-tab" data-view="home" style="--order: 0"><small>01</small><strong>Vinyl demo · Start</strong><i aria-hidden="true">→</i></button>
-      <button type="button" class="nav-tab" data-view="upload" style="--order: 1"><small>02</small><strong>Audio upload &amp; PDF</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="upload" style="--order: 1"><small>02</small><strong>Audio upload · PDF · Dictate</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="script-review" style="--order: 2"><small>03</small><strong>Full transcript &amp; review</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="captions" style="--order: 3"><small>04</small><strong>Subtitle editor &amp; translation</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="voice-lab" style="--order: 4"><small>05</small><strong>Voice quality lab</strong><i aria-hidden="true">→</i></button>

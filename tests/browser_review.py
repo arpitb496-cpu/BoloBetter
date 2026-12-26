@@ -220,6 +220,20 @@ def public_edits(page):
     assert doc_ai["header_footer_excluded"] is True
     assert doc_ai["latency_seconds"] == 8.42
     assert "job_id" not in doc_ai
+    dictate_rep = report["dictate_script_drafting"]
+    assert dictate_rep["availability"] == "local_app_only"
+    assert dictate_rep["requests"] == 1
+    assert dictate_rep["retries"] == 0
+    assert dictate_rep["warnings_count"] == 0
+    assert dictate_rep["audio_duration_seconds"] == 9.6
+    assert dictate_rep["words_count"] == 20
+    assert dictate_rep["latency_ms"] == 706.33
+    assert dictate_rep["custom_vocabulary_corrections"] == 1
+    assert dictate_rep["raw_and_cleaned_separated"] is True
+    assert dictate_rep["explicit_apply_discard_required"] is True
+    assert dictate_rep["subtitle_timing_available"] is False
+    for private_key in ("request_id", "raw_transcript", "cleaned_transcript", "draft_text", "filename", "estimated_cost_inr"):
+        assert private_key not in dictate_rep
     page.locator("#opener").click()
     expect(page.locator("#toolbox-drawer")).to_be_visible()
     page.locator("#reset-demo-btn").click()
