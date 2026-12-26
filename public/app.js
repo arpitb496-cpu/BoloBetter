@@ -4,10 +4,14 @@ const STORAGE_KEY = "bolobetter_public_demo_v1";
 const HINDI_DEMO_URL = "/fixtures/meghalaya_recorded_demo.json";
 const TAMIL_DEMO_URL = "/fixtures/meghalaya_tamil_sentence_demo.json";
 const AUDIO_URL = "/audio/meghalaya_sample.wav";
+const CUSTOM_TEST_URL = "/api/public_custom_test";
+const CUSTOM_MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const CUSTOM_MAX_AUDIO_SECONDS = 30.0;
+const CUSTOM_MAX_SCRIPT_CHARS = 2000;
 
 const SENTENCE_END_CHARS = new Set([".", "।", "॥", "?", "!"]);
 const TRAILING_PUNCT_CHARS = new Set([",", ".", "।", "॥", "?", "!", ";", ":"]);
-const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report"]);
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom"]);
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -76,6 +80,30 @@ const repDecisionStatus = document.getElementById("rep-decision-status");
 const repTamilEditsStatus = document.getElementById("rep-tamil-edits-status");
 const reportExportBtn = document.getElementById("report-export-btn");
 
+const ownClipBtn = document.getElementById("own-clip");
+const srSourceModeBanner = document.getElementById("sr-source-mode-banner");
+const srSourceLabel = document.getElementById("sr-source-label");
+const srRestoreDemoBtn = document.getElementById("sr-restore-demo-btn");
+const srClearCustomBtn = document.getElementById("sr-clear-custom-btn");
+
+const pcTryRecordedBtn = document.getElementById("pc-try-recorded-btn");
+const pcAvailabilityBanner = document.getElementById("pc-availability-banner");
+const pcErrorBanner = document.getElementById("pc-error-banner");
+const pcForm = document.getElementById("pc-form");
+const pcScriptInput = document.getElementById("pc-script-input");
+const pcScriptCount = document.getElementById("pc-script-count");
+const pcAudioInput = document.getElementById("pc-audio-input");
+const pcAudioMeta = document.getElementById("pc-audio-meta");
+const pcAudioPreview = document.getElementById("pc-audio-preview");
+const pcModeSelect = document.getElementById("pc-mode-select");
+const pcLanguageSelect = document.getElementById("pc-language-select");
+const pcAccessCode = document.getElementById("pc-access-code");
+const pcConsent = document.getElementById("pc-consent");
+const pcAnalyzeBtn = document.getElementById("pc-analyze-btn");
+const pcClearBtn = document.getElementById("pc-clear-btn");
+const pcStatusMeta = document.getElementById("pc-status-meta");
+const pcRetentionText = document.getElementById("pc-retention-text");
+
 let demoBundle = null;
 let tamilBundle = null;
 let observedChipEntries = [];
@@ -93,6 +121,12 @@ let activeSegmentMonitor = null;
 let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
 let currentActiveView = "home";
+let activeReviewIsCustom = false;
+let customState = null; // { bundle, decisions, file, objectUrl } kept in RAM only (never persisted)
+let pcPolicy = null;
+let pcPolicyLoading = false;
+let pcPreviewUrl = null;
+let pcInFlight = false;
 
 // The waveform already downloads the public sample. Share that immutable
 // recording with the players for the life of the page, including when HTTP
@@ -144,7 +178,11 @@ function bindPublicAudio(audioEl) {
 
 function ensurePublicAudioLoaded(targetView) {
   if (targetView === "script-review") {
-    bindPublicAudio(audioPlayer);
+    if (activeReviewIsCustom && customState?.objectUrl) {
+      setPublicAudioSource(audioPlayer, customState.objectUrl);
+    } else {
+      bindPublicAudio(audioPlayer);
+    }
   }
   if (targetView === "voice-lab") {
     bindPublicAudio(vlAudioA);
@@ -162,6 +200,9 @@ function setActiveView(viewName, options = {}) {
     document.body.dataset.scene = target;
   }
   ensurePublicAudioLoaded(target);
+  if (target === "public-custom") {
+    loadPublicCustomPolicy();
+  }
   if (currentActiveView === "script-review" && target !== "script-review") {
     ++activeSeekToken;
     stopSegmentMonitor();
@@ -402,15 +443,34 @@ function preserveTrailingPunctuation(originalRaw, suggestion) {
   return idx < originalRaw.length ? suggestion + originalRaw.slice(idx) : suggestion;
 }
 
+function getActiveReviewContext() {
+  if (activeReviewIsCustom && customState?.bundle) {
+    return {
+      bundle: customState.bundle,
+      decisions: customState.decisions,
+      isCustom: true,
+    };
+  }
+  return {
+    bundle: demoBundle,
+    decisions: browserState.decisions,
+    isCustom: false,
+  };
+}
+
 function computeCorrectedSrtClient() {
-  const analysis = demoBundle.analysis;
-  const reviews = demoBundle.review.reviews || [];
+  const { bundle, decisions } = getActiveReviewContext();
+  if (!bundle) {
+    return { srtText: "", appliedCount: 0 };
+  }
+  const analysis = bundle.analysis;
+  const reviews = (bundle.review && bundle.review.reviews) || [];
   const issues = analysis.alignment.potential_issues || [];
   const reviewByIdx = new Map(reviews.map((r) => [r.issue_index, r]));
   const overrides = new Map();
   let appliedCount = 0;
 
-  for (const [key, decision] of Object.entries(browserState.decisions)) {
+  for (const [key, decision] of Object.entries(decisions)) {
     if (decision !== "accepted") {
       continue;
     }
@@ -466,7 +526,7 @@ function waitForAudioMetadata(audioEl, timeoutMs = 12000) {
   if (audioEl.readyState >= 1 && Number.isFinite(audioEl.duration)) {
     return Promise.resolve();
   }
-  const sharedPublicEl = audioEl === audioPlayer || audioEl === vlAudioA;
+  const sharedPublicEl = (audioEl === audioPlayer && !activeReviewIsCustom) || audioEl === vlAudioA;
   if (sharedPublicEl && sampleUrl && audioEl.getAttribute("src") !== sampleUrl) {
     setPublicAudioSource(audioEl, sampleUrl);
     if (audioEl.readyState >= 1 && Number.isFinite(audioEl.duration)) {
@@ -769,6 +829,14 @@ function renderSideBySide(items) {
 }
 
 function updateDecision(issueIndex, nextDecision) {
+  if (activeReviewIsCustom && customState) {
+    customState.decisions = {
+      ...customState.decisions,
+      [String(issueIndex)]: nextDecision,
+    };
+    renderIssuesAndSrt();
+    return;
+  }
   browserState.decisions = {
     ...browserState.decisions,
     [String(issueIndex)]: nextDecision,
@@ -779,12 +847,22 @@ function updateDecision(issueIndex, nextDecision) {
 }
 
 function renderIssuesAndSrt() {
+  const { bundle, decisions, isCustom } = getActiveReviewContext();
+  if (!bundle) return;
   const { srtText, appliedCount } = computeCorrectedSrtClient();
   currentCorrectedSrt = srtText;
   renderCaptionReview({
-    analysis: demoBundle.analysis, review: demoBundle.review, decisions: browserState.decisions,
-    srt: currentCorrectedSrt, play: seekAndPlay, decide: updateDecision, recorded: true,
+    analysis: bundle.analysis,
+    review: bundle.review,
+    decisions,
+    srt: currentCorrectedSrt,
+    play: seekAndPlay,
+    decide: updateDecision,
+    recorded: !isCustom,
     readAudio: async () => {
+      if (isCustom && customState?.file) {
+        return customState.file.arrayBuffer();
+      }
       const blob = await loadPublicRecording();
       if (!blob) throw new Error("Waveform unavailable.");
       return blob.arrayBuffer();
@@ -798,9 +876,13 @@ function renderIssuesAndSrt() {
   appliedCountBadgeEl.textContent = String(appliedCount);
   if (appliedCount > 0) {
     activeSrtTab = "corrected";
-    srtStatusEl.textContent = `Applied ${appliedCount} suggestion(s) in browser state with verified timestamps preserved`;
+    srtStatusEl.textContent = isCustom
+      ? `Applied ${appliedCount} correction(s) in browser memory with verified timestamps preserved`
+      : `Applied ${appliedCount} suggestion(s) in browser state with verified timestamps preserved`;
   } else {
-    srtStatusEl.textContent = "Preserves verified Saaras v4 word timestamps (browser-local)";
+    srtStatusEl.textContent = isCustom
+      ? "Preserves verified Saaras v4 word timestamps (ephemeral browser memory)"
+      : "Preserves verified Saaras v4 word timestamps (browser-local)";
   }
   updateSrtView();
 
@@ -811,7 +893,8 @@ function renderIssuesAndSrt() {
 }
 
 function updateSrtView() {
-  const observedText = demoBundle ? demoBundle.analysis.srt_text : "";
+  const { bundle } = getActiveReviewContext();
+  const observedText = bundle ? bundle.analysis.srt_text : "";
   const correctedText = currentCorrectedSrt || observedText;
 
   tabObservedSrtBtn.classList.toggle("active", activeSrtTab === "observed");
@@ -820,6 +903,86 @@ function updateSrtView() {
   tabCorrectedSrtBtn.setAttribute("aria-selected", String(activeSrtTab === "corrected"));
 
   srtOutputEl.value = activeSrtTab === "corrected" ? correctedText : observedText;
+  downloadSrtBtn.disabled = copySrtBtn.disabled = !srtOutputEl.value;
+}
+
+function applyScriptReviewBundle(bundle, { isCustom = false, audioUrl = null } = {}) {
+  if (!bundle || !bundle.analysis) return;
+  const data = bundle.analysis;
+  activeReviewIsCustom = Boolean(isCustom);
+  activeSrtTab = "observed";
+
+  if (srSourceModeBanner) {
+    srSourceModeBanner.classList.toggle("hidden", !activeReviewIsCustom);
+  }
+  if (srSourceLabel) {
+    srSourceLabel.textContent = activeReviewIsCustom
+      ? `Uploaded clip (${data.audio_filename}) · Ephemeral browser memory only`
+      : "Recorded example · Local app for uploads";
+  }
+
+  scriptInput.value = data.intended_script;
+  const words = data.intended_script.trim().split(/\s+/).filter(Boolean);
+  scriptWordCount.textContent = `${words.length} words`;
+
+  audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
+  nowPlayingWord.textContent = "";
+  if (activeReviewIsCustom && audioUrl) {
+    setPublicAudioSource(audioPlayer, audioUrl);
+  } else if (sampleUrl || AUDIO_URL) {
+    bindPublicAudio(audioPlayer);
+  }
+
+  const { metrics } = data.alignment;
+  cautionText.textContent = data.alignment.caution_note;
+  metricWer.textContent = `${metrics.wer_percent}%`;
+  metricWerSub.textContent = `${metrics.edit_distance} edits / ${metrics.reference_words} script words`;
+  metricMatched.textContent = String(metrics.matches);
+  metricAccuracy.textContent = `${metrics.accuracy_percent}% word match`;
+  metricChanged.textContent = String(metrics.substitutions);
+  metricMissing.textContent = String(metrics.deletions);
+  metricExtra.textContent = String(metrics.insertions);
+  metricDuration.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s`;
+  metricLang.textContent = `${data.detected_language_code || data.requested_language_code} · ${data.mode}`;
+  reviewStatusEl.textContent = activeReviewIsCustom
+    ? "Saaras v4 · Ephemeral upload (not saved)"
+    : "Saaras v4 · Decisions saved in this browser";
+
+  renderSideBySide(data.alignment.items);
+  renderIssuesAndSrt();
+}
+
+function clearCustomUpload({ restoreDemo = true } = {}) {
+  ++activeSeekToken;
+  stopSegmentMonitor();
+  if (!audioPlayer.paused) audioPlayer.pause();
+  if (pcAudioPreview && !pcAudioPreview.paused) pcAudioPreview.pause();
+  if (customState?.objectUrl) {
+    URL.revokeObjectURL(customState.objectUrl);
+  }
+  if (pcPreviewUrl) {
+    URL.revokeObjectURL(pcPreviewUrl);
+    pcPreviewUrl = null;
+  }
+  customState = null;
+  activeReviewIsCustom = false;
+  if (pcForm) pcForm.reset();
+  if (pcConsent) pcConsent.checked = false;
+  if (pcScriptCount) pcScriptCount.textContent = `0 / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()} chars`;
+  if (pcAudioMeta) pcAudioMeta.textContent = "No file selected";
+  if (pcAudioPreview) {
+    pcAudioPreview.removeAttribute("src");
+    pcAudioPreview.hidden = true;
+  }
+  if (pcClearBtn) pcClearBtn.classList.add("hidden");
+  if (pcErrorBanner) {
+    pcErrorBanner.textContent = "";
+    pcErrorBanner.classList.add("hidden");
+  }
+  if (pcStatusMeta) pcStatusMeta.textContent = "";
+  if (restoreDemo && demoBundle) {
+    applyScriptReviewBundle(demoBundle, { isCustom: false });
+  }
 }
 
 function syncCueEditStatus() {
@@ -1004,8 +1167,9 @@ copySrtBtn.addEventListener("click", async () => {
 
 downloadSrtBtn.addEventListener("click", () => {
   if (!srtOutputEl.value) return;
+  const prefix = activeReviewIsCustom ? "bolobetter-custom" : "bolobetter";
   downloadFile(
-    activeSrtTab === "corrected" ? "bolobetter-corrected.srt" : "bolobetter-observed.srt",
+    activeSrtTab === "corrected" ? `${prefix}-corrected.srt` : `${prefix}-observed.srt`,
     srtOutputEl.value,
     "application/x-subrip;charset=utf-8"
   );
@@ -1174,6 +1338,7 @@ resetDemoBtn.addEventListener("click", () => {
     // Ignore storage removal errors.
   }
   activeSrtTab = "observed";
+  clearCustomUpload({ restoreDemo: true });
   if (demoBundle) renderInteractiveState();
   nowPlayingWord.textContent = "Browser state reset to initial recorded fixtures.";
 });
@@ -1198,6 +1363,241 @@ document.querySelectorAll(".speed-btn").forEach((btn) => {
   });
 });
 
+function showPcError(message) {
+  if (!pcErrorBanner) return;
+  pcErrorBanner.textContent = message;
+  pcErrorBanner.classList.remove("hidden");
+}
+
+function clearPcError() {
+  if (!pcErrorBanner) return;
+  pcErrorBanner.textContent = "";
+  pcErrorBanner.classList.add("hidden");
+}
+
+function renderPcAvailability() {
+  if (!pcAvailabilityBanner || !pcAnalyzeBtn) return;
+  if (!pcPolicy) {
+    pcAvailabilityBanner.className = "notice-bar is-caution";
+    pcAvailabilityBanner.textContent =
+      "Public custom audio testing is disabled by default on this deployment. Try the recorded demo or run BoloBetter locally with your own credentials.";
+    pcAnalyzeBtn.disabled = true;
+    return;
+  }
+  if (pcRetentionText && pcPolicy.retention_disclosure) {
+    pcRetentionText.textContent = pcPolicy.retention_disclosure;
+  }
+  if (!pcPolicy.enabled || !pcPolicy.configured || pcPolicy.quota_exhausted) {
+    pcAvailabilityBanner.className = "notice-bar is-caution";
+    pcAvailabilityBanner.textContent =
+      pcPolicy.status_reason ||
+      "Public custom audio testing is currently unavailable. Try the recorded demo instead.";
+    pcAnalyzeBtn.disabled = true;
+    return;
+  }
+  pcAvailabilityBanner.className = "notice-bar is-demo";
+  pcAvailabilityBanner.textContent =
+    `Public preview enabled (verified PCM WAV · ≤${pcPolicy.max_audio_seconds} s · ≤3 MB · ≤${pcPolicy.max_script_chars.toLocaleString()} chars) · Ephemeral on BoloBetter; Sarvam AI retention policy applies`;
+  pcAnalyzeBtn.disabled = pcInFlight;
+}
+
+async function loadPublicCustomPolicy({ force = false } = {}) {
+  if (pcPolicyLoading || (pcPolicy && !force)) {
+    renderPcAvailability();
+    return;
+  }
+  pcPolicyLoading = true;
+  if (pcStatusMeta) pcStatusMeta.textContent = "Checking custom upload availability…";
+  try {
+    const resp = await fetch(CUSTOM_TEST_URL, { headers: { Accept: "application/json" } });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    pcPolicy = await resp.json();
+  } catch {
+    pcPolicy = {
+      enabled: false,
+      configured: false,
+      quota_exhausted: false,
+      status_reason:
+        "Public custom audio testing is disabled or unreachable on this static deployment. Use Try recorded demo or run BoloBetter locally.",
+    };
+  } finally {
+    pcPolicyLoading = false;
+    if (pcStatusMeta) pcStatusMeta.textContent = "";
+    renderPcAvailability();
+  }
+}
+
+ownClipBtn?.addEventListener("click", () => {
+  setActiveView("public-custom");
+});
+
+pcTryRecordedBtn?.addEventListener("click", () => {
+  setActiveView("home");
+});
+
+srRestoreDemoBtn?.addEventListener("click", () => {
+  activeReviewIsCustom = false;
+  if (demoBundle) applyScriptReviewBundle(demoBundle, { isCustom: false });
+});
+
+srClearCustomBtn?.addEventListener("click", () => {
+  clearCustomUpload({ restoreDemo: true });
+});
+
+pcClearBtn?.addEventListener("click", () => {
+  clearCustomUpload({ restoreDemo: true });
+});
+
+pcScriptInput?.addEventListener("input", () => {
+  const len = pcScriptInput.value.length;
+  if (pcScriptCount) {
+    pcScriptCount.textContent = `${len.toLocaleString()} / ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()} chars`;
+  }
+});
+
+pcAudioInput?.addEventListener("change", () => {
+  clearPcError();
+  if (pcPreviewUrl) {
+    URL.revokeObjectURL(pcPreviewUrl);
+    pcPreviewUrl = null;
+  }
+  const file = pcAudioInput.files && pcAudioInput.files[0];
+  if (!file) {
+    if (pcAudioMeta) pcAudioMeta.textContent = "No file selected";
+    if (pcAudioPreview) {
+      pcAudioPreview.removeAttribute("src");
+      pcAudioPreview.hidden = true;
+    }
+    return;
+  }
+  const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+  if (pcAudioMeta) pcAudioMeta.textContent = `${file.name} · ${sizeMb} MB`;
+  if (file.size > CUSTOM_MAX_AUDIO_BYTES) {
+    showPcError("Audio file exceeds the 3 MB public upload limit.");
+  }
+  pcPreviewUrl = URL.createObjectURL(file);
+  if (pcAudioPreview) {
+    pcAudioPreview.src = pcPreviewUrl;
+    pcAudioPreview.hidden = false;
+    pcAudioPreview.onloadedmetadata = () => {
+      if (Number.isFinite(pcAudioPreview.duration)) {
+        if (pcAudioMeta) {
+          pcAudioMeta.textContent = `${file.name} · ${sizeMb} MB · ${pcAudioPreview.duration.toFixed(2)} s`;
+        }
+        if (pcAudioPreview.duration > CUSTOM_MAX_AUDIO_SECONDS) {
+          showPcError(
+            `Audio duration is ${pcAudioPreview.duration.toFixed(2)} s, which exceeds the 30 s limit.`
+          );
+        }
+      }
+    };
+  }
+});
+
+pcForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (pcInFlight) return;
+  clearPcError();
+
+  if (!pcPolicy || !pcPolicy.enabled || !pcPolicy.configured || pcPolicy.quota_exhausted) {
+    showPcError(
+      (pcPolicy && pcPolicy.status_reason) ||
+        "Public custom audio testing is disabled on this deployment."
+    );
+    return;
+  }
+
+  const scriptVal = (pcScriptInput?.value || "").trim();
+  const file = pcAudioInput?.files && pcAudioInput.files[0];
+  const accessCodeVal = (pcAccessCode?.value || "").trim();
+  const consentChecked = Boolean(pcConsent && pcConsent.checked);
+
+  if (!scriptVal) {
+    showPcError("Paste your intended Hindi or Hinglish script first.");
+    pcScriptInput?.focus();
+    return;
+  }
+  if (scriptVal.length > CUSTOM_MAX_SCRIPT_CHARS) {
+    showPcError(`Intended script exceeds the ${CUSTOM_MAX_SCRIPT_CHARS.toLocaleString()} character limit.`);
+    pcScriptInput?.focus();
+    return;
+  }
+  if (!file || file.size === 0) {
+    showPcError("Choose a verified PCM WAV recording (up to 30 s, max 3 MB).");
+    pcAudioInput?.focus();
+    return;
+  }
+  if (file.size > CUSTOM_MAX_AUDIO_BYTES) {
+    showPcError("Audio file exceeds the 3 MB public upload limit.");
+    pcAudioInput?.focus();
+    return;
+  }
+  if (pcAudioPreview && Number.isFinite(pcAudioPreview.duration) && pcAudioPreview.duration > CUSTOM_MAX_AUDIO_SECONDS) {
+    showPcError(`Audio duration exceeds the ${CUSTOM_MAX_AUDIO_SECONDS} s public upload limit.`);
+    pcAudioInput?.focus();
+    return;
+  }
+  if (!accessCodeVal) {
+    showPcError("Enter a granted creator access code before running custom analysis.");
+    pcAccessCode?.focus();
+    return;
+  }
+  if (!consentChecked) {
+    showPcError("Explicit processing consent is required before sending audio for transcription.");
+    pcConsent?.focus();
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("intended_script", scriptVal);
+  formData.append("audio_file", file, file.name);
+  formData.append("language_code", pcLanguageSelect?.value || "hi-IN");
+  formData.append("mode", pcModeSelect?.value || "transcribe");
+  formData.append("access_code", accessCodeVal);
+  formData.append("consent", "true");
+
+  pcInFlight = true;
+  pcAnalyzeBtn.disabled = true;
+  pcAnalyzeBtn.setAttribute("aria-busy", "true");
+  if (pcStatusMeta) pcStatusMeta.textContent = "Transcribing ephemerally in memory…";
+
+  try {
+    const resp = await fetch(CUSTOM_TEST_URL, {
+      method: "POST",
+      body: formData,
+    });
+    const payload = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (payload.code === "global_cap_reached" || resp.status === 503) {
+        await loadPublicCustomPolicy({ force: true });
+      }
+      throw new Error(payload.detail || `Custom check rejected (HTTP ${resp.status}).`);
+    }
+
+    if (customState?.objectUrl) {
+      URL.revokeObjectURL(customState.objectUrl);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    customState = {
+      bundle: payload,
+      decisions: {},
+      file,
+      objectUrl,
+    };
+    if (pcClearBtn) pcClearBtn.classList.remove("hidden");
+    if (pcStatusMeta) pcStatusMeta.textContent = "Check complete. Loaded temporary result in Script Review.";
+    applyScriptReviewBundle(payload, { isCustom: true, audioUrl: objectUrl });
+    setActiveView("script-review");
+  } catch (err) {
+    showPcError(err instanceof Error ? err.message : "Custom audio check failed.");
+    if (pcStatusMeta) pcStatusMeta.textContent = "";
+  } finally {
+    pcInFlight = false;
+    pcAnalyzeBtn?.removeAttribute("aria-busy");
+    renderPcAvailability();
+  }
+});
+
 async function initPublicDemo() {
   const initialHashView = window.location.hash.replace(/^#/, "");
   if (VALID_VIEWS.has(initialHashView)) {
@@ -1218,33 +1618,18 @@ async function initPublicDemo() {
     demoBundle = await hindiRes.json();
     tamilBundle = await tamilRes.json();
 
-    const data = demoBundle.analysis;
-    scriptInput.value = data.intended_script;
-    const words = data.intended_script.trim().split(/\s+/).filter(Boolean);
-    scriptWordCount.textContent = `${words.length} words`;
-
-    audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
-    nowPlayingWord.textContent = "";
-
-    const { metrics } = data.alignment;
-    cautionText.textContent = data.alignment.caution_note;
-    metricWer.textContent = `${metrics.wer_percent}%`;
-    metricWerSub.textContent = `${metrics.edit_distance} edits / ${metrics.reference_words} script words`;
-    metricMatched.textContent = String(metrics.matches);
-    metricAccuracy.textContent = `${metrics.accuracy_percent}% word match`;
-    metricChanged.textContent = String(metrics.substitutions);
-    metricMissing.textContent = String(metrics.deletions);
-    metricExtra.textContent = String(metrics.insertions);
-    metricDuration.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s`;
-    metricLang.textContent = `${data.detected_language_code} · ${data.mode}`;
-    reviewStatusEl.textContent = "Saaras v4 · Decisions saved in this browser";
-
-    renderSideBySide(data.alignment.items);
-    renderInteractiveState();
+    applyScriptReviewBundle(demoBundle, { isCustom: false });
+    renderTamilFixtureSection();
+    syncPublicVoiceLabRatingsUi();
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to initialize public static demo.");
   }
 }
+
+window.addEventListener("pagehide", () => {
+  if (customState?.objectUrl) URL.revokeObjectURL(customState.objectUrl);
+  if (pcPreviewUrl) URL.revokeObjectURL(pcPreviewUrl);
+});
 
 const guide = createGuide({
   fixture: "/fixtures/meghalaya_contrast.json",

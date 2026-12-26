@@ -94,6 +94,7 @@ def analyze_narration(
     mode: str = "transcribe",
     language_code: str = "hi-IN",
     client: Optional[SarvamAI] = None,
+    timeout_seconds: Optional[float] = None,
 ) -> TranscriptionAnalysis:
     """Transcribe <=30s audio via Saaras v4 with word timestamps and align against intended script."""
     if not intended_script.strip():
@@ -119,13 +120,16 @@ def analyze_narration(
         raise ValueError("Intended script must contain at least one word.")
 
     sarvam_client = client if client is not None else create_sarvam_client()
+    request_options: Dict[str, object] = {"max_retries": 0}
+    if timeout_seconds is not None:
+        request_options["timeout_in_seconds"] = int(max(1, round(timeout_seconds)))
     response = sarvam_client.speech_to_text.transcribe(
         file=(audio.filename, audio.data, audio.content_type),
         model=SAARAS_V4_MODEL,
         mode=mode,
         language_code=language_code,
         timestamp_granularity="word",
-        request_options={"max_retries": 0},
+        request_options=request_options,
     )
 
     observed_transcript = (response.transcript or "").strip()

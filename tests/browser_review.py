@@ -69,7 +69,7 @@ def guided(page, label):
     expect(page.locator("#hero-title")).to_contain_text("wrong word.")
     expect(page.locator("#disc")).to_be_visible()
     expect(page.locator("#view-script-review")).to_be_hidden()
-    expect(page.locator("#own-clip")).to_be_hidden()
+    expect(page.locator("#own-clip")).to_be_visible()
     capture(page, label + "-start")
     if page.viewport_size["width"] == 390:
         page.set_viewport_size({"width": 320, "height": 720})

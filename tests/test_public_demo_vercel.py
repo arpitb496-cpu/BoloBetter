@@ -26,11 +26,24 @@ def test_vercel_hobby_static_config_and_ignore_isolation():
     header_map = {h["key"]: h["value"] for h in audio_rule["headers"]}
     assert header_map["Accept-Ranges"] == "bytes"
 
-    # Zero serverless functions deployed on Vercel Hobby
-    assert not (REPO_ROOT / "api").exists()
+    # Phase 7: only the isolated public custom audio route may exist in api/, disabled by default.
+    api_files = sorted(p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "api").glob("**/*.py"))
+    assert api_files == ["api/public_custom_test.py"]
+    fn_cfg = vercel_cfg.get("functions", {}).get("api/public_custom_test.py", {})
+    assert 1 <= fn_cfg.get("maxDuration", 0) <= 60
 
     vercelignore = (REPO_ROOT / ".vercelignore").read_text(encoding="utf-8")
-    for pattern in (".env", "bolobetter/", "tests/", "verify_sarvam.py"):
+    for pattern in (
+        ".env",
+        "bolobetter/app.py",
+        "bolobetter/voice_lab.py",
+        "bolobetter/doc_ai.py",
+        "bolobetter/dictate.py",
+        "bolobetter/caption_studio.py",
+        "bolobetter/static/",
+        "tests/",
+        "verify_sarvam.py",
+    ):
         assert pattern in vercelignore
 
 
@@ -52,8 +65,17 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     guide = (PUBLIC_DIR / "guide.js").read_text(encoding="utf-8")
     example = (PUBLIC_DIR / "fixtures/meghalaya_contrast.json").read_text(encoding="utf-8")
     combined = "\n".join((html, js, review, guide, example)).lower()
-    assert "/api/" not in combined
-    assert "Check my own audio" not in html
+    import re
+
+    cleaned_for_api_scan = combined.replace("https://docs.sarvam.ai/api/platform/data-retention", "")
+    found_api_paths = set(re.findall(r"/api/[a-z0-9_/-]+", cleaned_for_api_scan))
+    assert found_api_paths <= {"/api/public_custom_test"}
+    assert "Try recorded demo" in html
+    assert "Check my own audio" in html
+    assert "disabled by default" in combined
+    assert "retention &amp; third-party privacy disclosure" in combined
+    assert "cannot promise zero third-party retention" in combined
+    assert "docs.sarvam.ai/api/platform/data-retention" in combined
 
     assert "localstorage" in combined
     assert "/fixtures/meghalaya_recorded_demo.json" in combined
@@ -67,13 +89,14 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     assert "token-chip" in js
 
     local_html = (REPO_ROOT / "bolobetter" / "static" / "index.html").read_text(encoding="utf-8")
-    for view_name in ("home", "script-review", "voice-lab", "captions", "report"):
+    for view_name in ("home", "script-review", "voice-lab", "captions", "report", "public-custom"):
         assert f'data-view="{view_name}"' in html
+    for view_name in ("home", "script-review", "voice-lab", "captions", "report"):
         assert f'data-view="{view_name}"' in local_html
 
-    # Strictly isolated from live Sarvam backend endpoints and credentials
-    assert '"/api/' not in js
-    assert "'/api/" not in js
+    # Strictly isolated from local-only Sarvam endpoints and credentials
+    for forbidden_local_api in ("/api/analyze", "/api/review", "/api/voice-lab", "/api/caption-studio", "/api/script/"):
+        assert forbidden_local_api not in combined
     for forbidden in (
         "sarvam_api_key",
         "sarvam_tts_model",
@@ -108,7 +131,11 @@ def test_review_renderer_is_offline_and_in_sync():
     assert "fetch(" not in review and "innerHTML" not in review
     assert (PUBLIC_DIR / "styles.css").read_bytes() == (REPO_ROOT / "bolobetter/static/styles.css").read_bytes()
     html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'type="file"' not in html
+    # Only the gated custom audio upload input exists publicly (no PDF import or Dictate).
+    assert html.count('type="file"') == 1
+    assert 'id="pc-audio-input"' in html
+    assert 'id="pdf-input"' not in html
+    assert 'id="dictate-audio-input"' not in html
     assert "hero_waveform" not in (PUBLIC_DIR / "app.js").read_text()
     assert list((PUBLIC_DIR / "audio").iterdir()) == [PUBLIC_DIR / "audio/meghalaya_sample.wav"]
     for file in (".gitignore", ".vercelignore"):

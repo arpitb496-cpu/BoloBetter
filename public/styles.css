@@ -434,6 +434,7 @@ label {
 textarea,
 select,
 input[type="text"],
+input[type="password"],
 input[type="number"],
 input[type="file"] {
   width: 100%;
@@ -546,10 +547,12 @@ input:focus {
   flex-shrink: 0;
 }
 
-#upload-preview { width: 100%; height: 40px; }
-#script-input { flex: 1; resize: vertical; min-height: 130px; }
-#view-upload .field-group, #view-upload .controls-column { overflow-wrap: anywhere; }
-#view-upload textarea, #view-upload select { font-size: 1rem; }
+#upload-preview, #pc-audio-preview { width: 100%; height: 40px; }
+#script-input, #pc-script-input { flex: 1; resize: vertical; min-height: 130px; }
+#view-upload .field-group, #view-upload .controls-column,
+#view-public-custom .field-group, #view-public-custom .controls-column { overflow-wrap: anywhere; }
+#view-upload textarea, #view-upload select,
+#view-public-custom textarea, #view-public-custom select, #view-public-custom input[type="password"] { font-size: 1rem; }
 .language-options summary, .model-note summary {
   color: var(--text-muted);
   cursor: pointer;
@@ -1667,7 +1670,8 @@ body[data-scene="report"] {
   --vinyl-accent: #c1340d;
 }
 
-body[data-scene="upload"] {
+body[data-scene="upload"],
+body[data-scene="public-custom"] {
   --surface: #fffaed;
   --surface-subtle: #ece4ce;
   --border: rgba(39, 35, 29, 0.2);
@@ -2031,27 +2035,31 @@ body[data-scene="report"] .panel {
   }
 }
 
-/* Local Upload / PDF / Dictate Vinyl Editorial Polish */
-body[data-scene="upload"] .sample-row {
+/* Local Upload / PDF / Dictate / Public Custom Vinyl Editorial Polish */
+body[data-scene="upload"] .sample-row,
+body[data-scene="public-custom"] .sample-row {
   background: #ece4ce;
   border: 1px solid rgba(39, 35, 29, 0.22);
   border-radius: 8px;
 }
 
-body[data-scene="upload"] .panel {
+body[data-scene="upload"] .panel,
+body[data-scene="public-custom"] .panel {
   border-color: rgba(39, 35, 29, 0.24);
   border-radius: 10px;
   box-shadow: 0 4px 18px rgba(25, 20, 12, 0.04);
 }
 
-body[data-scene="upload"] .language-options {
+body[data-scene="upload"] .language-options,
+body[data-scene="public-custom"] .language-options {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
   background: #faf3df;
 }
 
-body[data-scene="upload"] .language-options > summary {
+body[data-scene="upload"] .language-options > summary,
+body[data-scene="public-custom"] .language-options > summary {
   font-weight: 600;
   color: var(--text);
 }

@@ -369,6 +369,7 @@ def review_mismatches(
     observed_transcript: str,
     alignment: AlignmentResult,
     client: SarvamAI,
+    timeout_seconds: int = 60,
 ) -> MismatchReviewResult:
     """Call Sarvam 105B once to classify and explain all mismatches for an aligned narration."""
     if not alignment.potential_issues:
@@ -393,7 +394,7 @@ def review_mismatches(
         temperature=0.2,
         max_tokens=512,
         request_options={
-            "timeout_in_seconds": 60,
+            "timeout_in_seconds": int(max(1, timeout_seconds)),
             "max_retries": 0,
         },
     )

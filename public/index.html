@@ -38,9 +38,10 @@
             <h1 id="hero-title" aria-label="Catch the wrong word.">Catch the wrong word.</h1>
             <p class="lead">Check your voiceover against your script. Fix captions before you publish.</p>
             <div class="start-actions">
-              <button id="try-demo-btn" type="button" class="cta primary"><span class="play" aria-hidden="true"></span>Play the demo</button>
+              <button id="try-demo-btn" type="button" class="cta primary"><span class="play" aria-hidden="true"></span>Try recorded demo</button>
+              <button id="own-clip" type="button" class="cta">Check my own audio <span aria-hidden="true" class="arrow">→</span></button>
             </div>
-            <span class="footnote">Recorded demo · Static browser showcase · We changed one word in the script.</span>
+            <span class="footnote">Recorded sample · We changed one word in the script. Public custom upload is gated and disabled by default.</span>
           </div>
           <div id="tour" class="stage-wrap" hidden>
             <div id="tour-tag" class="tag">01 / Listen</div>
@@ -179,9 +180,22 @@
         </aside>
       </div>
 
+      <div id="sr-source-mode-banner" class="notice-bar is-demo hidden" role="status">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <span id="sr-source-badge" class="demo-tag">Uploaded Audio · Ephemeral</span>
+            <span id="sr-source-mode-text">Temporary in-memory result (never saved to localStorage or server).</span>
+          </div>
+          <div style="display:inline-flex;flex-wrap:wrap;gap:8px;">
+            <button id="sr-restore-demo-btn" type="button" class="btn-secondary">Back to recorded demo</button>
+            <button id="sr-clear-custom-btn" type="button" class="btn-quiet">Clear custom audio</button>
+          </div>
+        </div>
+      </div>
+
       <div class="review-work">
         <div class="review-info">
-          <span class="source-label">Recorded example · Local app for uploads</span>
+          <span class="source-label" id="sr-source-label">Recorded example · Local app for uploads</span>
           <span id="review-status" class="muted-meta"></span>
         </div>
         <div id="issues-empty" class="muted-meta hidden">No word differences detected. Check the recording before publishing.</div>
@@ -632,6 +646,117 @@
         <p><strong>Feedback &amp; Next Steps:</strong> Single-chunk Hindi/Hinglish prompts covering dates, counts, currency, and proper nouns completed with HTTP 200, zero warnings, and zero truncation. Keep ASR text alignment (which treats orthographic variants like <span lang="hi">नदियाँ</span> vs <span lang="hi">नदियां</span> or digit forms as text diffs) distinct from listening checks, and next pair prompts with spoken reference recordings across multiple blinded listeners.</p>
       </div>
     </section>
+    <!-- VIEW 6: PUBLIC CUSTOM AUDIO TEST (GATED & DISABLED BY DEFAULT) -->
+    <section id="view-public-custom" class="app-view" data-view="public-custom" hidden aria-label="Check my own audio">
+      <div class="studio-hero-copy">
+        <div class="studio-tag">Public preview · PCM WAV · Up to 30 s · Max 3 MB · Disabled by default</div>
+        <h2 class="studio-title">Check my own audio</h2>
+        <p class="view-subtitle">Upload a short Hindi or Hinglish PCM WAV recording with your intended script to check mismatches by ear and export timestamped SRT captions.</p>
+      </div>
+
+      <div class="sample-row">
+        <span>Meghalaya · 25.90 s · Always available without an access code</span>
+        <div>
+          <button id="pc-try-recorded-btn" type="button" class="btn-secondary">Try recorded demo</button>
+        </div>
+      </div>
+
+      <div id="pc-availability-banner" class="notice-bar is-caution" role="status">
+        Public custom audio testing is disabled by default on this deployment. Try the recorded demo or run BoloBetter locally with your own API key.
+      </div>
+
+      <div id="pc-error-banner" class="notice-bar is-error hidden" role="alert"></div>
+
+      <form id="pc-form" class="panel" novalidate>
+        <div class="form-grid">
+          <div class="field-group">
+            <div class="field-header">
+              <label for="pc-script-input">1. Paste your Hindi or Hinglish script</label>
+              <span id="pc-script-count" class="muted-meta">0 / 2,000 chars</span>
+            </div>
+            <textarea
+              id="pc-script-input"
+              lang="hi"
+              name="intended_script"
+              rows="6"
+              maxlength="2000"
+              placeholder="यहाँ अपनी हिंदी या Hinglish स्क्रिप्ट पेस्ट करें..."
+              required
+            ></textarea>
+            <div id="pc-retention-disclosure" class="panel-subtle" role="note" style="display:flex;flex-direction:column;gap:6px;">
+              <strong>Retention &amp; Third-Party Privacy Disclosure</strong>
+              <span class="muted-meta" id="pc-retention-text">
+                BoloBetter handles your uploaded PCM WAV audio and script strictly in temporary server memory for this single check and never saves them to BoloBetter storage, databases, server logs, or browser localStorage. However, audio and text are sent once to Sarvam AI, which may retain uploads under the server workspace's Sarvam data-retention policy. BoloBetter cannot promise zero third-party retention — test with non-sensitive clips only.
+              </span>
+              <span class="muted-meta">
+                Pipeline: <code>saaras:v4</code> word timestamps plus conditional capped <code>sarvam-105b</code> text notes (≤5 mismatches only). Review Sarvam AI's <a href="https://docs.sarvam.ai/api/platform/data-retention" rel="noreferrer" target="_blank">data-retention policy</a>; word mismatches never prove pronunciation errors from ASR alone.
+              </span>
+            </div>
+          </div>
+
+          <div class="controls-column">
+            <div class="field-group">
+              <div class="field-header">
+                <label for="pc-audio-input">2. Choose verified PCM WAV · max 30 s / 3 MB</label>
+                <span id="pc-audio-meta" class="muted-meta">No file selected</span>
+              </div>
+              <input
+                id="pc-audio-input"
+                name="audio_file"
+                type="file"
+                accept=".wav,audio/wav"
+                required
+              />
+            </div>
+
+            <audio id="pc-audio-preview" controls preload="metadata" hidden></audio>
+
+            <details class="language-options">
+              <summary>Language and transcription mode</summary>
+              <div class="options-row" style="margin-top: 8px;">
+                <div class="field-group">
+                  <label for="pc-mode-select">Saaras v4 Mode</label>
+                  <select id="pc-mode-select" name="mode">
+                    <option value="transcribe" selected>transcribe (Hindi / default)</option>
+                    <option value="codemix">codemix (Hindi + English)</option>
+                    <option value="verbatim">verbatim (exact fillers &amp; numbers)</option>
+                    <option value="translit">translit (Romanized Hinglish)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="pc-language-select">Language Hint</label>
+                  <select id="pc-language-select" name="language_code">
+                    <option value="hi-IN" selected>hi-IN — Hindi</option>
+                    <option value="en-IN">en-IN — Indian English</option>
+                    <option value="unknown">unknown — Auto-detect</option>
+                  </select>
+                </div>
+              </div>
+            </details>
+
+            <div class="field-group">
+              <label for="pc-access-code">3. Creator access code (server-verified)</label>
+              <input
+                id="pc-access-code"
+                name="access_code"
+                type="password"
+                autocomplete="off"
+                placeholder="Enter access code granted for public testing..."
+              />
+            </div>
+
+            <label class="consent">
+              <input id="pc-consent" name="consent" type="checkbox" autocomplete="off" required />
+              <span>I consent to send this verified PCM WAV (≤30 s, ≤3 MB) and script once to Sarvam AI. I understand BoloBetter stores nothing after the request, Sarvam AI may retain uploads under its workspace retention policy, and ASR mismatches do not prove pronunciation errors.</span>
+            </label>
+
+            <button id="pc-analyze-btn" type="submit" class="ts-button" disabled>Check audio &amp; script</button>
+            <button id="pc-clear-btn" type="button" class="btn-quiet hidden">Clear uploaded audio &amp; results</button>
+            <span id="pc-status-meta" class="muted-meta" role="status"></span>
+          </div>
+        </div>
+      </form>
+    </section>
   </main>
 
   <footer class="app-footer">
@@ -652,6 +777,7 @@
       <button type="button" class="nav-tab" data-view="captions" style="--order: 2"><small>03</small><strong>Subtitle editor &amp; translation</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="voice-lab" style="--order: 3"><small>04</small><strong>Voice quality lab</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="report" style="--order: 4"><small>05</small><strong>Evaluation report</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="public-custom" style="--order: 5"><small>06</small><strong>Check my own audio</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
       <span>Recorded examples only · Static browser demo · Works offline</span>
