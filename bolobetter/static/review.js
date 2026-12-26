@@ -31,7 +31,7 @@ async function drawPhrase(canvas, analysis, readAudio, start, end, clipStart, cl
   peaks.forEach((peak, i) => {
     const time = left + (i + 0.5) * step;
     const height = Math.max(1, peak / scale * canvas.height);
-    ctx.fillStyle = time >= start && time <= end ? "#076854" : "#819c91";
+    ctx.fillStyle = time >= start && time <= end ? "#db3911" : "#8f8576";
     ctx.fillRect(i * 6, (canvas.height - height) / 2, 4, height);
   });
   canvas.parentElement.hidden = false;

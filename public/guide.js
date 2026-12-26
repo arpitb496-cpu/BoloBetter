@@ -1,68 +1,332 @@
-// The controlled example never changes the saved spelling review.
-function createGuide({ fixture, getAudio }) {
+// Vinyl-record interactive guide backed by real recorded audio, decoded peaks, and genuine SRT export.
+function createGuide({ fixture, getAudio, onExitToStudio }) {
   const get = (id) => document.getElementById(id);
-  const menu = get("toolbox");
+  const body = document.body;
+  const root = document.documentElement;
+  const drawer = get("toolbox-drawer");
+  const opener = get("opener");
+  const closeMenuBtn = get("closemenu");
+  const motionBtn = get("motion");
   const start = get("start-screen");
   const tour = get("tour");
   const player = get("tour-player");
-  const main = get("tour-next");
-  const replay = get("tour-replay");
+  const mainBtn = get("tour-next");
+  const backBtn = get("tour-back");
+  const replayBtn = get("tour-replay");
+  const restartBtn = get("tour-restart");
+  const audBtn = get("aud");
+  const waveEl = get("guide-wave");
   const options = get("word-options");
-  const status = get("play-status");
+  const tipEl = get("tour-tip");
   const message = get("tour-message");
   const title = get("tour-title");
-  const inputs = [...options.querySelectorAll("input")];
-  const steps = [...tour.querySelectorAll("li")];
+  const hint = get("tour-hint");
+  const tagEl = get("tour-tag");
   const caption = get("tour-caption");
-  const wave = tour.querySelector("canvas");
-  let sample, words, issue, from, to, step = 0, played = false;
-  let epoch = 0, frame = 0;
-  const choice = () => inputs.find((input) => input.checked)?.value;
+  const sheet = get("sheet");
+  const deck = get("deck");
+  const disc = get("disc");
+  const sideEl = get("side");
+  const statusEl = get("guide-status");
+  const paper = get("paper");
+  const inputs = [...options.querySelectorAll('input[type="radio"]')];
+  const answerLabels = [...options.querySelectorAll("label.answer")];
+  const routeSteps = [...document.querySelectorAll(".route span")];
 
-  document.addEventListener("click", (event) => {
-    if (!menu.querySelector("summary").contains(event.target)) menu.open = false;
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menu.open) {
-      menu.open = false;
-      menu.querySelector("summary").focus();
+  const arrowHtml = '<span aria-hidden="true" class="arrow">→</span>';
+  const playHtml = '<span aria-hidden="true" class="play"></span>';
+  const penSvg =
+    '<svg aria-hidden="true" viewBox="0 0 310 30" preserveAspectRatio="none" class="scrib">' +
+    '<path class="sketch" pathLength="1" stroke-width="4.5" d="M2 21Q80 0 231 7Q278 8 305 14Q198 5 64 23Q179 9 257 17"/></svg>';
+
+  let sample = null;
+  let words = [];
+  let issue = null;
+  let from = 0;
+  let to = 0;
+  let step = 0;
+  let played = false;
+  let peaks = null;
+  let epoch = 0;
+  let frame = 0;
+  let noticeTimer = 0;
+  let failsafeTimer = 0;
+  let platterAnim = null;
+  let motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reel = disc.querySelector(".turning");
+
+  const choice = () => inputs.find((input) => input.checked)?.value || "";
+
+  function announce(msg) {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    clearTimeout(noticeTimer);
+    if (msg) {
+      noticeTimer = setTimeout(() => {
+        statusEl.textContent = "";
+      }, 3000);
     }
-  });
-  menu.addEventListener("focusout", (event) => {
-    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
-  });
-
-  let failsafe;
-  function stop() {
-    clearTimeout(failsafe);
-    cancelAnimationFrame(frame);
-    player.pause();
-    caption.querySelector(".reading")?.classList.remove("reading");
-    tour.classList.remove("listening");
   }
 
-  function leave() {
-    epoch++;
+  function applyMotionState() {
+    root.classList.toggle("still", !motion);
+    if (motionBtn) {
+      motionBtn.setAttribute("aria-pressed", String(motion));
+      motionBtn.lastElementChild.textContent = motion ? "Motion on" : "Motion off";
+    }
+    if (!motion && platterAnim) {
+      platterAnim.cancel();
+      platterAnim = null;
+    }
+  }
+
+  applyMotionState();
+  motionBtn?.addEventListener("click", () => {
+    motion = !motion;
+    applyMotionState();
+  });
+
+  // Kinetic hero title matching the editorial reference.
+  function renderHeroTitle() {
+    const heroH1 = get("hero-title");
+    if (!heroH1) return;
+    const rows = ["Catch the", "wrong word."];
+    heroH1.innerHTML = rows
+      .map(
+        (str, i) =>
+          '<span class="row">' +
+          [...str]
+            .map(
+              (ch, j) =>
+                '<span style="--i:' + (j + 8 * i) + '">' + (ch === " " ? "&nbsp;" : ch) + "</span>"
+            )
+            .join("") +
+          (i ? penSvg : "") +
+          "</span>"
+      )
+      .join("");
+  }
+  renderHeroTitle();
+
+  // Studio drawer open/close controls
+  function openDrawer() {
+    if (!drawer || drawer.open) return;
     stop();
-    step = 0;
-    start.hidden = false;
-    tour.hidden = true;
-    player.removeAttribute("src");
-    player.load();
-    sample = null;
-    get("try-demo-btn").disabled = false;
-    replay.disabled = false;
+    syncPlayback();
+    drawer.showModal();
+    opener?.setAttribute("aria-expanded", "true");
   }
 
-  function showSentence() {
+  function closeDrawer() {
+    if (!drawer || !drawer.open || drawer.classList.contains("closing")) return;
+    drawer.classList.add("closing");
+    setTimeout(() => {
+      drawer.close();
+      drawer.classList.remove("closing");
+      opener?.setAttribute("aria-expanded", "false");
+    }, motion ? 350 : 0);
+  }
+
+  opener?.addEventListener("click", openDrawer);
+  closeMenuBtn?.addEventListener("click", closeDrawer);
+  drawer?.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    closeDrawer();
+  });
+
+  // Turntable pointer light sheen on mouse devices
+  deck?.addEventListener("pointermove", (e) => {
+    if (!motion || e.pointerType !== "mouse") return;
+    const r = deck.getBoundingClientRect();
+    deck.style.setProperty("--glint", (((e.clientX - r.left) / r.width - 0.5) * 37).toFixed(2) + "deg");
+  });
+  deck?.addEventListener("pointerleave", () => {
+    deck.style.removeProperty("--glint");
+  });
+
+  function cancelSpin() {
+    if (platterAnim) {
+      if (platterAnim.playState === "running") platterAnim.pause();
+      else {
+        platterAnim.cancel();
+        platterAnim = null;
+      }
+    }
+  }
+
+  function spinRecord() {
+    if (!motion || !reel) return;
+    if (platterAnim) platterAnim.cancel();
+    const spanMs = Math.max(300, 1000 * Math.max(0.4, to - player.currentTime));
+    const progress = to > from ? Math.max(0, Math.min(1, (player.currentTime - from) / (to - from))) : 0;
+    platterAnim = reel.animate(
+      [
+        { transform: "rotate(" + Math.round(progress * 220) + "deg)" },
+        { transform: "rotate(360deg)" },
+      ],
+      { duration: spanMs, easing: "cubic-bezier(.18,.07,.68,.99)", fill: "forwards" }
+    );
+  }
+
+  function setAudioLabels() {
+    const isPlay = body.classList.contains("playing");
+    if (audBtn) audBtn.setAttribute("aria-label", isPlay ? "Pause audio" : "Play the line");
+    if (disc) {
+      disc.setAttribute(
+        "aria-label",
+        step === 0 ? "Play the recorded demo" : isPlay ? "Pause the record" : "Play the recorded line"
+      );
+    }
+  }
+
+  function stop() {
+    clearTimeout(failsafeTimer);
+    cancelAnimationFrame(frame);
+    cancelSpin();
+    player.pause();
+    body.classList.remove("playing");
+    caption?.querySelector(".reading")?.classList.remove("reading");
+    tour?.classList.remove("listening");
+    setAudioLabels();
+  }
+
+  async function computeRealPeaks(src) {
+    if (!window.OfflineAudioContext || peaks) return peaks;
+    try {
+      const resp = await fetch(src);
+      const buf = await resp.arrayBuffer();
+      const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(buf);
+      const data = decoded.getChannelData(0);
+      const cols = 104;
+      const win = Math.max(0.1, to - from);
+      const out = [];
+      for (let i = 0; i < cols; i++) {
+        const s = Math.max(0, Math.floor((from + (i / cols) * win) * decoded.sampleRate));
+        const e = Math.min(data.length, Math.floor((from + ((i + 1) / cols) * win) * decoded.sampleRate));
+        let pk = 0;
+        for (let j = s; j < e; j++) pk = Math.max(pk, Math.abs(data[j]));
+        out.push(pk);
+      }
+      const maxPk = Math.max(0.001, ...out);
+      peaks = out.map((p) => Math.max(6, Math.round(Math.pow(p / maxPk, 0.78) * 100)));
+    } catch {
+      peaks = null;
+    }
+    return peaks;
+  }
+
+  function renderWaveform(highlightDiff) {
+    if (!waveEl || !sample) return;
+    const bars = peaks || Array.from({ length: 96 }, (_, i) => (i % 2 ? 22 : 14));
+    const win = Math.max(0.001, to - from);
+    const totalMs = Math.round(win * 1000);
+    const barsHtml = bars
+      .map((amp, i) => {
+        const t = from + ((i + 0.5) / bars.length) * win;
+        const isAlert = highlightDiff && t >= issue.start && t <= issue.end;
+        return (
+          '<i aria-hidden="true" class="' +
+          (isAlert ? "alert" : "") +
+          '" style="--n:' +
+          Math.max(4, amp) +
+          "%;--d:" +
+          i * 3 +
+          'ms"></i>'
+        );
+      })
+      .join("");
+    waveEl.innerHTML =
+      barsHtml +
+      '<input id="seek" type="range" aria-label="Seek in the recorded line" min="0" max="' +
+      totalMs +
+      '" step="1" value="0">';
+    const seekInput = get("seek");
+    seekInput?.addEventListener("input", (e) => {
+      const val = Number(e.target.value);
+      if (Number.isFinite(val)) {
+        player.currentTime = from + val / 1000;
+        syncPlayback();
+      }
+    });
+    syncPlayback();
+  }
+
+  function showSentence(highlightSelected, popWord = false) {
     caption.replaceChildren();
+    caption.classList.toggle("changed", Boolean(popWord));
+    const sel = choice();
     words.forEach((word, index) => {
-      if (index) caption.append(" ");
-      const el = document.createElement("span");
-      const match = word.start === issue.start;
-      el.textContent = match && choice() !== "recording" ? issue.intended : word.text;
-      if (match) el.className = "chosen-word";
-      caption.append(el);
+      const span = document.createElement("span");
+      span.dataset.word = String(index);
+      const isTarget = word.start === issue.start;
+      const text = isTarget && sel !== "recording" ? issue.intended : word.text;
+      span.textContent = text;
+      const markKeyword = isTarget && (highlightSelected || Boolean(sel));
+      if (markKeyword) {
+        span.className = "chosen-word keyword";
+        span.insertAdjacentHTML("beforeend", penSvg);
+      }
+      caption.append(span);
+    });
+  }
+
+  function updateReceipt() {
+    if (!sheet) return;
+    if (step !== 3 || !sample) {
+      sheet.innerHTML = "";
+      return;
+    }
+    const sel = choice();
+    const chosenWord = sel === "recording" ? issue.observed : issue.intended;
+    const cueCount = sample.recording_srt.split(" --> ").length - 1;
+    const stampLabel = sel === "recording" ? "REVIEWED" : "DRAFT";
+    sheet.innerHTML =
+      '<div class="proofline"><strong>BoloBetter.</strong><span>SIDE B</span></div>' +
+      '<div class="labelText">Subtitle<br>proof.</div>' +
+      '<div class="snippet"><span class="time">0' +
+      sample.cue +
+      " &nbsp; " +
+      from.toFixed(3) +
+      " — " +
+      to.toFixed(3) +
+      "</span>मेघालय में नदियां <b>" +
+      chosenWord +
+      "</b> बहती हैं।</div>" +
+      '<div class="proofline"><span>' +
+      cueCount +
+      ' CUES / SRT</span><span class="stamp">' +
+      stampLabel +
+      "</span></div>";
+  }
+
+  function updateFooterRoute() {
+    routeSteps.forEach((el, idx) => {
+      const on = idx === step - 1;
+      el.classList.toggle("on", on);
+      if (on) el.setAttribute("aria-current", "step");
+      else el.removeAttribute("aria-current");
+    });
+  }
+
+  function syncPlayback() {
+    if (!sample) return;
+    const win = Math.max(0.001, to - from);
+    const t = Math.max(0, player.currentTime - from);
+    const frac = Math.min(1, t / win);
+    if (waveEl) {
+      waveEl.style.setProperty("--pos", (frac * 100).toFixed(2) + "%");
+      const seekInput = get("seek");
+      if (seekInput) seekInput.value = String(Math.round(t * 1000));
+      waveEl.querySelectorAll("i").forEach((bar, i, arr) => {
+        bar.classList.toggle("played", i / arr.length < frac);
+      });
+    }
+    const playing = !player.paused && player.currentTime >= from - 0.05 && player.currentTime <= to + 0.05;
+    words.forEach((word, i) => {
+      const span = caption.children[i];
+      if (span) {
+        span.classList.toggle("reading", playing && player.currentTime >= word.start && player.currentTime < word.end);
+      }
     });
   }
 
@@ -70,95 +334,168 @@ function createGuide({ fixture, getAudio }) {
     stop();
     epoch++;
     step = n;
+    const sceneName = ["home", "listen", "review", "export"][n] || "home";
+    body.dataset.scene = sceneName;
+    if (sideEl) sideEl.textContent = n >= 2 ? "B" : "A";
+    start.hidden = n !== 0;
+    tour.hidden = n === 0;
+    updateFooterRoute();
+    updateReceipt();
+    setAudioLabels();
+
+    if (n === 0) {
+      if (player.readyState) player.currentTime = 0;
+      renderHeroTitle();
+      window.scrollTo(0, 0);
+      return;
+    }
+
     message.textContent = "";
-    steps.forEach((item, index) => {
-      if (index === n - 1) item.setAttribute("aria-current", "step");
-      else item.removeAttribute("aria-current");
-      item.classList.toggle("complete", index < n - 1);
-      item.querySelector("span").textContent = index < n - 1 ? "✓" : String(index + 1);
-    });
-    get("listen-panel").hidden = n !== 1;
+    caption.hidden = n === 3;
+    get("listen-line-wrap").hidden = n === 3;
     options.hidden = n !== 2;
-    get("file-panel").hidden = n !== 3;
-    get("tour-back").disabled = false;
-    main.disabled = n === 2 && !choice();
-    replay.disabled = false;
-    replay.hidden = n === 3 || (n === 1 && !played);
-    title.textContent = ["Listen to the sample", "Fast or slow?", "Your subtitles are ready"][n - 1];
-    get("tour-hint").textContent = [
-      "We changed one word in this script. Listen for what the narrator actually says.",
-      "The recording says “fast” but the draft says “slowly”. Which word should viewers see?",
-      "Import this SRT subtitle file into your video editor to add timed captions."
-    ][n - 1];
-    main.textContent = [played ? "Review the caption →" : "▶  Play sample", "Continue →", "Download subtitles"][n - 1];
-    status.textContent = played ? "Played" : "2 sec";
-    if (n === 3) {
-      const count = sample.recording_srt.split(" --> ").length - 1;
-      if (choice() === "script") {
-        title.textContent = "You kept the script wording";
+    if (tipEl) tipEl.hidden = n !== 2;
+    if (get("file-info")) get("file-info").hidden = n !== 3;
+    if (replayBtn) replayBtn.hidden = n === 3;
+    if (restartBtn) restartBtn.hidden = n !== 3;
+    if (audBtn) audBtn.innerHTML = playHtml;
+
+    tagEl.textContent = ["", "01 / Listen · Recorded demo", "02 / Review · Recorded demo", "03 / Export"][n];
+    if (n === 1) {
+      title.textContent = "Hear a difference?";
+      hint.textContent = "Follow the script as the recording plays.";
+      mainBtn.innerHTML = "Review the word " + arrowHtml;
+      mainBtn.disabled = false;
+      mainBtn.hidden = false;
+      backBtn.textContent = "← Back";
+      if (replayBtn) replayBtn.hidden = !played;
+    } else if (n === 2) {
+      title.textContent = "What did you hear?";
+      hint.textContent = "";
+      const sel = choice();
+      answerLabels.forEach((lbl) => {
+        const val = lbl.querySelector("input")?.value;
+        lbl.classList.toggle("active", Boolean(sel && val === sel));
+      });
+      mainBtn.innerHTML = "Preview subtitles " + arrowHtml;
+      mainBtn.disabled = !sel;
+      mainBtn.hidden = !sel;
+      backBtn.textContent = "← Back";
+      if (tipEl) {
+        tipEl.textContent = !sel
+          ? "Choose the word you want in the subtitles."
+          : sel === "script"
+            ? "Your draft says “slowly”. The recording says “fast”."
+            : "The caption now matches the recording.";
+      }
+    } else if (n === 3) {
+      const sel = choice();
+      const keptRecording = sel === "recording";
+      title.textContent = keptRecording ? "Ready for your edit." : "Draft ready.";
+      const cueCount = sample.recording_srt.split(" --> ").length - 1;
+      hint.textContent = keptRecording
+        ? "You kept “तेज़” (fast). All " + cueCount + " captions keep their original timings."
+        : "You kept “धीरे” (slowly). The recording still says “तेज़” (fast).";
+      if (!keptRecording) {
         message.textContent = "The subtitle still says “slowly” while the recording says “fast”. Go back to change it.";
       }
-      get("file-info").textContent = count + " captions · Original timing preserved";
+      get("file-info").textContent = cueCount + " captions · Original timing preserved";
+      mainBtn.innerHTML = 'Download subtitles <span aria-hidden="true" class="arrow">↓</span>';
+      mainBtn.disabled = false;
+      mainBtn.hidden = false;
+      backBtn.textContent = "Change word";
     }
-    showSentence();
+
+    if (n < 3) {
+      renderWaveform(n === 2);
+      showSentence(n === 2 || (n === 1 && played));
+    }
+
+    // Re-trigger staggered child reveal cleanly on scene change
+    const targetWrap = n === 0 ? start : tour;
+    [...targetWrap.children].forEach((el, idx) => {
+      el.style.setProperty("--order", String(idx));
+    });
     title.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  function finished() {
+  function finishCue() {
     stop();
     played = true;
-    status.textContent = "Played";
-    get("listen-panel").style.setProperty("--played", "100%");
-    main.disabled = step === 2 && !choice();
-    if (step === 1) main.textContent = "Review the caption →";
-    replay.hidden = false;
-    replay.disabled = false;
+    syncPlayback();
+    if (step === 1) {
+      showSentence(true);
+      if (replayBtn) replayBtn.hidden = false;
+    }
+    mainBtn.disabled = step === 2 && !choice();
   }
 
-  function cannotPlay() {
-    if (!step) return;
-    epoch++;
-    showStep(step);
-    message.textContent = "The sample couldn’t play. Try again or read the caption.";
-    replay.hidden = false;
-    if (step === 1) main.textContent = "Review the caption →";
-  }
-
-  async function play() {
+  async function playCue(startAtSec = null) {
+    if (!sample) return;
     const token = ++epoch;
     const current = step;
     stop();
     message.textContent = "";
-    main.disabled = replay.disabled = true;
-    clearTimeout(failsafe);
-    failsafe = setTimeout(() => cannotPlay(), 8000);
-    if (current === 1) main.textContent = "Playing…";
+    const targetTime =
+      startAtSec !== null
+        ? startAtSec
+        : player.currentTime >= from && player.currentTime < to - 0.05
+          ? player.currentTime
+          : from;
+
+    clearTimeout(failsafeTimer);
+    failsafeTimer = setTimeout(() => {
+      if (token === epoch && body.classList.contains("playing")) {
+        finishCue();
+      }
+    }, 8000);
+
     try {
-      player.currentTime = from;
+      player.currentTime = targetTime;
       await player.play();
       if (token !== epoch || step !== current) return;
+      body.classList.add("playing");
       tour.classList.add("listening");
+      setAudioLabels();
+      spinRecord();
       const tick = () => {
-        if (token !== epoch || current !== step) return;
-        const t = player.currentTime;
-        if (t >= to || player.ended) return finished();
-        if (status.textContent !== "Playing") status.textContent = "Playing";
-        get("listen-panel").style.setProperty("--played", Math.max(0, 100 * (t - from) / (to - from)) + "%");
-        words.forEach((word, i) => caption.children[i].classList.toggle("reading", t >= word.start && t < word.end));
-        frame = requestAnimationFrame(tick);
+        if (token !== epoch || step !== current) return;
+        if (player.currentTime >= to || player.ended) {
+          finishCue();
+          return;
+        }
+        syncPlayback();
+        if (!player.paused && !player.ended) {
+          frame = requestAnimationFrame(tick);
+        }
       };
       tick();
     } catch {
-      if (token !== epoch || current !== step) return;
-      cannotPlay();
+      if (token !== epoch || step !== current) return;
+      stop();
+      announce("Audio could not play automatically. Tap Play or choose a word.");
+      if (replayBtn && step < 3) replayBtn.hidden = false;
     }
   }
 
-  get("try-demo-btn").addEventListener("click", async (event) => {
+  function toggleAudio() {
+    if (step === 0 || !sample) {
+      openAndStartDemo(true);
+      return;
+    }
+    if (!player.paused) {
+      stop();
+      syncPlayback();
+      return;
+    }
+    playCue();
+  }
+
+  async function openAndStartDemo(autoplay = true) {
     const token = ++epoch;
-    const btn = event.currentTarget;
-    btn.disabled = true;
+    const triggerBtn = get("try-demo-btn");
+    if (triggerBtn) triggerBtn.disabled = true;
     try {
       const response = await fetch(fixture);
       if (!response.ok) throw new Error();
@@ -168,55 +505,113 @@ function createGuide({ fixture, getAudio }) {
       if (!src || token !== epoch) return;
       sample = data;
       ({ issue, from, to, words } = data);
-      inputs.forEach((input) => { input.checked = false; });
+      inputs.forEach((input) => {
+        input.checked = false;
+      });
+      answerLabels.forEach((lbl) => lbl.classList.remove("active"));
       played = false;
       player.src = src;
       player.playbackRate = 1;
-      get("listen-panel").style.setProperty("--played", "0%");
-      wave.hidden = false;
-      wave.parentElement.hidden = true;
-      drawPhrase(wave, data, () => fetch(src).then((r) => r.arrayBuffer()), issue.start, issue.end, from, to);
-      start.hidden = true;
-      tour.hidden = false;
+      computeRealPeaks(src).then(() => {
+        if (sample === data && (step === 1 || step === 2)) {
+          renderWaveform(step === 2);
+        }
+      });
       showStep(1);
+      if (autoplay) await playCue(from);
     } catch {
-      showError("Couldn’t open the recorded example. Please reload this page.");
+      announce("Couldn’t load the recorded demo audio.");
     } finally {
-      btn.disabled = false;
+      if (triggerBtn) triggerBtn.disabled = false;
     }
+  }
+
+  function leave(nextScene = "home") {
+    epoch++;
+    stop();
+    step = 0;
+    sample = null;
+    peaks = null;
+    start.hidden = false;
+    tour.hidden = true;
+    player.removeAttribute("src");
+    player.load();
+    body.dataset.scene = nextScene;
+    if (sideEl) sideEl.textContent = "A";
+    updateFooterRoute();
+    updateReceipt();
+    const btn = get("try-demo-btn");
+    if (btn) btn.disabled = false;
+    setAudioLabels();
+  }
+
+  get("try-demo-btn")?.addEventListener("click", () => openAndStartDemo(true));
+  disc?.addEventListener("click", toggleAudio);
+  audBtn?.addEventListener("click", toggleAudio);
+  replayBtn?.addEventListener("click", () => playCue(from));
+  restartBtn?.addEventListener("click", () => {
+    leave("home");
+    renderHeroTitle();
   });
 
   options.addEventListener("change", () => {
-    main.disabled = !player.paused;
-    showSentence();
+    const sel = choice();
+    answerLabels.forEach((lbl) => {
+      const val = lbl.querySelector("input")?.value;
+      lbl.classList.toggle("active", Boolean(sel && val === sel));
+    });
+    showSentence(true, true);
+    mainBtn.disabled = !sel;
+    mainBtn.hidden = !sel;
+    if (tipEl) {
+      tipEl.textContent =
+        sel === "script"
+          ? "Your draft says “slowly”. The recording says “fast”."
+          : "The caption now matches the recording.";
+    }
+    playCue(from);
   });
-  replay.addEventListener("click", play);
-  get("tour-back").addEventListener("click", () => {
+
+  backBtn?.addEventListener("click", () => {
     if (step > 1) showStep(step - 1);
     else {
-      leave();
-      get("try-demo-btn").focus();
+      leave("home");
+      get("try-demo-btn")?.focus();
     }
   });
-  main.addEventListener("click", async () => {
+
+  mainBtn?.addEventListener("click", () => {
     if (step === 1) {
-      if (played || message.textContent) showStep(2);
-      else await play();
+      showStep(2);
     } else if (step === 2 && choice()) {
       showStep(3);
-    } else if (step === 3) {
+    } else if (step === 3 && sample) {
       const match = choice() === "recording";
       const srt = match ? sample.recording_srt : sample.draft_srt;
+      const filename = match ? "meghalaya-reviewed.srt" : "meghalaya-script-draft.srt";
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([srt], { type: "application/x-subrip;charset=utf-8" }));
-      link.download = match ? "meghalaya-reviewed.srt" : "meghalaya-script-draft.srt";
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(link.href);
-      message.textContent = match ? "Download started. Look for meghalaya-reviewed.srt in your downloads." :
-        "Script draft downloaded. It still differs from the recording.";
+      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+      announce("Download started · " + filename);
+      message.textContent = match
+        ? "Download started. Look for meghalaya-reviewed.srt in your downloads."
+        : "Script draft downloaded. It still differs from the recording.";
     }
   });
-  return { leave };
+
+  window.addEventListener("keydown", (e) => {
+    const homeView = get("view-home");
+    if (!homeView || homeView.hidden || drawer?.open) return;
+    if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || e.target.closest("input,textarea,button,select,a")) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      toggleAudio();
+    }
+  });
+
+  return { leave, closeDrawer };
 }

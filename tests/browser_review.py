@@ -57,45 +57,79 @@ def capture(page, name):
 
 
 def tools(page, view):
-    page.locator("#toolbox summary").click()
+    page.locator("#opener").click()
+    expect(page.locator("#toolbox-drawer")).to_be_visible()
     page.locator('.nav-tab[data-view="' + view + '"]').click()
+    expect(page.locator("#toolbox-drawer")).to_be_hidden()
 
 
 def guided(page, label):
-    expect(page.locator("#start-screen h1")).to_contain_text("Catch caption mistakes before you publish")
+    expect(page.locator("#hero-title")).to_contain_text("Catch")
+    expect(page.locator("#hero-title")).to_contain_text("wrong word.")
+    expect(page.locator("#disc")).to_be_visible()
     expect(page.locator("#view-script-review")).to_be_hidden()
     expect(page.locator("#own-clip")).to_be_hidden()
     capture(page, label + "-start")
+    if page.viewport_size["width"] == 390:
+        page.set_viewport_size({"width": 320, "height": 720})
+        page.wait_for_timeout(80)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, "320-start")
+        capture(page, label + "-start-320")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(80)
+    page.locator("#motion").click()
+    expect(page.locator("html")).to_have_class("still")
+    expect(page.locator("#motion")).to_contain_text("Motion off")
+    page.locator("#motion").click()
+    expect(page.locator("#motion")).to_contain_text("Motion on")
+    assert not page.locator("html").evaluate("(el) => el.classList.contains('still')")
     page.locator("#try-demo-btn").click()
     main = page.locator("#tour-next")
-    expect(main).to_contain_text("Play sample")
-    expect(page.locator("#listen-panel canvas")).to_be_visible()
+    expect(page.locator("body")).to_have_attribute("data-scene", "listen")
+    expect(page.locator("#side")).to_have_text("A")
+    expect(page.locator("#seek")).to_be_attached()
     expect(page.locator("#tour-caption")).to_contain_text("धीरे")
-    main.click()
     page.wait_for_function("""() => {
+        const bars = document.querySelectorAll('#guide-wave i').length;
         const player = document.getElementById('tour-player');
-        return !player.paused && player.currentTime >= 5.746 && player.currentTime < 6.039
-            && document.querySelector('#tour-caption .chosen-word.reading') !== null;
+        return bars > 20 && !player.paused && player.currentTime >= 5.746 && player.currentTime < 6.039
+            && document.querySelector('#tour-caption span.reading') !== null;
     }""")
     capture(page, label + "-listen")
-    expect(main).to_contain_text("Review the caption")
-    assert page.locator("#tour-player").evaluate("(p) => p.paused && Math.abs(p.currentTime - 6.603) < .08")
+    expect(main).to_contain_text("Review the word")
+    page.wait_for_function("""() => {
+        const player = document.getElementById('tour-player');
+        return player.paused && Math.abs(player.currentTime - 6.603) < .08;
+    }""")
+    expect(page.locator("#tour-caption .chosen-word")).to_be_visible()
+    expect(page.locator("#tour-replay")).to_be_visible()
     main.click()
+    expect(page.locator("body")).to_have_attribute("data-scene", "review")
+    expect(page.locator("#side")).to_have_text("B")
+    expect(main).to_be_hidden()
     expect(main).to_be_disabled()
     expect(page.locator('[aria-current="step"]')).to_contain_text("Review")
     page.locator("#tour-replay").click()
-    expect(page.locator("#tour-replay")).to_be_disabled()
-    expect(page.locator("#tour-replay")).to_be_enabled()
+    page.wait_for_function("""() => {
+        const player = document.getElementById('tour-player');
+        return !player.paused && player.currentTime >= 4.7 && player.currentTime < 6.603;
+    }""")
     page.locator('input[value="recording"]').check()
     expect(page.locator("#tour-caption")).to_contain_text("तेज़")
+    expect(main).to_be_visible()
+    expect(main).to_be_enabled()
     capture(page, label + "-guide-review")
     main.click()
+    expect(page.locator("body")).to_have_attribute("data-scene", "export")
+    expect(page.locator("#sheet")).to_contain_text("REVIEWED")
     expect(page.locator("#file-info")).to_contain_text("11 captions")
     capture(page, label + "-export")
     assert download(page, "#tour-next").strip() == OBSERVED.strip()
     page.locator("#tour-back").click()
+    expect(page.locator("body")).to_have_attribute("data-scene", "review")
     page.locator('input[value="script"]').check()
     main.click()
+    expect(page.locator("#sheet")).to_contain_text("DRAFT")
     expect(page.locator("#tour-message")).to_contain_text("still says")
     draft = download(page, "#tour-next")
     assert draft.strip() == OBSERVED.replace("तेज़", "धीरे").strip()
@@ -103,8 +137,13 @@ def guided(page, label):
     for _ in range(3):
         page.locator("#tour-back").click()
     expect(page.locator("#start-screen")).to_be_visible()
+    expect(page.locator("body")).to_have_attribute("data-scene", "home")
     assert not page.locator("#tour-player").get_attribute("src")
-    tools(page, "script-review")
+    page.locator("#opener").click()
+    expect(page.locator("#toolbox-drawer")).to_be_visible()
+    capture(page, label + "-drawer")
+    page.locator('.nav-tab[data-view="script-review"]').click()
+    expect(page.locator("#toolbox-drawer")).to_be_hidden()
 
 
 def review(page, label):
@@ -181,8 +220,10 @@ def public_edits(page):
     assert doc_ai["header_footer_excluded"] is True
     assert doc_ai["latency_seconds"] == 8.42
     assert "job_id" not in doc_ai
-    page.locator("#toolbox summary").click()
+    page.locator("#opener").click()
+    expect(page.locator("#toolbox-drawer")).to_be_visible()
     page.locator("#reset-demo-btn").click()
+    expect(page.locator("#toolbox-drawer")).to_be_hidden()
     tools(page, "script-review")
     expect(page.locator("#quick-download")).to_be_disabled()
 
@@ -240,6 +281,8 @@ def run(browser, mode, base, size, width, height, fake=None):
         page.goto(base + "/", wait_until="domcontentloaded")
         page.evaluate("document.fonts.ready")
         if fake:
+            expect(page.locator("#own-clip")).to_be_visible()
+            capture(page, label + "-start")
             page.locator("#own-clip").click()
             upload(page, fake, label)
         else:
@@ -251,18 +294,24 @@ def run(browser, mode, base, size, width, height, fake=None):
             tools(page, view)
             assert page.locator("main > .app-view:visible").count() == 1
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, view)
+            if mode == "public" and view in ("voice-lab", "captions", "report"):
+                capture(page, label + "-" + view)
         if width == 390:
             page.set_viewport_size({"width": 320, "height": 720})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), label
             page.set_viewport_size({"width": width, "height": height})
         if mode != "public":
             tools(page, "upload")
+            if fake:
+                capture(page, label + "-upload")
             page.locator("#audio-input").set_input_files({"name": "new.wav", "mimeType": "audio/wav", "buffer": make_wav_bytes(1)})
             expect(page.locator("#audio-meta")).to_contain_text("1.00")
             page.locator("#home-resume-btn").click()
             expect(page.locator("#audio-player")).to_have_attribute("src", "/api/session/audio")
-            page.locator("#toolbox summary").click()
+            page.locator("#opener").click()
+            expect(page.locator("#toolbox-drawer")).to_be_visible()
             page.locator("#clear-session-btn").click()
+            expect(page.locator("#toolbox-drawer")).to_be_hidden()
             expect(page.locator("#script-input")).to_have_value("")
             expect(page.locator("#audio-input")).to_have_value("")
             page.reload(wait_until="domcontentloaded")
@@ -298,7 +347,7 @@ def main():
     with sync_playwright() as pw, serve(StaticFiles(directory="public", html=True)) as public:
         browser = pw.chromium.launch(channel=os.environ.get("BOLO_BROWSER", "chrome"))
         try:
-            for size, width, height in [("desktop", 1366, 820), ("mobile", 390, 844)]:
+            for size, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
                 run(browser, "public", public, size, width, height)
                 # Optional real local entry point. The guard blocks analyze, review,
                 # translation, TTS and verification. Only the recorded demo runs.

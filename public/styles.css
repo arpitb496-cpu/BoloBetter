@@ -1,21 +1,21 @@
 :root {
-  --bg: #faf7f2;
-  --surface: #ffffff;
-  --surface-subtle: #f2ece2;
-  --stage-bg: #161412;
-  --stage-surface: #221e1b;
-  --stage-border: rgba(250, 247, 242, 0.14);
-  --stage-text: #faf7f2;
-  --stage-muted: #c8beb2;
-  --border: #e5dfd5;
-  --border-strong: #ccc3b5;
-  --text: #161412;
-  --text-muted: #58524a;
-  --accent: #c2410c;
-  --accent-hover: #9f3308;
-  --accent-soft: #fff3ec;
-  --accent-border: #fdba74;
-  --matched-text: #161412;
+  --bg: #f4efdf;
+  --surface: #fffdf6;
+  --surface-subtle: #ebe3ce;
+  --stage-bg: #191914;
+  --stage-surface: #25241e;
+  --stage-border: rgba(251, 242, 217, 0.16);
+  --stage-text: #fbf2d9;
+  --stage-muted: #c8beaa;
+  --border: #ddd4bf;
+  --border-strong: #bfb49d;
+  --text: #191914;
+  --text-muted: #5a5448;
+  --accent: #db3911;
+  --accent-hover: #b82c0a;
+  --accent-soft: #fdece6;
+  --accent-border: #f59c82;
+  --matched-text: #191914;
   --changed-bg: #fef3c7;
   --changed-border: #d97706;
   --changed-text: #85360b;
@@ -131,7 +131,7 @@ em {
 .app-header {
   position: relative;
   z-index: 10;
-  background: var(--bg);
+  background: transparent;
   border-bottom: 1px solid var(--border);
 }
 
@@ -139,7 +139,7 @@ em {
   width: min(1280px, calc(100% - 160px));
   margin: 0 auto;
   padding: 0;
-  min-height: 64px;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -154,7 +154,13 @@ function ensurePublicAudioLoaded(targetView) {
 function setActiveView(viewName, options = {}) {
   const { updateHash = true } = options;
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
-  if (currentActiveView === "home") guide.leave();
+  if (typeof guide !== "undefined") {
+    guide.closeDrawer();
+    if (currentActiveView === "home" && target !== "home") guide.leave("studio");
+    else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
+  } else if (target !== "home") {
+    document.body.dataset.scene = "studio";
+  }
   ensurePublicAudioLoaded(target);
   if (currentActiveView === "script-review" && target !== "script-review") {
     ++activeSeekToken;
@@ -169,6 +175,7 @@ function setActiveView(viewName, options = {}) {
     }
   }
   currentActiveView = target;
+  if (target !== "home") document.body.dataset.scene = "studio";
 
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
@@ -1128,7 +1135,10 @@ reportExportBtn?.addEventListener("click", () => {
 });
 
 resetDemoBtn.addEventListener("click", () => {
-  if (currentActiveView === "home") guide.leave();
+  if (typeof guide !== "undefined") {
+    guide.closeDrawer();
+    if (currentActiveView === "home") guide.leave("home");
+  }
   ++activeSeekToken;
   stopSegmentMonitor();
   audioPlayer.pause();

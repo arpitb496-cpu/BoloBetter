@@ -84,7 +84,13 @@ const homeResumeBtn = document.getElementById("home-resume-btn");
 function setActiveView(viewName, options = {}) {
   const { updateHash = true } = options;
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
-  if (currentActiveView === "home") guide.leave();
+  if (typeof guide !== "undefined") {
+    guide.closeDrawer();
+    if (currentActiveView === "home" && target !== "home") guide.leave("studio");
+    else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
+  } else if (target !== "home") {
+    document.body.dataset.scene = "studio";
+  }
   if (currentActiveView === "script-review" && target !== "script-review") {
     ++activeSeekToken;
     stopSegmentMonitor();
@@ -97,6 +103,7 @@ function setActiveView(viewName, options = {}) {
   }
   if (target !== "upload") uploadPreview.pause();
   currentActiveView = target;
+  if (target !== "home") document.body.dataset.scene = "studio";
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
     tab.classList.toggle("is-active", active);
@@ -973,6 +980,7 @@ downloadSrtBtn.addEventListener("click", () => {
 clearSessionBtn.addEventListener("click", async () => {
   ++activeSeekToken;
   stopSegmentMonitor();
+  if (typeof guide !== "undefined") guide.closeDrawer();
   try {
     const res = await fetch("/api/session", { method: "DELETE" });
     if (!res.ok) throw new Error();
