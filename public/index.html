@@ -165,9 +165,18 @@
 
     <!-- VIEW 2: SCRIPT REVIEW -->
     <section id="view-script-review" class="app-view" data-view="script-review" hidden aria-label="Script Review">
-      <div>
-        <h1 class="view-title">Check Hindi captions by ear</h1>
-        <p class="view-subtitle" id="review-summary">Compare the script with the recording, choose your wording and export subtitles.</p>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Check Hindi captions by ear</h1>
+          <p class="view-subtitle" id="review-summary">Compare the script with the recording, choose your wording and export subtitles.</p>
+        </div>
+        <aside id="sr-word-strip" class="studio-strip-badge" aria-hidden="true">
+          <div class="strip-words">
+            <span id="sr-strip-intended" lang="hi">नदियाँ</span>
+            <span id="sr-strip-observed" class="strip-circled" lang="hi">नदियां</span>
+          </div>
+          <small id="sr-strip-time">5.314 — 5.712</small>
+        </aside>
       </div>
 
       <div class="review-work">
@@ -275,10 +284,30 @@
 
     <!-- VIEW 3: VOICE LAB -->
     <section id="view-voice-lab" class="app-view" data-view="voice-lab" hidden aria-label="Voice Lab">
-      <div class="view-head">
-        <div>
-          <h2 class="view-title">Voice Quality Lab</h2>
+      <div class="studio-hero">
+        <div class="studio-hero-copy">
+          <div class="studio-tag">Studio / Voice Quality Lab</div>
+          <h2 class="studio-title">Listen closely.</h2>
           <p class="view-subtitle">Inspect Track A source narration alongside recorded evaluation measurements from the local Voice Lab benchmark.</p>
+        </div>
+        <div class="studio-deck" aria-hidden="true">
+          <div class="mini-plate"></div>
+          <div class="mini-platter"></div>
+          <div class="mini-etch"></div>
+          <div class="mini-sticker"><span>बोलो</span><small>45 RPM</small></div>
+          <div class="mini-pin"></div>
+          <div class="print vu" id="vl-meter-plate">
+            <div class="vu-head">
+              <strong>BoloBetter / <span id="vl-vu-track">A</span></strong>
+              <span class="vu-rpm">VOICE QUALITY LAB</span>
+            </div>
+            <div class="meter">
+              <em id="vl-vu-label">ORIGINAL TAKE</em>
+              <div class="vu-bar"></div>
+              <div class="vu-bar"></div>
+            </div>
+            <small>PLAYBACK LEVEL MONITOR</small>
+          </div>
         </div>
       </div>
 
@@ -346,12 +375,24 @@
 
     <!-- VIEW 4: CAPTIONS -->
     <section id="view-captions" class="app-view" data-view="captions" hidden aria-label="Captions">
-      <div class="view-head">
-        <div>
-          <h2 class="view-title">Captions Editor &amp; SRT Export</h2>
+      <div class="studio-hero">
+        <div class="studio-hero-copy">
+          <div class="studio-tag">Studio / Recorded Translation</div>
+          <h2 class="studio-title">Tamil captions</h2>
           <p class="view-subtitle">Edit sentence-aware Tamil cues locally while preserving original timestamps verbatim, then download Hindi or Tamil SRT.</p>
+          <div class="studio-actions">
+            <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>Download Tamil .srt</button>
+          </div>
         </div>
-        <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>Download Tamil .srt</button>
+        <div class="studio-deck" aria-hidden="true">
+          <div class="mini-plate"></div>
+          <div class="mini-platter"></div>
+          <div class="mini-etch"></div>
+          <div class="mini-sticker"><span>बोलो</span><small>HI ↔ TA</small></div>
+          <div class="mini-pin"></div>
+          <div class="print lang">अ</div>
+          <div class="print lang is-ta" lang="ta">அ</div>
+        </div>
       </div>
 
       <div id="cs-approval-banner" class="notice-bar is-caution" role="status">
@@ -442,12 +483,27 @@
 
     <!-- VIEW 5: EVALUATION REPORT -->
     <section id="view-report" class="app-view" data-view="report" hidden aria-label="Evaluation Report">
-      <div class="view-head">
-        <div>
-          <h2 class="view-title">Evaluation Report</h2>
+      <div class="studio-hero">
+        <div class="studio-hero-copy">
+          <div class="studio-tag">Studio / Test Report</div>
+          <h2 class="studio-title">One word apart.</h2>
           <p class="view-subtitle">One recorded Meghalaya clip. Word error rate measures text differences. Pronunciation needs a listener.</p>
+          <div class="studio-actions">
+            <button id="report-export-btn" type="button" class="ts-button">Download Report JSON</button>
+          </div>
         </div>
-        <button id="report-export-btn" type="button" class="ts-button">Download Report JSON</button>
+        <div class="studio-deck" aria-hidden="true">
+          <div class="mini-plate"></div>
+          <div class="mini-platter"></div>
+          <div class="mini-etch"></div>
+          <div class="mini-sticker"><span>बोलो</span><small>REPORT</small></div>
+          <div class="mini-pin"></div>
+          <div class="print ticket">
+            <b id="rep-slip-score">72 / 73</b>
+            <small>WORDS MATCHED</small>
+            <div class="stamp" id="rep-slip-stamp">CHECK THE MEANING</div>
+          </div>
+        </div>
       </div>
 
       <p class="view-subtitle">The guided demo changes one word on purpose. Rule-based alignment finds <span lang="hi">धीरे</span> instead of the recorded <span lang="hi">तेज़</span> at 5.746–6.039 s using saved word timings. No new AI review ran. The results below are separate from that test.</p>

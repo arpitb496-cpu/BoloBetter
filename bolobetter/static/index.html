@@ -166,8 +166,9 @@
 
     <section id="view-upload" class="app-view" data-view="upload" hidden aria-label="Upload">
       <span id="health-pill" class="sr-only" aria-live="polite">Checking backend…</span>
-      <div>
-        <h1 class="view-title">Check your voiceover against the script</h1>
+      <div class="studio-hero-copy">
+        <div class="studio-tag">Local studio · Up to 30 s · Keys stay private</div>
+        <h1 class="studio-title">Check your voiceover against the script</h1>
         <p class="view-subtitle">Listen to differences, choose the caption wording and export timed subtitles.</p>
       </div>
       <div class="sample-row">
@@ -388,9 +389,18 @@
 
     <!-- VIEW 2: SCRIPT REVIEW -->
     <section id="view-script-review" class="app-view" data-view="script-review" hidden aria-label="Script Review">
-      <div>
-        <h1 class="view-title">Check captions by ear</h1>
-        <p class="view-subtitle" id="review-summary">Compare the script with the recording, choose your wording and export subtitles.</p>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Check captions by ear</h1>
+          <p class="view-subtitle" id="review-summary">Compare the script with the recording, choose your wording and export subtitles.</p>
+        </div>
+        <aside id="sr-word-strip" class="studio-strip-badge" hidden aria-hidden="true">
+          <div class="strip-words">
+            <span id="sr-strip-intended" lang="hi">नदियाँ</span>
+            <span id="sr-strip-observed" class="strip-circled" lang="hi">नदियां</span>
+          </div>
+          <small id="sr-strip-time">5.314 — 5.712</small>
+        </aside>
       </div>
 
       <div id="sr-empty-state" class="panel">
@@ -498,12 +508,34 @@
     <!-- VIEW 3: VOICE LAB -->
     <section id="view-voice-lab" class="app-view" data-view="voice-lab" hidden aria-label="Voice Lab">
       <div id="voice-lab-section" class="app-view">
-        <div class="view-head">
-          <div>
-            <h2 class="view-title">Voice Quality Lab</h2>
+        <div class="studio-hero">
+          <div class="studio-hero-copy">
+            <div class="studio-tag">Studio / Voice Quality Lab</div>
+            <h2 class="studio-title">Listen closely.</h2>
             <p class="view-subtitle">Compare existing narration (Track A) against synthesized TTS (Track B) with synchronized A/B listening and human ratings.</p>
+            <div class="studio-actions">
+              <button id="vl-export-btn" type="button" class="btn-secondary" disabled>Export Lab JSON</button>
+            </div>
           </div>
-          <button id="vl-export-btn" type="button" class="btn-secondary" disabled>Export Lab JSON</button>
+          <div class="studio-deck" aria-hidden="true">
+            <div class="mini-plate"></div>
+            <div class="mini-platter"></div>
+            <div class="mini-etch"></div>
+            <div class="mini-sticker"><span>बोलो</span><small>45 RPM</small></div>
+            <div class="mini-pin"></div>
+            <div class="print vu" id="vl-meter-plate">
+              <div class="vu-head">
+                <strong>BoloBetter / <span id="vl-vu-track">A</span></strong>
+                <span class="vu-rpm">VOICE QUALITY LAB</span>
+              </div>
+              <div class="meter">
+                <em id="vl-vu-label">ORIGINAL TAKE</em>
+                <div class="vu-bar"></div>
+                <div class="vu-bar"></div>
+              </div>
+              <small>PLAYBACK LEVEL MONITOR</small>
+            </div>
+          </div>
         </div>
 
         <div id="vl-error-banner" class="notice-bar is-error hidden" role="alert"></div>
@@ -738,12 +770,22 @@
     <!-- VIEW 4: CAPTIONS -->
     <section id="view-captions" class="app-view" data-view="captions" hidden aria-label="Captions">
       <div id="caption-studio-section" class="app-view">
-        <div class="view-head">
-          <div>
-            <h2 class="view-title">Captions &amp; Translation Studio</h2>
+        <div class="studio-hero">
+          <div class="studio-hero-copy">
+            <div class="studio-tag">Studio / Multilingual Captions</div>
+            <h2 class="studio-title">Captions &amp; Translation Studio</h2>
             <p class="view-subtitle">Edit translated captions cue-by-cue while preserving verified word and sentence timestamps.</p>
+            <span id="cs-meta-status" class="muted-meta">Waiting for analyzed captions</span>
           </div>
-          <span id="cs-meta-status" class="muted-meta">Waiting for analyzed captions</span>
+          <div class="studio-deck" aria-hidden="true">
+            <div class="mini-plate"></div>
+            <div class="mini-platter"></div>
+            <div class="mini-etch"></div>
+            <div class="mini-sticker"><span>बोलो</span><small>HI ↔ TA</small></div>
+            <div class="mini-pin"></div>
+            <div class="print lang">अ</div>
+            <div class="print lang is-ta" lang="ta">அ</div>
+          </div>
         </div>
 
         <div id="cs-approval-banner" class="notice-bar is-caution" role="status">
@@ -971,10 +1013,23 @@
 
     <!-- VIEW 5: EVALUATION REPORT -->
     <section id="view-report" class="app-view" data-view="report" hidden aria-label="Evaluation Report">
-      <div class="view-head">
-        <div>
-          <h2 class="view-title">Evaluation Report</h2>
+      <div class="studio-hero">
+        <div class="studio-hero-copy">
+          <div class="studio-tag">Studio / Test Report</div>
+          <h2 class="studio-title">One word apart.</h2>
           <p class="view-subtitle">Recorded Meghalaya results only. Your current clip has its own metrics under Review.</p>
+        </div>
+        <div class="studio-deck" aria-hidden="true">
+          <div class="mini-plate"></div>
+          <div class="mini-platter"></div>
+          <div class="mini-etch"></div>
+          <div class="mini-sticker"><span>बोलो</span><small>REPORT</small></div>
+          <div class="mini-pin"></div>
+          <div class="print ticket">
+            <b id="rep-slip-score">72 / 73</b>
+            <small>WORDS MATCHED</small>
+            <div class="stamp" id="rep-slip-stamp">CHECK THE MEANING</div>
+          </div>
         </div>
       </div>
 

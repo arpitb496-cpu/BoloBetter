@@ -1,3 +1,34 @@
+// Decodes WAV amplitude peaks once and shares across vinyl waveform and Voice Lab level monitor.
+const _boloPeakCache = new Map();
+async function decodeAudioPeakSeries(src, cols = 104, range = null) {
+  if (!src || !window.OfflineAudioContext) return null;
+  const cacheKey = src + "|" + cols + "|" + (range ? range.from + "-" + range.to : "full");
+  if (_boloPeakCache.has(cacheKey)) return _boloPeakCache.get(cacheKey);
+  try {
+    const resp = await fetch(src);
+    if (!resp.ok) return null;
+    const buf = await resp.arrayBuffer();
+    const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(buf);
+    const data = decoded.getChannelData(0);
+    const startSec = range ? Math.max(0, range.from) : 0;
+    const spanSec = range ? Math.max(0.1, range.to - range.from) : data.length / decoded.sampleRate;
+    const out = [];
+    for (let i = 0; i < cols; i++) {
+      const s = Math.max(0, Math.floor((startSec + (i / cols) * spanSec) * decoded.sampleRate));
+      const e = Math.min(data.length, Math.floor((startSec + ((i + 1) / cols) * spanSec) * decoded.sampleRate));
+      let pk = 0;
+      for (let j = s; j < e; j++) pk = Math.max(pk, Math.abs(data[j]));
+      out.push(pk);
+    }
+    const maxPk = Math.max(0.001, ...out);
+    const scaled = out.map((p) => Math.max(6, Math.round(Math.pow(p / maxPk, 0.78) * 100)));
+    _boloPeakCache.set(cacheKey, scaled);
+    return scaled;
+  } catch {
+    return null;
+  }
+}
+
 // Vinyl-record interactive guide backed by real recorded audio, decoded peaks, and genuine SRT export.
 function createGuide({ fixture, getAudio, onExitToStudio }) {
   const get = (id) => document.getElementById(id);
@@ -191,27 +222,7 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
   }
 
   async function computeRealPeaks(src) {
-    if (!window.OfflineAudioContext || peaks) return peaks;
-    try {
-      const resp = await fetch(src);
-      const buf = await resp.arrayBuffer();
-      const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(buf);
-      const data = decoded.getChannelData(0);
-      const cols = 104;
-      const win = Math.max(0.1, to - from);
-      const out = [];
-      for (let i = 0; i < cols; i++) {
-        const s = Math.max(0, Math.floor((from + (i / cols) * win) * decoded.sampleRate));
-        const e = Math.min(data.length, Math.floor((from + ((i + 1) / cols) * win) * decoded.sampleRate));
-        let pk = 0;
-        for (let j = s; j < e; j++) pk = Math.max(pk, Math.abs(data[j]));
-        out.push(pk);
-      }
-      const maxPk = Math.max(0.001, ...out);
-      peaks = out.map((p) => Math.max(6, Math.round(Math.pow(p / maxPk, 0.78) * 100)));
-    } catch {
-      peaks = null;
-    }
+    if (!peaks) peaks = await decodeAudioPeakSeries(src, 104, { from, to });
     return peaks;
   }
 

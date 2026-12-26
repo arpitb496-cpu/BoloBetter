@@ -1613,3 +1613,480 @@ input:focus {
     min-height: 44px;
   }
 }
+
+/* ==========================================================================
+   Listening Room Extensions: Voice Lab (Yellow VU), Captions (Blue Cards),
+   Evaluation Report (Printed Score Slip), Upload & Dictate (Editorial Paper)
+   ========================================================================== */
+
+body[data-scene="voice-lab"] {
+  --bg: #f2c851;
+  --paper: #f2c851;
+  --surface: #fff9ea;
+  --surface-subtle: #f5d87a;
+  --border: rgba(39, 35, 29, 0.22);
+  --border-strong: rgba(39, 35, 29, 0.45);
+  --text: #191914;
+  --text-muted: #453816;
+  --accent: #85260d;
+  --accent-hover: #621b07;
+  --accent-soft: #fae4a6;
+  --accent-border: rgba(133, 38, 13, 0.42);
+  --vinyl-accent: #85260d;
+}
+
+body[data-scene="captions"] {
+  --bg: #cfdfec;
+  --paper: #cfdfec;
+  --surface: #fffdf8;
+  --surface-subtle: #e1ecf5;
+  --border: rgba(25, 25, 20, 0.2);
+  --border-strong: rgba(25, 25, 20, 0.4);
+  --text: #191914;
+  --text-muted: #2d4054;
+  --accent: #1b4994;
+  --accent-hover: #133671;
+  --accent-soft: #dfeaf6;
+  --accent-border: rgba(27, 73, 148, 0.36);
+  --vinyl-accent: #1b4994;
+}
+
+body[data-scene="report"] {
+  --bg: #dedfca;
+  --paper: #dedfca;
+  --surface: #fffaed;
+  --surface-subtle: #d3d5ba;
+  --border: rgba(25, 25, 20, 0.22);
+  --border-strong: rgba(25, 25, 20, 0.42);
+  --text: #191914;
+  --text-muted: #3c4030;
+  --accent: #c1340d;
+  --accent-hover: #972708;
+  --accent-soft: #f3e2ce;
+  --accent-border: rgba(193, 52, 13, 0.38);
+  --vinyl-accent: #c1340d;
+}
+
+body[data-scene="upload"] {
+  --surface: #fffaed;
+  --surface-subtle: #ece4ce;
+  --border: rgba(39, 35, 29, 0.2);
+  --border-strong: rgba(39, 35, 29, 0.42);
+}
+
+/* Editorial Studio Header + Mini Turntable Print Artifacts */
+.studio-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 310px);
+  gap: 28px;
+  align-items: center;
+}
+
+.studio-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.studio-hero-copy .studio-actions {
+  margin-top: 6px;
+}
+
+.studio-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 0.78rem/1.3 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+.studio-tag:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.studio-tag:after {
+  content: "";
+  width: 34px;
+  border-top: 1px solid currentColor;
+  opacity: 0.7;
+}
+
+.studio-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: clamp(2rem, 3.8vw, 3.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  color: var(--text);
+}
+
+.studio-deck {
+  position: relative;
+  aspect-ratio: 1;
+  width: min(100%, 290px);
+  justify-self: center;
+  container-type: inline-size;
+  transform: rotate(3deg);
+}
+
+.mini-plate,
+.mini-platter,
+.mini-etch,
+.mini-sticker,
+.mini-pin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.mini-plate {
+  background: #171717;
+  border: 1px solid #060606;
+  box-shadow:
+    inset 0 0 0 2px #747371,
+    inset 0 0 0 4px #090909,
+    2px 14px 28px rgba(25, 20, 12, 0.24);
+}
+
+.mini-platter {
+  inset: 1%;
+  background:
+    repeating-radial-gradient(circle closest-side, #1114 0 .25%, #0009 .35%, #ffffff14 .49%, #12121261 .68%, #3332 .88%),
+    conic-gradient(from 4deg, #0b0b0a, #202020 28deg, #585856 54deg, #2d2d2c 70deg, #10100f 104deg, #0a0a0a 140deg, #4b4a46 218deg, #171716 276deg, #0b0b0a);
+}
+
+.mini-etch {
+  inset: 1.8%;
+  opacity: 0.85;
+  background: repeating-radial-gradient(circle closest-side, transparent 0 10.4%, #0004 10.5% 10.8%, #eeeeee33 10.9%, #1116 11.2%, transparent 11.5% 11.9%);
+}
+
+.mini-sticker {
+  inset: 31%;
+  background: #f0532a;
+  color: #171612;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px #0003, 0 0 0 2px #10100f;
+}
+
+.mini-sticker span {
+  font: 700 11cqw/1 "Kohinoor Devanagari", "Noto Sans Devanagari", var(--font-sans);
+}
+
+.mini-sticker small {
+  font: 700 3.2cqw/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  margin-top: 2cqw;
+}
+
+.mini-pin {
+  inset: 48.2%;
+  background: radial-gradient(circle at 40% 28%, #fff 3%, #d9d4c4 30%, #555 68%, #222 86%);
+  box-shadow: 1px 2px 3px #0009;
+}
+
+body[data-scene="voice-lab"] .mini-sticker { background: #efd26b; }
+body[data-scene="captions"] .mini-sticker { background: #aaccf9; }
+body[data-scene="report"] .mini-sticker { background: #d0dcab; }
+
+.studio-deck .print {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  background: #fff9ea;
+  box-shadow: 1px 2px 4px #1b160d3a, 0 14px 28px #21170a44;
+  border: 1px solid #21170a28;
+  color: #1a1916;
+  line-height: 1;
+  text-align: center;
+  animation: studioFlyIn 0.55s var(--m-ease-out) backwards;
+}
+
+@keyframes studioFlyIn {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 18px, 0) rotate(14deg);
+  }
+}
+
+.studio-deck .print small {
+  font: 600 3.3cqw var(--font-mono);
+  letter-spacing: 0.09em;
+}
+
+/* Voice Lab metallic aluminum VU meter plate */
+.studio-deck .print.vu {
+  width: 88%;
+  left: 5%;
+  top: 30%;
+  padding: 5% 6%;
+  background: linear-gradient(118deg, #dad6c9, #f8f5e7 28%, #b8b5ae 71%, #e8e3d5);
+  box-shadow: 0 4px 0 #5d5b53, 0 8px 1px #31302a, 4px 18px 26px #0006;
+  border-radius: 2.4cqw;
+  transform: rotate(-2deg);
+  display: block;
+}
+
+.vu-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2.6cqw;
+}
+
+.vu-head strong {
+  font-size: 5cqw;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.vu-rpm {
+  font: 600 2.7cqw var(--font-mono);
+  opacity: 0.72;
+}
+
+.studio-deck .vu .meter {
+  background: #1f201b;
+  padding: 3.4cqw 3.4cqw 2.8cqw;
+  border-radius: 0.8cqw;
+  box-shadow: inset 0 2px 6px #000b;
+  margin-bottom: 2.4cqw;
+}
+
+.studio-deck .meter em {
+  display: block;
+  color: #f6eccc;
+  font: 500 2.7cqw var(--font-mono);
+  text-align: left;
+  margin-bottom: 1.4cqw;
+}
+
+.studio-deck .vu-bar {
+  height: 4.5cqw;
+  margin: 1.4cqw 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 2.4%, #1f201b 2.4% 3.3%),
+    linear-gradient(to right, #eecd69 0 62%, #ff542e 62%);
+  clip-path: inset(0 var(--trim, 68%) 0 0);
+  transition: clip-path 110ms ease-out;
+}
+
+.studio-deck .vu-bar:last-child {
+  clip-path: inset(0 var(--trim, 76%) 0 0);
+}
+
+/* Captions dealt script letter cards (Hindi cream + Tamil cobalt) */
+.studio-deck .print.lang {
+  width: 47%;
+  aspect-ratio: 4 / 5;
+  font: 650 25cqw/1 "Kohinoor Devanagari", "Noto Sans Devanagari", var(--font-sans);
+  left: 6%;
+  top: 22%;
+  transform: rotate(-10deg);
+  padding-top: 0.14em;
+}
+
+.studio-deck .print.lang.is-ta {
+  background: #234c9c;
+  color: #f7f4e2;
+  left: 48%;
+  top: 17%;
+  transform: rotate(9deg);
+  font: 650 22cqw/1 "Kohinoor Tamil", "Noto Sans Tamil", var(--font-sans);
+  padding-top: 0;
+  animation-delay: 120ms;
+}
+
+/* Evaluation Report printed score-slip ticket */
+.studio-deck .print.ticket {
+  width: 86%;
+  height: 48%;
+  top: 26%;
+  left: 6%;
+  transform: rotate(5deg);
+  background: #f9f1d7;
+  border: 2cqw solid #f9f1d7;
+  outline: 1px solid #1b1712;
+  outline-offset: -3.2cqw;
+}
+
+.studio-deck .ticket b {
+  font-size: 16cqw;
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  margin-bottom: 1cqw;
+}
+
+.studio-deck .ticket .stamp {
+  display: inline-block;
+  font: 700 3.5cqw var(--font-mono);
+  color: #c1340d;
+  border-block: 1.5px solid #c1340d;
+  padding: 1.2cqw 2cqw;
+  margin-top: 3.2cqw;
+  letter-spacing: 0.04em;
+}
+
+/* Blue Editorial Caption Cards */
+body[data-scene="captions"] .cs-cue-row {
+  border-color: rgba(27, 73, 148, 0.24);
+  border-left: 4px solid #234c9c;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(19, 54, 113, 0.05);
+}
+
+body[data-scene="captions"] .cs-cue-row:focus-within {
+  border-color: #1b4994;
+  box-shadow: 0 0 0 3px rgba(27, 73, 148, 0.14);
+}
+
+body[data-scene="captions"] .cs-cue-index {
+  color: #1b4994;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Evaluation Report Printed Score-Slip Aesthetics */
+body[data-scene="report"] .report-kpi {
+  background: #fffaed;
+  border: 1px solid rgba(25, 25, 20, 0.22);
+  border-top: 3px solid #191914;
+  border-radius: 6px;
+}
+
+body[data-scene="report"] .report-kpi strong {
+  font-family: var(--font-sans);
+  letter-spacing: -0.04em;
+}
+
+body[data-scene="report"] .panel {
+  border-radius: 8px;
+}
+
+/* Script Review Desktop Circled Spelling Strip (hidden below 960px to preserve mobile fold!) */
+.studio-strip-badge {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .studio-strip-badge:not([hidden]) {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 22px;
+    background: #f9efcf;
+    border: 1px solid rgba(27, 23, 18, 0.24);
+    box-shadow: 1px 4px 12px rgba(27, 22, 13, 0.12);
+    transform: rotate(-2deg);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .strip-words {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font: 700 1.4rem/1.25 "Kohinoor Devanagari", "Noto Sans Devanagari", var(--font-sans);
+    color: #191914;
+  }
+
+  .strip-circled {
+    position: relative;
+    padding: 2px 10px;
+    color: #db3911;
+  }
+
+  .strip-circled:after {
+    content: "";
+    position: absolute;
+    inset: -3px -5px;
+    border: 2px solid #db3911;
+    border-radius: 50%;
+    transform: rotate(-4deg);
+    pointer-events: none;
+  }
+
+  .studio-strip-badge small {
+    font: 600 0.72rem/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: #5a5448;
+  }
+}
+
+/* Local Upload / PDF / Dictate Vinyl Editorial Polish */
+body[data-scene="upload"] .sample-row {
+  background: #ece4ce;
+  border: 1px solid rgba(39, 35, 29, 0.22);
+  border-radius: 8px;
+}
+
+body[data-scene="upload"] .panel {
+  border-color: rgba(39, 35, 29, 0.24);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(25, 20, 12, 0.04);
+}
+
+body[data-scene="upload"] .language-options {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #faf3df;
+}
+
+body[data-scene="upload"] .language-options > summary {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Responsive Studio Hero (Mobile 390px and 320px) */
+@media (max-width: 760px) {
+  .studio-hero {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .studio-deck {
+    order: -1;
+    width: min(56vw, 206px);
+  }
+
+  .studio-title {
+    font-size: clamp(1.75rem, 8vw, 2.35rem);
+  }
+}
+
+@media (max-width: 375px) {
+  .studio-deck {
+    width: min(60vw, 188px);
+  }
+}
+
+html.still .studio-deck .print {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-deck .print {
+    animation: none !important;
+    transition: none !important;
+  }
+}

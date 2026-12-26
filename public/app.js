@@ -156,10 +156,10 @@ function setActiveView(viewName, options = {}) {
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
   if (typeof guide !== "undefined") {
     guide.closeDrawer();
-    if (currentActiveView === "home" && target !== "home") guide.leave("studio");
+    if (currentActiveView === "home" && target !== "home") guide.leave(target);
     else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
   } else if (target !== "home") {
-    document.body.dataset.scene = "studio";
+    document.body.dataset.scene = target;
   }
   ensurePublicAudioLoaded(target);
   if (currentActiveView === "script-review" && target !== "script-review") {
@@ -175,7 +175,7 @@ function setActiveView(viewName, options = {}) {
     }
   }
   currentActiveView = target;
-  if (target !== "home") document.body.dataset.scene = "studio";
+  if (target !== "home") document.body.dataset.scene = target;
 
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
@@ -1255,3 +1255,6 @@ const guide = createGuide({
   },
 });
 initPublicDemo();
+if (typeof attachStudioMeter === "function" && typeof decodeAudioPeakSeries === "function") {
+  attachStudioMeter({ audioA: vlAudioA, getPeaks: (src) => decodeAudioPeakSeries(src, 160) });
+}

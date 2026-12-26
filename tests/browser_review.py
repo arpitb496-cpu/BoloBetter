@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -307,6 +308,21 @@ def run(browser, mode, base, size, width, height, fake=None):
         for view in ["home", "voice-lab", "captions", "report", "script-review"]:
             tools(page, view)
             assert page.locator("main > .app-view:visible").count() == 1
+            expect(page.locator("body")).to_have_attribute("data-scene", view)
+            if view == "voice-lab":
+                expect(page.locator("#vl-meter-plate")).to_be_visible()
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(242, 200, 81)"
+                if mode == "public":
+                    page.locator("#vl-audio-a").evaluate("(a) => a.play()")
+                    expect(page.locator("#vl-meter-plate")).to_have_class(re.compile(r"\bis-live\b"))
+                    page.locator("#vl-audio-a").evaluate("(a) => { a.pause(); a.currentTime = 0; }")
+                    expect(page.locator("#vl-meter-plate")).not_to_have_class(re.compile(r"\bis-live\b"))
+            elif view == "captions":
+                expect(page.locator("#view-captions .print.lang").first).to_be_visible()
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(207, 223, 236)"
+            elif view == "report":
+                expect(page.locator("#view-report .print.ticket")).to_contain_text("72 / 73")
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(222, 223, 202)"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, view)
             if mode == "public" and view in ("voice-lab", "captions", "report"):
                 capture(page, label + "-" + view)
@@ -317,6 +333,13 @@ def run(browser, mode, base, size, width, height, fake=None):
                 page.set_viewport_size({"width": width, "height": height})
         if mode != "public":
             tools(page, "upload")
+            expect(page.locator("body")).to_have_attribute("data-scene", "upload")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, "upload")
+            if width == 390:
+                page.set_viewport_size({"width": 320, "height": 720})
+                page.wait_for_timeout(40)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, "320", "upload")
+                page.set_viewport_size({"width": width, "height": height})
             if fake:
                 capture(page, label + "-upload")
             page.locator("#audio-input").set_input_files({"name": "new.wav", "mimeType": "audio/wav", "buffer": make_wav_bytes(1)})

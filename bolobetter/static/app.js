@@ -108,10 +108,10 @@ function setActiveView(viewName, options = {}) {
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
   if (typeof guide !== "undefined") {
     guide.closeDrawer();
-    if (currentActiveView === "home" && target !== "home") guide.leave("studio");
+    if (currentActiveView === "home" && target !== "home") guide.leave(target);
     else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
   } else if (target !== "home") {
-    document.body.dataset.scene = "studio";
+    document.body.dataset.scene = target;
   }
   if (currentActiveView === "script-review" && target !== "script-review") {
     ++activeSeekToken;
@@ -125,7 +125,7 @@ function setActiveView(viewName, options = {}) {
   }
   if (target !== "upload") uploadPreview.pause();
   currentActiveView = target;
-  if (target !== "home") document.body.dataset.scene = "studio";
+  if (target !== "home") document.body.dataset.scene = target;
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
     tab.classList.toggle("is-active", active);
@@ -2737,4 +2737,7 @@ if (VALID_VIEWS.has(initialHashView)) {
 updateScriptWordCount();
 checkHealth();
 loadVoiceLabSuite();
+if (typeof attachStudioMeter === "function" && typeof decodeAudioPeakSeries === "function") {
+  attachStudioMeter({ audioA: vlAudioA, audioB: vlAudioB, getPeaks: (src) => decodeAudioPeakSeries(src, 160) });
+}
 const sessionReady = loadCaptionStudioCatalog().then(() => loadSessionState());

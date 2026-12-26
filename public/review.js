@@ -194,8 +194,96 @@ function renderCaptionReview({ analysis, review, decisions, srt, play, decide, d
       preview.replaceChildren(line.slice(0, offset), make("mark", "", word), line.slice(offset + word.length));
     }
   }
+  const strip = byId("sr-word-strip");
+  if (strip) {
+    if (issues.length) {
+      const first = issues[0];
+      const si = byId("sr-strip-intended");
+      const so = byId("sr-strip-observed");
+      const st = byId("sr-strip-time");
+      if (si) si.textContent = first.intended || "—";
+      if (so) so.textContent = first.observed || "—";
+      if (st) {
+        st.textContent = first.start != null
+          ? `${Number(first.start).toFixed(3)} — ${Number(first.end).toFixed(3)}`
+          : "TIMING N/A";
+      }
+      strip.hidden = false;
+    } else {
+      strip.hidden = true;
+    }
+  }
   const save = byId("quick-download");
   save.disabled = !!pending || !blocks.length;
   save.textContent = recorded ? "Download Hindi SRT" : "Download SRT";
   save.onclick = () => download(applied > 0);
+}
+
+// Drives the Voice Lab aluminum VU bars strictly from real decoded peaks while audio plays.
+function attachStudioMeter({ audioA, audioB, getPeaks }) {
+  const plate = document.getElementById("vl-meter-plate");
+  if (!plate || !audioA) return;
+  const bars = [...plate.querySelectorAll(".vu-bar")];
+  const trackEl = document.getElementById("vl-vu-track");
+  const labelEl = document.getElementById("vl-vu-label");
+  let rafId = 0;
+
+  const isReduced = () =>
+    document.documentElement.classList.contains("still") ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const clearBars = () => {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    plate.classList.remove("is-live");
+    bars.forEach((bar) => bar.style.removeProperty("--trim"));
+  };
+
+  const bindTrack = (el, slot, desc) => {
+    if (!el) return;
+    let peaks = null;
+    let loadingFor = "";
+
+    const ensurePeaks = async () => {
+      const src = el.currentSrc || el.src;
+      if (!src || loadingFor === src) return;
+      loadingFor = src;
+      peaks = await getPeaks(src);
+    };
+
+    const step = () => {
+      if (el.paused || el.ended || isReduced()) {
+        clearBars();
+        return;
+      }
+      if (peaks && peaks.length && Number.isFinite(el.duration) && el.duration > 0) {
+        const frac = Math.max(0, Math.min(0.999, el.currentTime / el.duration));
+        const idx = Math.min(peaks.length - 1, Math.floor(frac * peaks.length));
+        bars.forEach((bar, offset) => {
+          const val = peaks[Math.min(peaks.length - 1, idx + offset)] ?? 0;
+          bar.style.setProperty("--trim", `${Math.max(4, 100 - Math.max(8, val))}%`);
+        });
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    el.addEventListener("play", () => {
+      clearBars();
+      if (trackEl) trackEl.textContent = slot;
+      if (labelEl) labelEl.textContent = desc;
+      if (isReduced()) return;
+      plate.classList.add("is-live");
+      ensurePeaks().then(() => {
+        if (!el.paused && !el.ended && !isReduced()) {
+          rafId = requestAnimationFrame(step);
+        }
+      });
+    });
+
+    el.addEventListener("pause", clearBars);
+    el.addEventListener("ended", clearBars);
+  };
+
+  bindTrack(audioA, "A", "ORIGINAL TAKE");
+  bindTrack(audioB, "B", "SYNTHESIZED TTS");
 }
