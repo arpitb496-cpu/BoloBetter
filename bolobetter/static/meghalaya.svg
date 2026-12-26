@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" preserveAspectRatio="xMidYMid slice">
+  <title>Illustration of a river and living root bridge in Meghalaya</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#bfded6"/><stop offset=".59" stop-color="#fcf1d0"/><stop offset="1" stop-color="#8cc4b6"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".25" y2="1">
+      <stop stop-color="#f7ecca"/><stop offset="1" stop-color="#4d9d99"/>
+    </linearGradient>
+    <g id="leaf">
+      <path d="M0 0C-15-55-52-68-88-65Q-57-35 0 0M-8-10Q-11-72-53-106Q-48-47-8-10M-14-10Q-72-43-103-21Q-61-5-14-10M0 0Q-1-52 33-79Q33-30 0 0"/>
+    </g>
+    <g id="tree">
+      <path d="M0 0L-4-79L10-118M-2-44L-33-94M-3-62L30-104" fill="none" stroke="currentColor" stroke-width="4"/>
+      <path d="M-54-90Q-83-95-63-111Q-71-139-40-136Q-21-169 9-145Q35-157 43-133Q65-133 62-111Q82-85 55-81Q50-69 26-78Q15-66 0-79Q-9-69-25-80Q-49-73-54-90"/>
+    </g>
+    <filter id="paper" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H900V480H0Z"/>
+  <circle fill="#fff6d9" cx="554" cy="134" r="59"/>
+  <path fill="#a3cbc1" d="M0 190Q124 92 170 116T253 125Q297 119 371 157T499 187Q559 159 615 154T801 103L900 88V430H0Z"/>
+  <path fill="#77afa4" d="M0 109Q139 123 261 203T474 228Q528 196 594 196T719 149Q833 75 900 106V420H0Z"/>
+  <path fill="#e2eccc" opacity=".7" d="M155 187L506 204L235 198M485 177L745 168L634 177M320 157L506 166L421 166"/>
+  <path fill="#43897e" d="M0 176Q84 124 192 173T329 235Q395 249 460 270L525 295Q589 236 630 225T723 186L900 147V480H0"/>
+  <path d="M581 247Q585 276 554 311L563 312Q596 277 596 239L590 245L574 289L585 245" fill="#ceedda"/>
+  <path d="M444 284Q620 309 520 332T512 379Q637 414 795 480H92Q244 411 420 378T481 330Q547 306 430 291" fill="url(#water)"/>
+  <g fill="none" stroke="#eee8c6" stroke-linecap="round" stroke-width="3"><path d="M495 313h25m-60 43h42m-93 40h106m-26 22h116m-326 32h95m18-29h41m-90-13h39m48 28h17m-53 19h105"/></g>
+  <g fill="#296f63" color="#296f63">
+    <use href="#tree" transform="translate(245 291) scale(.62)"/><use href="#tree" transform="translate(164 283) scale(.9)"/>
+    <use href="#tree" transform="translate(650 314) scale(.66)"/><use href="#tree" transform="translate(721 284) scale(.82)"/>
+    <path d="M0 200Q85 181 155 227T341 298L447 319L399 342L243 381L0 441M900 205L812 215L729 272L538 353L900 478"/>
+  </g>
+  <g stroke="#224c42" fill="none" stroke-linecap="round">
+    <path d="M114 210Q420 338 777 205" stroke-width="18"/>
+    <path d="M117 153Q392 297 786 142M131 171Q398 285 773 166" stroke-width="6"/>
+    <path d="M136 185Q417 321 775 183M134 204Q425 373 785 190M146 220Q418 394 801 178" stroke-width="4"/>
+    <path d="M168 182L190 238L221 201L243 249L278 215L307 262L335 226L367 272L402 231L436 275L467 229L496 273L533 222L565 265L597 213L629 254L655 201L694 234L723 180L752 209" stroke-width="4"/>
+    <path d="M177 206Q270 292 305 253M230 215Q264 273 343 268M612 243Q712 245 751 188" stroke-width="3"/>
+  </g>
+  <path d="M121 205Q426 337 775 199" stroke="#9fa969" fill="none" stroke-width="6"/>
+  <g stroke="#0b483d" fill="none" stroke-linecap="round">
+    <path d="M70 335Q161 166 69-32M128 147Q155 66 303 10M114 227Q86 136 1 121M830 295Q749 136 864-34M799 140Q751 43 603-1" stroke-width="34"/>
+    <path d="M85 302Q76 190 146 144T220 71M788 236Q820 110 720 70M761 266Q856 153 891 146" stroke-width="13"/>
+    <path d="M163 22Q183 122 155 214M236 24Q218 94 258 140M281 0Q316 82 294 144M659-10Q628 29 658 143M710 47Q683 103 720 180" stroke-width="3"/>
+  </g>
+  <g fill="#143f37" color="#143f37">
+    <use href="#tree" transform="translate(36 154) scale(1.5 1.05)"/><use href="#tree" transform="translate(186 138) scale(1.4 1.19)"/><use href="#tree" transform="translate(282 87) scale(.86)"/>
+    <use href="#tree" transform="translate(745 142) scale(1.6 1.2)"/><use href="#tree" transform="translate(839 190) scale(1.65)"/>
+    <path d="M0 255L88 227L196 264L229 306L321 344L296 370L359 407L327 480H0M900 231L778 214L697 269L691 310L633 352L680 394L625 480H900"/>
+    <use href="#leaf" transform="translate(197 257) scale(.8)"/><use href="#leaf" transform="translate(753 248) scale(-.91 .91)"/>
+  </g>
+  <g fill="#092f2d"><use href="#leaf" transform="translate(60 468) scale(-2 2)"/><use href="#leaf" transform="translate(908 445) scale(2.1)"/><use href="#leaf" transform="translate(199 481) scale(-.98 .98)"/></g>
+  <path d="M417 87q10-5 16 4q1-10 11-11m12 14q7-2 12 5q3-8 12-7m-86 9q7-1 10 4q3-6 10-5" fill="none" stroke="#285e58" stroke-width="3" stroke-linecap="round"/>
+  <path filter="url(#paper)" opacity=".12" d="M0 0H900V480H0Z"/>
+</svg>

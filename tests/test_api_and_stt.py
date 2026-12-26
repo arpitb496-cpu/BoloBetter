@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 from fastapi.testclient import TestClient
+from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 from sarvamai.types.speech_to_text_response import SpeechToTextResponse
 
@@ -84,6 +86,7 @@ def test_analyze_endpoint_with_saaras_v4_fixture():
     assert call["mode"] == "codemix"
     assert call["language_code"] == "hi-IN"
     assert call["timestamp_granularity"] == "word"
+    assert call["request_options"]["max_retries"] == 0
 
     metrics = body["alignment"]["metrics"]
     # Intended: नमस्ते दोस्तों आज हम सब BoloBetter AI का पुराना डेमो देख रहे हैं (13 words)
@@ -237,3 +240,51 @@ def test_untimed_words_and_empty_script_and_no_env_key_leak(monkeypatch):
     assert payload["alignment"]["metrics"]["wer"] == 0.0
     assert "00:00:00,400 --> 00:00:00,900\nनमस्ते दोस्तों" in payload["srt_text"]
 
+
+
+def test_invalid_script_or_oversize_audio_never_reaches_saaras(monkeypatch):
+    fake = FakeSarvamClient(response=load_saaras_fixture())
+    client = TestClient(create_app(client_factory=lambda: fake))
+    audio = make_wav_bytes(0.2)
+    for script in ("...", "।", "ँ", "x" * 3001):
+        result = client.post("/api/analyze", data={"intended_script": script},
+                             files={"audio_file": ("test.wav", audio, "audio/wav")})
+        assert result.status_code == 400
+    monkeypatch.setattr("bolobetter.app.MAX_AUDIO_BYTES", 100)
+    monkeypatch.setattr("bolobetter.audio.MAX_AUDIO_BYTES", 100)
+    result = client.post("/api/analyze", data={"intended_script": "नदी"},
+                         files={"audio_file": ("test.wav", audio, "audio/wav")})
+    assert result.status_code == 400
+    assert "upload limit" in result.json()["detail"]
+    assert fake.speech_to_text.calls == []
+
+
+def test_saaras_sdk_makes_only_one_attempt_on_server_failure():
+    attempts = []
+
+    def fail(request):
+        attempts.append(request.method)
+        return httpx.Response(500, json={"error": {"message": "Unavailable"}})
+
+    with httpx.Client(transport=httpx.MockTransport(fail)) as http:
+        sdk = SarvamAI(api_subscription_key="dummy", httpx_client=http)
+        client = TestClient(create_app(client_factory=lambda: sdk))
+        result = client.post("/api/analyze", data={"intended_script": "मेघालय"},
+                             files={"audio_file": ("test.wav", make_wav_bytes(1), "audio/wav")})
+    assert result.status_code == 500
+    assert attempts == ["POST"]
+    assert client.get("/api/session/state").status_code == 404
+
+
+def test_cross_site_forms_and_recorded_review_cannot_trigger_model_calls():
+    def blocked():
+        raise AssertionError("Should never construct a live client")
+
+    client = TestClient(create_app(client_factory=blocked))
+    response = client.post("/api/analyze", headers={"Origin": "https://unrelated.example"},
+                           data={"intended_script": "मेघालय"},
+                           files={"audio_file": ("test.wav", make_wav_bytes(1), "audio/wav")})
+    assert response.status_code == 403
+    assert client.post("/api/demo/meghalaya", headers={"Origin": "http://testserver"}).status_code == 200
+    assert client.post("/api/review").status_code == 409
+    assert client.get("/api/session/state").json()["is_recorded_demo"] is True

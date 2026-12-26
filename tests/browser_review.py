@@ -1,0 +1,310 @@
+"""Offline desktop and phone checks. Run from repo root with python -m tests.browser_review."""
+
+import json
+import os
+import socket
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+import uvicorn
+from fastapi.staticfiles import StaticFiles
+from playwright.sync_api import expect, sync_playwright
+from sarvamai.types.speech_to_text_response import SpeechToTextResponse
+
+from bolobetter.app import create_app
+from tests.test_audio import make_wav_bytes
+from tests.test_review_and_phase2 import FakePhase2Client, _load_meghalaya_fixture
+
+OUTPUT = Path(".day2-review")
+SAMPLE = Path("public/audio/meghalaya_sample.wav")
+FIXTURE = _load_meghalaya_fixture()
+OBSERVED = json.loads(Path("public/fixtures/meghalaya_recorded_demo.json").read_text())["analysis"]["srt_text"]
+TIMES = [line for line in OBSERVED.splitlines() if " --> " in line]
+TAMIL = json.loads(Path("public/fixtures/meghalaya_tamil_sentence_demo.json").read_text())["translation"]
+
+
+@contextmanager
+def serve(app):
+    # A separate loopback port avoids the user's server and any existing sessions.
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(0.05)
+            assert server.started
+            yield "http://127.0.0.1:" + str(sock.getsockname()[1])
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+
+
+def download(page, selector):
+    with page.expect_download() as result:
+        page.locator(selector).click()
+    return result.value.path().read_text(encoding="utf-8")
+
+
+def capture(page, name):
+    page.screenshot(path=OUTPUT / (name + ".png"), animations="disabled", full_page=False)
+
+
+def tools(page, view):
+    page.locator("#toolbox summary").click()
+    page.locator('.nav-tab[data-view="' + view + '"]').click()
+
+
+def guided(page, label):
+    expect(page.locator("#start-screen h1")).to_contain_text("Catch caption mistakes before you publish")
+    expect(page.locator("#view-script-review")).to_be_hidden()
+    expect(page.locator("#own-clip")).to_be_hidden()
+    capture(page, label + "-start")
+    page.locator("#try-demo-btn").click()
+    main = page.locator("#tour-next")
+    expect(main).to_contain_text("Play sample")
+    expect(page.locator("#listen-panel canvas")).to_be_visible()
+    expect(page.locator("#tour-caption")).to_contain_text("धीरे")
+    main.click()
+    page.wait_for_function("""() => {
+        const player = document.getElementById('tour-player');
+        return !player.paused && player.currentTime >= 5.746 && player.currentTime < 6.039
+            && document.querySelector('#tour-caption .chosen-word.reading') !== null;
+    }""")
+    capture(page, label + "-listen")
+    expect(main).to_contain_text("Review the caption")
+    assert page.locator("#tour-player").evaluate("(p) => p.paused && Math.abs(p.currentTime - 6.603) < .08")
+    main.click()
+    expect(main).to_be_disabled()
+    expect(page.locator('[aria-current="step"]')).to_contain_text("Review")
+    page.locator("#tour-replay").click()
+    expect(page.locator("#tour-replay")).to_be_disabled()
+    expect(page.locator("#tour-replay")).to_be_enabled()
+    page.locator('input[value="recording"]').check()
+    expect(page.locator("#tour-caption")).to_contain_text("तेज़")
+    capture(page, label + "-guide-review")
+    main.click()
+    expect(page.locator("#file-info")).to_contain_text("11 captions")
+    capture(page, label + "-export")
+    assert download(page, "#tour-next").strip() == OBSERVED.strip()
+    page.locator("#tour-back").click()
+    page.locator('input[value="script"]').check()
+    main.click()
+    expect(page.locator("#tour-message")).to_contain_text("still says")
+    draft = download(page, "#tour-next")
+    assert draft.strip() == OBSERVED.replace("तेज़", "धीरे").strip()
+    assert [line for line in draft.splitlines() if " --> " in line] == TIMES
+    for _ in range(3):
+        page.locator("#tour-back").click()
+    expect(page.locator("#start-screen")).to_be_visible()
+    assert not page.locator("#tour-player").get_attribute("src")
+    tools(page, "script-review")
+
+
+def review(page, label):
+    expect(page.locator("#cue-text")).to_contain_text("नदियां")
+    expect(page.locator("#quick-download")).to_be_disabled()
+    context = page.locator(".context-play")
+    assert context.bounding_box()["y"] < page.viewport_size["height"]
+    expect(page.locator(".phrase-wave canvas")).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    print(label, "issue y", round(page.locator("#issues-list").bounding_box()["y"]), flush=True)
+    capture(page, label + "-review")
+    if label.startswith("public-"):
+        assert page.locator("#quick-download").bounding_box()["y"] + 46 <= page.viewport_size["height"]
+    for selector, start, end in [(".context-play", 4.814, 6.212), (".jump-btn", 5.314, 5.712)]:
+        page.locator(selector).click()
+        page.wait_for_function("""([start, end]) => {
+            const a = document.getElementById('audio-player');
+            return !a.paused && a.currentTime >= start - .04 && a.currentTime < end;
+        }""", arg=[start, end])
+        page.wait_for_function("() => document.querySelector('.issue-item.speaking') !== null")
+        if selector == ".context-play" and label.startswith("public-"):
+            capture(page, label + "-playing")
+        page.wait_for_function("""end => {
+            const a = document.getElementById('audio-player');
+            return a.paused && Math.abs(a.currentTime - end) < .06;
+        }""", arg=end)
+    page.locator(".decision-btn.accept").click()
+    expect(page.locator("#cue-text")).to_contain_text("नदियाँ")
+    expect(page.locator("#quick-download")).to_be_enabled()
+    capture(page, label + "-accepted")
+    edited = download(page, "#quick-download")
+    assert edited.strip() == OBSERVED.replace("नदियां", "नदियाँ").strip()
+    assert [line for line in edited.splitlines() if " --> " in line] == TIMES
+    page.reload(wait_until="domcontentloaded")
+    expect(page.locator("#cue-text")).to_contain_text("नदियाँ")
+    page.locator(".decision-btn.reject").click()
+    expect(page.locator("#cue-text")).to_contain_text("नदियां")
+    assert download(page, "#quick-download").strip() == OBSERVED.strip()
+    page.locator(".decision-btn.reject").click()
+    expect(page.locator("#quick-download")).to_be_disabled()
+    page.locator(".decision-btn.accept").click()
+    expect(page.locator("#quick-download")).to_be_enabled()
+    page.locator("#sr-next-captions-btn").click()
+
+
+def public_edits(page):
+    cue = page.locator('.cs-cue-input[data-cue-index="2"]')
+    edited = "மேகாலயாவில் ஆறுகள் வேகமாகப் பாய்கின்றன."
+    cue.fill(edited)
+    expect(page.locator("#cs-download-srt-btn")).to_be_disabled()
+    tools(page, "script-review")
+    page.locator(".decision-btn.reject").click()
+    page.locator(".decision-btn.accept").click()
+    page.locator("#sr-next-captions-btn").click()
+    expect(cue).to_have_value(edited)
+    page.locator("#cs-save-edits-btn").click()
+    page.reload(wait_until="domcontentloaded")
+    expect(cue).to_have_value(edited)
+    srt = download(page, "#cs-download-srt-btn")
+    assert edited in srt
+    assert [line for line in srt.splitlines() if " --> " in line] == [
+        c["start_srt"] + " --> " + c["end_srt"] for c in TAMIL["cues"]
+    ]
+    tools(page, "report")
+    report = json.loads(download(page, "#report-export-btn"))
+    assert report["tamil_translation_summary"]["edited_cues"] == [2]
+    assert report["recorded_comparison"]["blinded"] is False
+    assert report["hindi_decisions"] == {"0": "accepted"}
+    page.locator("#toolbox summary").click()
+    page.locator("#reset-demo-btn").click()
+    tools(page, "script-review")
+    expect(page.locator("#quick-download")).to_be_disabled()
+
+
+def upload(page, fake, label):
+    page.locator("#script-input").fill(FIXTURE["intended_script"])
+    file = page.locator("#audio-input")
+    button = page.locator("#analyze-btn")
+    consent = page.locator("#upload-consent")
+    file.set_input_files({"name": "long.wav", "mimeType": "audio/wav", "buffer": make_wav_bytes(31)})
+    expect(page.locator("#audio-meta")).to_contain_text("Trim")
+    consent.check()
+    expect(button).to_be_disabled()
+    file.set_input_files(SAMPLE)
+    expect(page.locator("#audio-meta")).to_contain_text("25.90")
+    expect(consent).not_to_be_checked()
+    expect(button).to_be_disabled()
+    assert not fake.speech_to_text.calls
+    consent.check()
+    expect(button).to_be_enabled()
+    capture(page, label + "-ready")
+    button.click()
+    expect(page.locator("#review-btn")).to_be_visible()
+    assert len(fake.speech_to_text.calls) == 1 and not fake.chat.calls
+    assert fake.speech_to_text.calls[0]["file"][1] == SAMPLE.read_bytes()
+    page.locator("#review-btn").click()
+    expect(page.locator(".decision-btn.accept")).to_be_visible()
+    assert len(fake.chat.calls) == 1
+
+
+def run(browser, mode, base, size, width, height, fake=None):
+    label = mode + "-" + size
+    page = browser.new_page(viewport={"width": width, "height": height}, has_touch=width < 600)
+    page.set_default_timeout(7000)
+    errors, blocked = [], []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    writes = {"/api/demo/meghalaya", "/api/decisions", "/api/session"}
+    if fake:
+        writes.update(("/api/analyze", "/api/review"))
+
+    def guard(route):
+        req = route.request
+        path = urlparse(req.url).path
+        if req.url.startswith(base + "/") and (
+            (req.method == "GET" and not (mode == "public" and path.startswith("/api/")))
+            or (mode != "public" and path in writes)
+        ):
+            route.continue_()
+        else:
+            blocked.append((req.method, path))
+            route.abort()
+
+    page.route("**/*", guard)
+    try:
+        page.goto(base + "/", wait_until="domcontentloaded")
+        page.evaluate("document.fonts.ready")
+        if fake:
+            page.locator("#own-clip").click()
+            upload(page, fake, label)
+        else:
+            guided(page, label)
+        review(page, label)
+        if mode == "public":
+            public_edits(page)
+        for view in ["home", "voice-lab", "captions", "report", "script-review"]:
+            tools(page, view)
+            assert page.locator("main > .app-view:visible").count() == 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, view)
+        if width == 390:
+            page.set_viewport_size({"width": 320, "height": 720})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), label
+            page.set_viewport_size({"width": width, "height": height})
+        if mode != "public":
+            tools(page, "upload")
+            page.locator("#audio-input").set_input_files({"name": "new.wav", "mimeType": "audio/wav", "buffer": make_wav_bytes(1)})
+            expect(page.locator("#audio-meta")).to_contain_text("1.00")
+            page.locator("#home-resume-btn").click()
+            expect(page.locator("#audio-player")).to_have_attribute("src", "/api/session/audio")
+            page.locator("#toolbox summary").click()
+            page.locator("#clear-session-btn").click()
+            expect(page.locator("#script-input")).to_have_value("")
+            expect(page.locator("#audio-input")).to_have_value("")
+            page.reload(wait_until="domcontentloaded")
+            expect(page.locator("#home-resume-btn")).to_be_hidden()
+        if fake:
+            # Fail before a second model call, then recover via the saved example.
+            tools(page, "upload")
+            page.locator("#script-input").fill("voiceover")
+            page.locator("#audio-input").set_input_files(
+                {"name": "bad.txt", "mimeType": "text/plain", "buffer": b"invalid"}
+            )
+            page.locator("#upload-consent").check()
+            page.locator("#analyze-btn").click()
+            expect(page.locator("#error-banner")).to_contain_text("Unsupported audio format")
+            expect(page.locator("#upload-consent")).not_to_be_checked()
+            expect(page.locator("#analyze-btn")).to_be_disabled()
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#load-demo-btn").click()
+            expect(page.locator("#demo-banner")).to_be_visible()
+            assert len(fake.speech_to_text.calls) == len(fake.chat.calls) == 1
+        assert not errors and not blocked, (errors, blocked)
+        print(label, "passed", flush=True)
+    except Exception:
+        print(label, "failed", errors, blocked)
+        capture(page, label + "-failure")
+        raise
+    finally:
+        page.close()
+
+
+def main():
+    OUTPUT.mkdir(exist_ok=True)
+    with sync_playwright() as pw, serve(StaticFiles(directory="public", html=True)) as public:
+        browser = pw.chromium.launch(channel=os.environ.get("BOLO_BROWSER", "chrome"))
+        try:
+            for size, width, height in [("desktop", 1366, 820), ("mobile", 390, 844)]:
+                run(browser, "public", public, size, width, height)
+                # Optional real local entry point. The guard blocks analyze, review,
+                # translation, TTS and verification. Only the recorded demo runs.
+                if os.environ.get("BOLO_CHECK_ENTRY") == "1":
+                    run(browser, "local", "http://127.0.0.1:8000", size, width, height)
+                fake = FakePhase2Client(
+                    SpeechToTextResponse.model_validate(FIXTURE["saaras_response"]),
+                    json.dumps(FIXTURE["sarvam_105b_response"], ensure_ascii=False),
+                )
+                with serve(create_app(client_factory=lambda: fake)) as test_app:
+                    run(browser, "fixture", test_app, size, width, height, fake)
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

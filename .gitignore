@@ -22,3 +22,9 @@ dist/
 .ruff_cache/
 .mypy_cache/
 .DS_Store
+
+# Local skills and review artifacts
+.agents/
+.taste-skill/
+skills-lock.json
+.day2-review/

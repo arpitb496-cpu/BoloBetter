@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 import shutil
@@ -143,12 +144,14 @@ def validate_audio_bytes(
     if not data:
         raise AudioValidationError("Uploaded audio file is empty.")
     if len(data) > MAX_AUDIO_BYTES:
-        raise AudioValidationError("Audio file exceeds the 25 MB upload limit.")
+        raise AudioValidationError("Audio file exceeds the 25 MiB upload limit.")
 
     duration = inspect_audio_duration(data, safe_name)
+    if not math.isfinite(duration) or duration <= 0:
+        raise AudioValidationError("Audio duration must be finite and positive.")
     if duration > max_seconds:
         raise AudioValidationError(
-            f"Audio duration is {duration:.2f}s, which exceeds the {max_seconds:.0f}s Phase 1 limit."
+            f"Audio duration is {duration:.2f}s, which exceeds the {max_seconds:.0f}s limit."
         )
 
     resolved_type = content_type or SUPPORTED_AUDIO_EXTENSIONS[ext]

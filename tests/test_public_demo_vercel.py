@@ -48,7 +48,12 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
 
     html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
     js = (PUBLIC_DIR / "app.js").read_text(encoding="utf-8")
-    combined = (html + "\n" + js).lower()
+    review = (PUBLIC_DIR / "review.js").read_text(encoding="utf-8")
+    guide = (PUBLIC_DIR / "guide.js").read_text(encoding="utf-8")
+    example = (PUBLIC_DIR / "fixtures/meghalaya_contrast.json").read_text(encoding="utf-8")
+    combined = "\n".join((html, js, review, guide, example)).lower()
+    assert "/api/" not in combined
+    assert "Check my own audio" not in html
 
     assert "localstorage" in combined
     assert "/fixtures/meghalaya_recorded_demo.json" in combined
@@ -95,3 +100,38 @@ def test_local_fastapi_app_preserved_alongside_vercel_public_demo():
     assert client.get("/").status_code == 200
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/caption-studio/languages").status_code == 200
+
+
+def test_review_renderer_is_offline_and_in_sync():
+    review = (PUBLIC_DIR / "review.js").read_text(encoding="utf-8")
+    assert (REPO_ROOT / "bolobetter/static/review.js").read_text(encoding="utf-8") == review
+    assert "fetch(" not in review and "innerHTML" not in review
+    assert (PUBLIC_DIR / "styles.css").read_bytes() == (REPO_ROOT / "bolobetter/static/styles.css").read_bytes()
+    html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'type="file"' not in html
+    assert "hero_waveform" not in (PUBLIC_DIR / "app.js").read_text()
+    assert list((PUBLIC_DIR / "audio").iterdir()) == [PUBLIC_DIR / "audio/meghalaya_sample.wav"]
+    for file in (".gitignore", ".vercelignore"):
+        patterns = (REPO_ROOT / file).read_text().splitlines()
+        for pattern in (".env", ".agents/", ".taste-skill/", "skills-lock.json", ".day2-review/"):
+            assert pattern in patterns
+
+
+def test_controlled_example_matches_original_word_times_and_has_no_model_review():
+    from bolobetter.controlled_example import controlled_example
+
+    example = controlled_example()
+    local = REPO_ROOT / "bolobetter/static"
+    assert example == json.loads((PUBLIC_DIR / "fixtures/meghalaya_contrast.json").read_text())
+    assert example == json.loads((local / "meghalaya_contrast.json").read_text())
+    assert example["kind"] == "controlled_script_change"
+    assert "review" not in example and "reviews" not in example
+    assert example["metrics"]["matches"] == 72
+    assert example["cue"] == 3
+    assert (example["from"], example["to"]) == (4.713, 6.603)
+    issue = example["issue"]
+    assert (issue["start"], issue["end"]) == (5.746, 6.039)
+    assert (issue["intended"], issue["observed"]) == ("धीरे", "तेज़")
+    assert example["draft_srt"].strip() == example["recording_srt"].replace("तेज़", "धीरे").strip()
+    for name in ("guide.js", "guide.css", "meghalaya.svg"):
+        assert (PUBLIC_DIR / name).read_bytes() == (local / name).read_bytes()

@@ -1,6 +1,11 @@
 const form = document.getElementById("analyze-form");
 const scriptInput = document.getElementById("script-input");
 const scriptWordCount = document.getElementById("script-word-count");
+const uploadPreview = document.getElementById("upload-preview");
+const consent = document.getElementById("upload-consent");
+const uploadHelp = document.getElementById("upload-help");
+let uploadReady = false;
+let uploading = false;
 const audioInput = document.getElementById("audio-input");
 const audioMeta = document.getElementById("audio-meta");
 const audioPlayer = document.getElementById("audio-player");
@@ -15,7 +20,6 @@ const clearSessionBtn = document.getElementById("clear-session-btn");
 
 const resultsSection = document.getElementById("results-section");
 const demoBanner = document.getElementById("demo-banner");
-const demoBannerText = document.getElementById("demo-banner-text");
 const cautionText = document.getElementById("caution-text");
 const metricWer = document.getElementById("metric-wer");
 const metricWerSub = document.getElementById("metric-wer-sub");
@@ -29,9 +33,6 @@ const metricLang = document.getElementById("metric-lang");
 
 const intendedTokensEl = document.getElementById("intended-tokens");
 const observedTokensEl = document.getElementById("observed-tokens");
-const issuesCountEl = document.getElementById("issues-count");
-const issuesEmptyEl = document.getElementById("issues-empty");
-const issuesListEl = document.getElementById("issues-list");
 const reviewBtn = document.getElementById("review-btn");
 const reviewStatusEl = document.getElementById("review-status");
 const reviewErrorEl = document.getElementById("review-error");
@@ -59,23 +60,21 @@ let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
 let currentActiveView = "home";
 
-const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report"]);
+const VALID_VIEWS = new Set(["home", "upload", "script-review", "voice-lab", "captions", "report"]);
 const navTabs = document.querySelectorAll(".nav-tab[data-view]");
 const appViews = document.querySelectorAll("main > .app-view[data-view]");
 const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
-const studioJumpBtns = document.querySelectorAll(".studio-step-btn[data-view-jump]");
-let heroWaveformCtrl = null;
 const srEmptyState = document.getElementById("sr-empty-state");
 const srLoadDemoBtn = document.getElementById("sr-load-demo-btn");
 const srNextCaptionsBtn = document.getElementById("sr-next-captions-btn");
 const homeResumeBtn = document.getElementById("home-resume-btn");
-const repDurationEl = document.getElementById("rep-duration");
-const repWerEl = document.getElementById("rep-wer");
 
 function setActiveView(viewName, options = {}) {
   const { updateHash = true } = options;
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
+  if (currentActiveView === "home") guide.leave();
   if (currentActiveView === "script-review" && target !== "script-review") {
+    ++activeSeekToken;
     stopSegmentMonitor();
     if (audioPlayer && !audioPlayer.paused) {
       audioPlayer.pause();
@@ -84,18 +83,16 @@ function setActiveView(viewName, options = {}) {
   if (currentActiveView === "voice-lab" && target !== "voice-lab") {
     stopAbPlayback();
   }
+  if (target !== "upload") uploadPreview.pause();
   currentActiveView = target;
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
     tab.classList.toggle("is-active", active);
-    tab.setAttribute("aria-selected", String(active));
+    tab.setAttribute("aria-current", String(active));
   });
   appViews.forEach((section) => {
     section.hidden = section.dataset.view !== target;
   });
-  if (heroWaveformCtrl) {
-    heroWaveformCtrl.setActive(target === "home");
-  }
   if (updateHash && window.location.hash !== `#${target}`) {
     history.replaceState(null, "", `#${target}`);
   }
@@ -112,12 +109,6 @@ navBrandLink.forEach((link) => {
   link.addEventListener("click", (event) => {
     event.preventDefault();
     setActiveView("home");
-  });
-});
-
-studioJumpBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setActiveView(btn.dataset.viewJump || "script-review");
   });
 });
 
@@ -279,7 +270,7 @@ function finishBoundedSegment(token, bounds) {
   }
   stopSegmentMonitor();
   updateActiveWordHighlight({ preserveStatus: true });
-  nowPlayingWord.textContent = `Paused at ${formatSecMs(bounds.end)} — segment ${formatSecMs(bounds.start)}–${formatSecMs(bounds.end)} finished.`;
+  nowPlayingWord.textContent = "Played " + formatSecMs(bounds.start) + "–" + formatSecMs(bounds.end);
 }
 
 async function seekAndPlay(startSeconds, options = {}) {
@@ -321,6 +312,7 @@ async function seekAndPlay(startSeconds, options = {}) {
         if (token !== activeSeekToken || !activeSegmentBounds) {
           return;
         }
+        updateReviewPlayback(audioPlayer);
         if (audioPlayer.currentTime >= bounds.end) {
           finishBoundedSegment(token, bounds);
           return;
@@ -380,7 +372,7 @@ function updateActiveWordHighlight(options = {}) {
 
 function updateSrtView() {
   const observedText = currentAnalysis ? currentAnalysis.srt_text : "";
-  const correctedText = currentCorrectedSrt || observedText;
+  const correctedText = currentCorrectedSrt;
 
   tabObservedSrtBtn.classList.toggle("active", activeSrtTab === "observed");
   tabObservedSrtBtn.setAttribute("aria-selected", String(activeSrtTab === "observed"));
@@ -388,7 +380,8 @@ function updateSrtView() {
   tabCorrectedSrtBtn.setAttribute("aria-selected", String(activeSrtTab === "corrected"));
 
   const text = activeSrtTab === "corrected" ? correctedText : observedText;
-  srtOutputEl.value = text || "(No timed words returned for SRT export.)";
+  srtOutputEl.value = text;
+  downloadSrtBtn.disabled = copySrtBtn.disabled = !text;
 }
 
 async function checkHealth() {
@@ -399,15 +392,20 @@ async function checkHealth() {
     }
     const data = await res.json();
     if (data.api_key_configured) {
-      const ttsSuffix = data.tts_model_configured ? "Latest TTS env set" : "TTS env unset";
-      healthPill.textContent = `Ready · ${data.model} + ${data.review_model} (max ${data.max_audio_seconds}s) · ${ttsSuffix}`;
+      uploadReady = true;
+      document.getElementById("own-clip").hidden = false;
+      healthPill.textContent = "Key configured";
+      uploadHelp.textContent = "Up to 3,000 characters. An analysis replaces the current review.";
+      syncUploadButton();
       healthPill.classList.add("ready");
     } else {
-      healthPill.textContent = "SARVAM_API_KEY missing in .env";
+      healthPill.textContent = "Key missing";
+      uploadHelp.textContent = "Live analysis needs a local API key. Try the recorded example above.";
       healthPill.classList.add("warn");
     }
   } catch {
     healthPill.textContent = "Backend unreachable";
+    uploadHelp.textContent = "Local server unavailable. Check the server and reload.";
     healthPill.classList.add("warn");
   }
 }
@@ -505,7 +503,7 @@ async function submitDecision(issueIndex, decision) {
     }
     currentDecisions = payload.decisions || {};
     const srtMeta = payload.corrected_srt || {};
-    currentCorrectedSrt = srtMeta.srt_text || currentAnalysis.srt_text;
+    currentCorrectedSrt = srtMeta.srt_text ?? currentAnalysis.srt_text;
     appliedCountBadgeEl.textContent = String(srtMeta.applied_count || 0);
 
     if ((srtMeta.applied_count || 0) > 0) {
@@ -529,177 +527,20 @@ async function submitDecision(issueIndex, decision) {
 }
 
 function renderIssuesList(issues) {
-  issuesListEl.innerHTML = "";
-  issuesCountEl.textContent = String(issues.length);
-
-  if (issues.length === 0) {
-    issuesEmptyEl.classList.remove("hidden");
-    reviewBtn.disabled = true;
-    reviewStatusEl.textContent = "No mismatches detected; Sarvam 105B review not needed.";
-    return;
-  }
-
-  issuesEmptyEl.classList.add("hidden");
-  reviewBtn.disabled = currentIsRecordedDemo;
-  reviewBtn.textContent = currentIsRecordedDemo
-    ? "Recorded Demo Loaded (No API Call)"
-    : "Review Mismatches (Sarvam 105B)";
-
-  const labelMap = {
-    changed: "Changed (potential)",
-    missing: "Missing (potential)",
-    extra: "Extra (potential)",
-  };
-  const reviewsByIndex = new Map();
-  if (currentReview && Array.isArray(currentReview.reviews)) {
-    for (const item of currentReview.reviews) {
-      reviewsByIndex.set(item.issue_index, item);
-    }
-  }
-
-  issues.forEach((issue, idx) => {
-    const card = document.createElement("article");
-    card.className = "issue-item";
-
-    const top = document.createElement("div");
-    top.className = "issue-top";
-
-    const wordsWrap = document.createElement("div");
-    wordsWrap.className = "issue-words";
-
-    const typePill = document.createElement("span");
-    typePill.className = `type-pill ${issue.status}`;
-    typePill.textContent = labelMap[issue.status] || issue.status;
-    wordsWrap.appendChild(typePill);
-
-    const diffSpan = document.createElement("span");
-    diffSpan.textContent = `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`;
-    wordsWrap.appendChild(diffSpan);
-
-    const metaWrap = document.createElement("div");
-    metaWrap.className = "issue-meta";
-    const timeText = document.createElement("span");
-    if (issue.start !== null) {
-      timeText.textContent = `${formatSecMs(issue.start)} – ${formatSecMs(issue.end)}`;
-    } else if (issue.nearest_spoken_anchor !== null) {
-      timeText.textContent = `~${formatSecMs(issue.nearest_spoken_anchor)} (anchor)`;
-    } else {
-      timeText.textContent = "Untimed";
-    }
-    metaWrap.appendChild(timeText);
-
-    const jumpTarget = issue.start !== null ? issue.start : issue.nearest_spoken_anchor;
-    if (jumpTarget !== null) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "jump-btn";
-      btn.textContent = "▶ Listen";
-      btn.title =
-        issue.end !== null
-          ? `Seek to ${formatSecMs(jumpTarget)} and play until ${formatSecMs(issue.end)}`
-          : `Seek near ${formatSecMs(jumpTarget)}`;
-      btn.addEventListener("click", () =>
-        seekAndPlay(jumpTarget, {
-          label: `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`,
-          endSeconds: issue.end,
-        })
-      );
-      metaWrap.appendChild(btn);
-
-      if (issue.end !== null) {
-        const ctxBtn = document.createElement("button");
-        ctxBtn.type = "button";
-        ctxBtn.className = "jump-btn";
-        ctxBtn.textContent = "▶ Context (±0.5s)";
-        ctxBtn.title = "Play 0.5s before and after the mismatch";
-        ctxBtn.addEventListener("click", () =>
-          seekAndPlay(Math.max(0, jumpTarget - 0.5), {
-            label: `Context around ${issue.observed || issue.intended || ""}`,
-            endSeconds: issue.end + 0.5,
-          })
-        );
-        metaWrap.appendChild(ctxBtn);
-      }
-    }
-
-    top.append(wordsWrap, metaWrap);
-    card.appendChild(top);
-
-    const reviewItem = reviewsByIndex.get(idx);
-    if (reviewItem) {
-      const decision = currentDecisions[String(idx)] || "pending";
-      const reviewBox = document.createElement("div");
-      reviewBox.className = "review-box";
-
-      const badgeRow = document.createElement("div");
-      badgeRow.className = "review-badges";
-
-      const catPill = document.createElement("span");
-      catPill.className = `category-pill ${reviewItem.category}`;
-      catPill.textContent = CATEGORY_LABELS[reviewItem.category] || reviewItem.category;
-      badgeRow.appendChild(catPill);
-
-      const confSpan = document.createElement("span");
-      confSpan.className = "muted-meta";
-      confSpan.textContent = `Confidence: ${Math.round(reviewItem.confidence * 100)}% (${reviewItem.confidence_label})`;
-      badgeRow.appendChild(confSpan);
-
-      const decisionPill = document.createElement("span");
-      decisionPill.className = `decision-pill ${decision}`;
-      decisionPill.textContent = decision.toUpperCase();
-      badgeRow.appendChild(decisionPill);
-
-      const expP = document.createElement("p");
-      expP.className = "review-explanation";
-      expP.textContent = reviewItem.hindi_explanation;
-
-      const uncP = document.createElement("p");
-      uncP.className = "review-uncertainty";
-      uncP.textContent = reviewItem.uncertainty_note;
-
-      const actionsRow = document.createElement("div");
-      actionsRow.className = "review-actions";
-
-      const sugSpan = document.createElement("span");
-      sugSpan.className = "suggestion-chip";
-      if (!reviewItem.can_apply_to_timed_caption) {
-        sugSpan.textContent = "No timed caption replacement available (preserves verified timestamps)";
-      } else if (reviewItem.suggested_caption_text === "") {
-        sugSpan.textContent = "Suggested caption edit: remove extra word";
-      } else {
-        sugSpan.textContent = `Suggested caption: ${reviewItem.suggested_caption_text}`;
-      }
-      actionsRow.appendChild(sugSpan);
-
-      if (reviewItem.can_apply_to_timed_caption) {
-        const btnGroup = document.createElement("div");
-        btnGroup.className = "decision-buttons";
-
-        const acceptBtn = document.createElement("button");
-        acceptBtn.type = "button";
-        acceptBtn.className = `decision-btn accept ${decision === "accepted" ? "active" : ""}`;
-        acceptBtn.textContent = decision === "accepted" ? "Accepted" : "Accept";
-        acceptBtn.addEventListener("click", () =>
-          submitDecision(idx, decision === "accepted" ? "pending" : "accepted")
-        );
-
-        const rejectBtn = document.createElement("button");
-        rejectBtn.type = "button";
-        rejectBtn.className = `decision-btn reject ${decision === "rejected" ? "active" : ""}`;
-        rejectBtn.textContent = decision === "rejected" ? "Rejected" : "Reject";
-        rejectBtn.addEventListener("click", () =>
-          submitDecision(idx, decision === "rejected" ? "pending" : "rejected")
-        );
-
-        btnGroup.append(acceptBtn, rejectBtn);
-        actionsRow.appendChild(btnGroup);
-      }
-
-      reviewBox.append(badgeRow, expP, uncP, actionsRow);
-      card.appendChild(reviewBox);
-    }
-
-    issuesListEl.appendChild(card);
+  const canRequest = issues.length > 0 && !currentIsRecordedDemo && !currentReview;
+  reviewBtn.classList.toggle("hidden", !canRequest);
+  reviewBtn.disabled = !canRequest;
+  reviewStatusEl.textContent = currentReview ? "Saaras v4 · Sarvam 105B" :
+    canRequest ? "Optional review sends the script and transcript to Sarvam." : "Saaras v4";
+  renderCaptionReview({
+    analysis: currentAnalysis, review: currentReview, decisions: currentDecisions,
+    srt: currentCorrectedSrt, play: seekAndPlay, decide: submitDecision, recorded: currentIsRecordedDemo,
+    readAudio: () => fetch(audioPlayer.src).then((r) => r.arrayBuffer()),
+    download: (edited) => {
+      activeSrtTab = edited ? "corrected" : "observed";
+      updateSrtView();
+      downloadSrtBtn.click();
+    },
   });
 }
 
@@ -714,14 +555,7 @@ function renderResults(data, options = {}) {
   appliedCountBadgeEl.textContent = String(appliedCount);
   activeSrtTab = appliedCount > 0 ? "corrected" : "observed";
 
-  if (currentIsRecordedDemo) {
-    demoBannerText.textContent =
-      options.demoLabel ||
-      "Pre-saved real Saaras v4 + Sarvam 105B outputs on public sample audio (0 new API calls).";
-    demoBanner.classList.remove("hidden");
-  } else {
-    demoBanner.classList.add("hidden");
-  }
+  demoBanner.classList.toggle("hidden", !currentIsRecordedDemo);
 
   const { alignment } = data;
   const { metrics } = alignment;
@@ -737,24 +571,9 @@ function renderResults(data, options = {}) {
   metricDuration.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s`;
   metricLang.textContent = `${data.detected_language_code || data.requested_language_code} · ${data.mode}`;
 
-  if (currentReview) {
-    reviewStatusEl.textContent =
-      currentReview.skipped_reason ||
-      `Reviewed by ${currentReview.model} (${currentReview.reviews.length} item(s))`;
-  } else {
-    reviewStatusEl.textContent =
-      "Run Sarvam 105B review to classify orthographic variants vs possible transcription or spoken changes.";
-  }
-
   renderSideBySide(alignment.items);
   renderIssuesList(alignment.potential_issues);
   updateSrtView();
-  if (repDurationEl) {
-    repDurationEl.textContent = `${Number(data.audio_duration_seconds).toFixed(2)} s`;
-  }
-  if (repWerEl) {
-    repWerEl.textContent = `${metrics.wer_percent}%`;
-  }
   srEmptyState?.classList.add("hidden");
   resultsSection.classList.remove("hidden");
   srNextCaptionsBtn?.classList.remove("hidden");
@@ -762,52 +581,66 @@ function renderResults(data, options = {}) {
   clearSessionBtn.classList.remove("hidden");
 }
 
-scriptInput.addEventListener("input", updateScriptWordCount);
+function syncUploadButton() {
+  const file = audioInput.files[0];
+  analyzeBtn.disabled = uploading || loadDemoBtn.disabled || !uploadReady || !consent.checked ||
+    !/[\p{L}\p{N}]/u.test(scriptInput.value) || !file?.size || file.size > 25 * 1024 * 1024 ||
+    clientDetectedDuration > 30;
+}
+
+function resetPreview() {
+  uploadPreview.pause();
+  uploadPreview.removeAttribute("src");
+  uploadPreview.load();
+  uploadPreview.hidden = true;
+  if (localAudioUrl) URL.revokeObjectURL(localAudioUrl);
+  localAudioUrl = null;
+  clientDetectedDuration = null;
+  consent.checked = false;
+  audioMeta.classList.remove("over-limit");
+  audioMeta.textContent = "No file selected";
+  syncUploadButton();
+}
+
+scriptInput.addEventListener("input", () => {
+  updateScriptWordCount();
+  syncUploadButton();
+});
+consent.addEventListener("change", syncUploadButton);
 
 audioInput.addEventListener("change", () => {
   clearError();
-  clientDetectedDuration = null;
-  audioMeta.classList.remove("over-limit");
-
-  if (localAudioUrl) {
-    URL.revokeObjectURL(localAudioUrl);
-    localAudioUrl = null;
-  }
-
-  const file = audioInput.files && audioInput.files[0];
-  if (!file) {
-    audioPlayer.removeAttribute("src");
-    audioPlayer.load();
-    audioMeta.textContent = "No file selected";
-    nowPlayingWord.textContent = "Select an audio file to preview playback.";
-    return;
-  }
-
-  localAudioUrl = URL.createObjectURL(file);
-  audioPlayer.src = localAudioUrl;
-  audioMeta.textContent = `${file.name} (checking duration…)`;
-  nowPlayingWord.textContent = `Loaded ${file.name} — ready for playback.`;
-});
-
-audioPlayer.addEventListener("loadedmetadata", () => {
-  if (!Number.isFinite(audioPlayer.duration)) {
-    return;
-  }
-  const file = audioInput.files && audioInput.files[0];
-  if (!file) {
-    return;
-  }
-  clientDetectedDuration = audioPlayer.duration;
-  audioMeta.textContent = `${file.name} · ${clientDetectedDuration.toFixed(2)}s`;
-  if (clientDetectedDuration > 30.0) {
+  resetPreview();
+  const file = audioInput.files[0];
+  if (!file) return;
+  if (!file.size || file.size > 25 * 1024 * 1024) {
+    audioMeta.textContent = "Choose a non-empty file up to 25 MiB.";
     audioMeta.classList.add("over-limit");
-    showError(
-      `Selected audio is ${clientDetectedDuration.toFixed(2)}s, which exceeds the 30.0s Phase 1 limit.`
-    );
+    return;
   }
+  localAudioUrl = URL.createObjectURL(file);
+  uploadPreview.src = localAudioUrl;
+  uploadPreview.hidden = false;
+  audioMeta.textContent = "Checking duration…";
 });
 
-audioPlayer.addEventListener("timeupdate", () => updateActiveWordHighlight());
+uploadPreview.addEventListener("loadedmetadata", () => {
+  if (!localAudioUrl || !Number.isFinite(uploadPreview.duration)) return;
+  clientDetectedDuration = uploadPreview.duration;
+  audioMeta.textContent = clientDetectedDuration.toFixed(2) + " s" +
+    (clientDetectedDuration > 30 ? " · Trim to 30 s or less." : " · Local preview");
+  audioMeta.classList.toggle("over-limit", clientDetectedDuration > 30);
+  syncUploadButton();
+});
+uploadPreview.addEventListener("error", () => {
+  if (localAudioUrl) audioMeta.textContent = "No browser preview. Local server will check duration first.";
+});
+
+audioPlayer.addEventListener("timeupdate", () => {
+  updateActiveWordHighlight();
+  updateReviewPlayback(audioPlayer);
+});
+audioPlayer.addEventListener("pause", () => updateReviewPlayback(audioPlayer));
 
 audioPlayer.addEventListener("seeking", () => {
   if (!isProgrammaticSeek && activeSegmentBounds) {
@@ -829,6 +662,7 @@ form.addEventListener("submit", async (event) => {
   clearError();
   clearReviewError();
 
+  if (uploading || analyzeBtn.disabled || !consent.checked || !uploadReady) return;
   const script = scriptInput.value.trim();
   const file = audioInput.files && audioInput.files[0];
 
@@ -842,7 +676,7 @@ form.addEventListener("submit", async (event) => {
   }
   if (clientDetectedDuration !== null && clientDetectedDuration > 30.0) {
     showError(
-      `Audio duration is ${clientDetectedDuration.toFixed(2)}s, exceeding the 30.0s Phase 1 limit.`
+      `Audio duration is ${clientDetectedDuration.toFixed(2)}s, exceeding the 30.0s limit.`
     );
     return;
   }
@@ -853,6 +687,11 @@ form.addEventListener("submit", async (event) => {
   formData.append("mode", modeSelect.value);
   formData.append("language_code", languageSelect.value);
 
+  uploading = true;
+  consent.checked = false;
+  uploadPreview.pause();
+  loadDemoBtn.disabled = srLoadDemoBtn.disabled = true;
+  clearSessionBtn.disabled = true;
   analyzeBtn.disabled = true;
   analyzeBtn.textContent = "Transcribing with Saaras v4…";
 
@@ -865,15 +704,23 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) {
       throw new Error(payload.detail || "Transcription request failed.");
     }
+    vlAudioA.removeAttribute("src");
+    audioPlayer.src = "/api/session/audio";
+    nowPlayingWord.textContent = "";
     renderResults(payload);
     await refreshVoiceLabState({ syncScriptIfBlank: true });
     await refreshCaptionStudioState();
     setActiveView("script-review");
   } catch (err) {
-    showError(err instanceof Error ? err.message : "Failed to analyze narration.");
+    showError((err instanceof Error ? err.message : "Analysis failed.") +
+      " No automatic retry. Check credits before submitting again or try the recorded example.");
+    errorBanner.scrollIntoView({ block: "nearest" });
   } finally {
-    analyzeBtn.disabled = false;
-    analyzeBtn.textContent = "Transcribe & Compare";
+    uploading = false;
+    loadDemoBtn.disabled = srLoadDemoBtn.disabled = false;
+    clearSessionBtn.disabled = false;
+    syncUploadButton();
+    analyzeBtn.textContent = "Transcribe & compare";
   }
 });
 
@@ -891,11 +738,8 @@ reviewBtn.addEventListener("click", async () => {
     currentReview = payload.review;
     currentDecisions = payload.decisions || {};
     const srtMeta = payload.corrected_srt || {};
-    currentCorrectedSrt = srtMeta.srt_text || currentAnalysis.srt_text;
+    currentCorrectedSrt = srtMeta.srt_text ?? currentAnalysis.srt_text;
     appliedCountBadgeEl.textContent = String(srtMeta.applied_count || 0);
-    reviewStatusEl.textContent =
-      currentReview.skipped_reason ||
-      `Reviewed by ${currentReview.model} (${currentReview.reviews.length} item(s))`;
     renderIssuesList(currentAnalysis.alignment.potential_issues);
     updateSrtView();
     await refreshCaptionStudioState();
@@ -903,7 +747,7 @@ reviewBtn.addEventListener("click", async () => {
     showReviewError(err instanceof Error ? err.message : "Failed to review mismatches.");
     reviewBtn.disabled = false;
   } finally {
-    reviewBtn.textContent = "Review Mismatches (Sarvam 105B)";
+    reviewBtn.textContent = "Ask Sarvam 105B · uses credits";
   }
 });
 
@@ -952,7 +796,28 @@ downloadSrtBtn.addEventListener("click", () => {
 clearSessionBtn.addEventListener("click", async () => {
   ++activeSeekToken;
   stopSegmentMonitor();
-  await fetch("/api/session", { method: "DELETE" }).catch(() => {});
+  try {
+    const res = await fetch("/api/session", { method: "DELETE" });
+    if (!res.ok) throw new Error();
+  } catch {
+    showError("Could not confirm session deletion. Check the local server and try again.");
+    return;
+  }
+  clearError();
+  clearReviewError();
+  form.reset();
+  vlScriptInput.value = "";
+  updateVlCharCounter();
+  updateScriptWordCount();
+  resetPreview();
+  document.getElementById("review-summary").textContent = "Load a clip to start reviewing.";
+  srtOutputEl.value = "";
+  intendedTokensEl.replaceChildren();
+  observedTokensEl.replaceChildren();
+  document.getElementById("issues-list").replaceChildren();
+  document.getElementById("cue-text").textContent = "";
+  document.getElementById("quick-download").onclick = null;
+  observedChipEntries = [];
   currentAnalysis = null;
   currentReview = null;
   currentDecisions = {};
@@ -973,8 +838,10 @@ clearSessionBtn.addEventListener("click", async () => {
   setActiveView("home");
 });
 
-function applySessionPayload(payload, statusMessage) {
+function applySessionPayload(payload) {
   const data = payload.analysis;
+  audioInput.value = "";
+  resetPreview();
   scriptInput.value = data.intended_script || "";
   updateScriptWordCount();
   if (data.mode) {
@@ -983,13 +850,11 @@ function applySessionPayload(payload, statusMessage) {
   if (data.requested_language_code) {
     languageSelect.value = data.requested_language_code;
   }
-  audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
+  vlAudioA.removeAttribute("src");
   audioPlayer.src = "/api/session/audio";
-  nowPlayingWord.textContent =
-    statusMessage || `Loaded ${data.audio_filename} from your private browser session.`;
+  nowPlayingWord.textContent = "";
   renderResults(data, {
     isRecordedDemo: payload.is_recorded_demo,
-    demoLabel: payload.demo_label,
     review: payload.review,
     decisions: payload.decisions,
     correctedSrt: payload.corrected_srt,
@@ -1002,10 +867,15 @@ function applySessionPayload(payload, statusMessage) {
   renderCaptionStudioState(payload.caption_studio || null);
 }
 
-async function loadRecordedDemo() {
+async function loadRecordedDemo({ guided = false } = {}) {
   clearError();
   clearReviewError();
-  loadDemoBtn.disabled = true;
+  if (uploading || loadDemoBtn.disabled) return;
+  if (((currentAnalysis && !currentIsRecordedDemo) || audioInput.files.length ||
+      (!currentIsRecordedDemo && scriptInput.value.trim())) &&
+      !window.confirm("Replace the current recording and review with the example? Export any work you need first.")) return;
+  loadDemoBtn.disabled = srLoadDemoBtn.disabled = true;
+  syncUploadButton();
   loadDemoBtn.textContent = "Loading Demo…";
   try {
     const res = await fetch("/api/demo/meghalaya", { method: "POST" });
@@ -1013,19 +883,18 @@ async function loadRecordedDemo() {
     if (!res.ok) {
       throw new Error(payload.detail || "Could not load recorded demo.");
     }
-    applySessionPayload(
-      payload,
-      `Recorded demo loaded (${payload.analysis.audio_filename}, 0 API calls) — press play or click any word.`
-    );
+    applySessionPayload(payload);
     const hashView = window.location.hash.replace(/^#/, "");
-    if (!VALID_VIEWS.has(hashView) || hashView === "home") {
+    if (!guided && (!VALID_VIEWS.has(hashView) || hashView === "home" || hashView === "upload")) {
       setActiveView("script-review");
     }
+    return true;
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load recorded demo.");
   } finally {
-    loadDemoBtn.disabled = false;
-    loadDemoBtn.textContent = "Try Recorded Demo";
+    loadDemoBtn.disabled = srLoadDemoBtn.disabled = false;
+    syncUploadButton();
+    loadDemoBtn.textContent = "Try recorded example";
   }
 }
 
@@ -1037,6 +906,9 @@ async function loadSessionState() {
   const demoParam = params.get("demo");
   if (demoParam === "meghalaya" || demoParam === "recorded") {
     await loadRecordedDemo();
+    params.delete("demo");
+    const query = params.toString();
+    history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
     return;
   }
   try {
@@ -2384,6 +2256,16 @@ csSendTtsBtn.addEventListener("click", () => {
   setActiveView("voice-lab");
 });
 
+document.getElementById("own-clip").addEventListener("click", () => setActiveView("upload"));
+const guide = createGuide({
+  fixture: "/static/meghalaya_contrast.json",
+  getAudio: async () => {
+    await sessionReady;
+    if (!currentIsRecordedDemo && !await loadRecordedDemo({ guided: true })) return null;
+    return "/api/session/audio";
+  }
+});
+
 const initialHashView = window.location.hash.replace(/^#/, "");
 if (VALID_VIEWS.has(initialHashView)) {
   setActiveView(initialHashView, { updateHash: false });
@@ -2394,12 +2276,4 @@ if (VALID_VIEWS.has(initialHashView)) {
 updateScriptWordCount();
 checkHealth();
 loadVoiceLabSuite();
-loadCaptionStudioCatalog().then(() => loadSessionState());
-import("/static/hero_waveform.js")
-  .then((mod) => {
-    heroWaveformCtrl = mod.initHeroWaveform();
-    if (heroWaveformCtrl) {
-      heroWaveformCtrl.setActive(currentActiveView === "home");
-    }
-  })
-  .catch(() => {});
+const sessionReady = loadCaptionStudioCatalog().then(() => loadSessionState());

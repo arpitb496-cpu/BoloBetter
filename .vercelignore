@@ -12,3 +12,9 @@ README.md
 verify_sarvam.py
 requirements.txt
 .gitignore
+
+# Local skills and review artifacts
+.agents/
+.taste-skill/
+skills-lock.json
+.day2-review/

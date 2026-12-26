@@ -114,6 +114,10 @@ def analyze_narration(
             f"Choose one of: {', '.join(SUPPORTED_LANGUAGE_CODES)}."
         )
 
+    ref_tokens = tokenize_script(intended_script)
+    if not ref_tokens or not any(ch.isalnum() for word in ref_tokens for ch in word.normalized):
+        raise ValueError("Intended script must contain at least one word.")
+
     sarvam_client = client if client is not None else create_sarvam_client()
     response = sarvam_client.speech_to_text.transcribe(
         file=(audio.filename, audio.data, audio.content_type),
@@ -121,11 +125,8 @@ def analyze_narration(
         mode=mode,
         language_code=language_code,
         timestamp_granularity="word",
+        request_options={"max_retries": 0},
     )
-
-    ref_tokens = tokenize_script(intended_script)
-    if not ref_tokens:
-        raise ValueError("Intended script must contain at least one word.")
 
     observed_transcript = (response.transcript or "").strip()
     hyp_tokens = tokenize_stt_words(response.words, fallback_transcript=observed_transcript)

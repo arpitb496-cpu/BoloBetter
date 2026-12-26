@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -13,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
-from .audio import AudioValidationError, MAX_AUDIO_SECONDS, validate_audio_bytes
+from .audio import AudioValidationError, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, validate_audio_bytes
 from .caption_studio import (
     LANGUAGE_REGISTRY,
     MAYURA_MAX_CHARS,
@@ -363,6 +362,21 @@ def create_app(
     store = session_store if session_store is not None else SessionStore()
     tts_model_fn = tts_model_provider if tts_model_provider is not None else get_sarvam_tts_model
 
+    @app.middleware("http")
+    async def local_browser_guard(request: Request, call_next):
+        # Protect the loopback app from cross-origin form submissions. This is
+        # not authentication and the app must never be opened to the network.
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            if (origin and origin != str(request.base_url).rstrip("/")) or (
+                request.headers.get("sec-fetch-site") == "cross-site"
+            ):
+                return JSONResponse({"detail": "Use the local app to submit requests."}, status_code=403)
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/")
@@ -379,7 +393,7 @@ def create_app(
                 get_sarvam_api_key()
                 api_key_configured = True
             except RuntimeError:
-                api_key_configured = bool(os.getenv("SARVAM_API_KEY", "").strip())
+                api_key_configured = False
 
         if tts_model_provider is not None:
             try:
@@ -416,7 +430,11 @@ def create_app(
         if not intended_script.strip():
             raise HTTPException(status_code=400, detail="Intended script cannot be empty.")
 
-        raw_bytes = await audio_file.read()
+        if len(intended_script) > 3000:
+            raise HTTPException(status_code=400, detail="Script exceeds the 3,000 character limit.")
+
+        # Bound the in-memory copy. Multipart parsing still happens upstream.
+        raw_bytes = await audio_file.read(MAX_AUDIO_BYTES + 1)
         try:
             validated_audio = validate_audio_bytes(
                 raw_bytes,
@@ -436,7 +454,7 @@ def create_app(
                 client=client,
             )
         except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ApiError as exc:
@@ -477,6 +495,8 @@ def create_app(
     async def review(request: Request) -> JSONResponse:
         record = _require_session_analysis(request, store)
         assert record.analysis is not None
+        if record.is_recorded_demo:
+            raise HTTPException(status_code=409, detail="This sample already has a recorded review.")
 
         try:
             client = factory()
@@ -487,7 +507,7 @@ def create_app(
                 client=client,
             )
         except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
         except ModelReviewValidationError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except ApiError as exc:
@@ -711,7 +731,7 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
         except ApiError as exc:
             status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
             raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
@@ -851,7 +871,7 @@ def create_app(
         except CaptionTranslationValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
         except ApiError as exc:
             status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
             raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc

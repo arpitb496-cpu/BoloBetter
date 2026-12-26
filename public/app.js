@@ -18,11 +18,7 @@ const CATEGORY_LABELS = {
 const navTabs = document.querySelectorAll(".nav-tab[data-view]");
 const appViews = document.querySelectorAll("main > .app-view[data-view]");
 const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
-const tryDemoBtn = document.getElementById("try-demo-btn");
-const homeOpenReportBtn = document.getElementById("home-open-report-btn");
 const srNextCaptionsBtn = document.getElementById("sr-next-captions-btn");
-const studioJumpBtns = document.querySelectorAll(".studio-step-btn[data-view-jump]");
-let heroWaveformCtrl = null;
 
 const scriptInput = document.getElementById("script-input");
 const scriptWordCount = document.getElementById("script-word-count");
@@ -45,9 +41,6 @@ const metricLang = document.getElementById("metric-lang");
 
 const intendedTokensEl = document.getElementById("intended-tokens");
 const observedTokensEl = document.getElementById("observed-tokens");
-const issuesCountEl = document.getElementById("issues-count");
-const issuesEmptyEl = document.getElementById("issues-empty");
-const issuesListEl = document.getElementById("issues-list");
 const reviewStatusEl = document.getElementById("review-status");
 
 const tabObservedSrtBtn = document.getElementById("tab-observed-srt");
@@ -117,8 +110,10 @@ function ensurePublicAudioLoaded(targetView) {
 function setActiveView(viewName, options = {}) {
   const { updateHash = true } = options;
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
+  if (currentActiveView === "home") guide.leave();
   ensurePublicAudioLoaded(target);
   if (currentActiveView === "script-review" && target !== "script-review") {
+    ++activeSeekToken;
     stopSegmentMonitor();
     if (!audioPlayer.paused) {
       audioPlayer.pause();
@@ -134,16 +129,13 @@ function setActiveView(viewName, options = {}) {
   navTabs.forEach((tab) => {
     const active = tab.dataset.view === target;
     tab.classList.toggle("is-active", active);
-    tab.setAttribute("aria-selected", String(active));
+    tab.setAttribute("aria-current", String(active));
   });
 
   appViews.forEach((section) => {
     section.hidden = section.dataset.view !== target;
   });
 
-  if (heroWaveformCtrl) {
-    heroWaveformCtrl.setActive(target === "home");
-  }
 
   if (updateHash && window.location.hash !== `#${target}`) {
     history.replaceState(null, "", `#${target}`);
@@ -162,20 +154,6 @@ navBrandLink.forEach((link) => {
     event.preventDefault();
     setActiveView("home");
   });
-});
-
-homeOpenReportBtn?.addEventListener("click", () => {
-  setActiveView("report");
-});
-
-studioJumpBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setActiveView(btn.dataset.viewJump || "script-review");
-  });
-});
-
-tryDemoBtn?.addEventListener("click", () => {
-  setActiveView("script-review");
 });
 
 srNextCaptionsBtn?.addEventListener("click", () => {
@@ -514,7 +492,7 @@ function finishBoundedSegment(token, bounds) {
   }
   stopSegmentMonitor();
   updateActiveWordHighlight({ preserveStatus: true });
-  nowPlayingWord.textContent = `Paused at ${formatSecMs(bounds.end)} — segment ${formatSecMs(bounds.start)}–${formatSecMs(bounds.end)} finished.`;
+  nowPlayingWord.textContent = "Played " + formatSecMs(bounds.start) + "–" + formatSecMs(bounds.end);
 }
 
 async function seekAndPlay(startSeconds, options = {}) {
@@ -548,6 +526,7 @@ async function seekAndPlay(startSeconds, options = {}) {
       nowPlayingWord.textContent = `Playing segment ${formatSecMs(targetStart)}–${formatSecMs(targetEnd)} — ${label}`;
       const tick = () => {
         if (token !== activeSeekToken || !activeSegmentBounds) return;
+        updateReviewPlayback(audioPlayer);
         if (audioPlayer.currentTime >= bounds.end) {
           finishBoundedSegment(token, bounds);
           return;
@@ -714,163 +693,23 @@ function updateDecision(issueIndex, nextDecision) {
     [String(issueIndex)]: nextDecision,
   };
   persistBrowserState();
-  renderInteractiveState();
+  renderIssuesAndSrt();
+  updateApprovalBanner();
 }
 
 function renderIssuesAndSrt() {
-  const analysis = demoBundle.analysis;
-  const issues = analysis.alignment.potential_issues || [];
-  const reviews = demoBundle.review.reviews || [];
-  const reviewsByIdx = new Map(reviews.map((r) => [r.issue_index, r]));
-
-  issuesListEl.innerHTML = "";
-  issuesCountEl.textContent = String(issues.length);
-
-  if (issues.length === 0) {
-    issuesEmptyEl.classList.remove("hidden");
-  } else {
-    issuesEmptyEl.classList.add("hidden");
-  }
-
-  const labelMap = {
-    changed: "Changed (potential)",
-    missing: "Missing (potential)",
-    extra: "Extra (potential)",
-  };
-
-  issues.forEach((issue, idx) => {
-    const card = document.createElement("article");
-    card.className = "issue-item";
-
-    const top = document.createElement("div");
-    top.className = "issue-top";
-
-    const wordsWrap = document.createElement("div");
-    wordsWrap.className = "issue-words";
-    const typePill = document.createElement("span");
-    typePill.className = `type-pill ${issue.status}`;
-    typePill.textContent = labelMap[issue.status] || issue.status;
-    const diffSpan = document.createElement("span");
-    diffSpan.setAttribute("lang", "hi");
-    diffSpan.textContent = `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`;
-    wordsWrap.append(typePill, diffSpan);
-
-    const metaWrap = document.createElement("div");
-    metaWrap.className = "issue-meta";
-    const timeText = document.createElement("span");
-    if (issue.start !== null) {
-      timeText.textContent = `${formatSecMs(issue.start)} – ${formatSecMs(issue.end)}`;
-    } else if (issue.nearest_spoken_anchor !== null) {
-      timeText.textContent = `~${formatSecMs(issue.nearest_spoken_anchor)} (anchor)`;
-    } else {
-      timeText.textContent = "Untimed";
-    }
-    metaWrap.appendChild(timeText);
-
-    const jumpTarget = issue.start !== null ? issue.start : issue.nearest_spoken_anchor;
-    if (jumpTarget !== null) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "jump-btn";
-      btn.textContent = "▶ Listen";
-      btn.title = `Seek to ${formatSecMs(jumpTarget)} and play until ${formatSecMs(issue.end)}`;
-      btn.addEventListener("click", () =>
-        seekAndPlay(jumpTarget, {
-          label: `${issue.intended ?? "—"} → ${issue.observed ?? "—"}`,
-          endSeconds: issue.end,
-        })
-      );
-      metaWrap.appendChild(btn);
-
-      if (issue.end !== null) {
-        const ctxBtn = document.createElement("button");
-        ctxBtn.type = "button";
-        ctxBtn.className = "jump-btn";
-        ctxBtn.textContent = "▶ Context (±0.5s)";
-        ctxBtn.addEventListener("click", () =>
-          seekAndPlay(Math.max(0, jumpTarget - 0.5), {
-            label: `${issue.intended ?? "—"} → ${issue.observed ?? "—"} (context)`,
-            endSeconds: issue.end + 0.5,
-          })
-        );
-        metaWrap.appendChild(ctxBtn);
-      }
-    }
-
-    top.append(wordsWrap, metaWrap);
-    card.appendChild(top);
-
-    const reviewItem = reviewsByIdx.get(idx);
-    if (reviewItem) {
-      const decision = browserState.decisions[String(idx)] || "pending";
-      const reviewBox = document.createElement("div");
-      reviewBox.className = "review-box";
-
-      const badgeRow = document.createElement("div");
-      badgeRow.className = "review-badges";
-
-      const catBadge = document.createElement("span");
-      catBadge.className = `category-pill ${reviewItem.category}`;
-      catBadge.textContent = CATEGORY_LABELS[reviewItem.category] || reviewItem.category;
-
-      const confBadge = document.createElement("span");
-      confBadge.className = "conf-pill";
-      confBadge.textContent = `Confidence: ${Math.round(reviewItem.confidence * 100)}%`;
-
-      badgeRow.append(catBadge, confBadge);
-
-      const expP = document.createElement("p");
-      expP.className = "review-explanation";
-      expP.setAttribute("lang", "hi");
-      expP.textContent = reviewItem.hindi_explanation;
-
-      const uncP = document.createElement("p");
-      uncP.className = "review-uncertainty";
-      uncP.setAttribute("lang", "hi");
-      uncP.textContent = reviewItem.uncertainty_note;
-
-      const actionsRow = document.createElement("div");
-      actionsRow.className = "review-actions";
-
-      const sugSpan = document.createElement("span");
-      sugSpan.className = "suggestion-chip";
-      sugSpan.setAttribute("lang", "hi");
-      sugSpan.textContent = `Suggested caption: ${reviewItem.suggested_caption_text}`;
-      actionsRow.appendChild(sugSpan);
-
-      if (reviewItem.can_apply_to_timed_caption) {
-        const btnGroup = document.createElement("div");
-        btnGroup.className = "decision-buttons";
-
-        const acceptBtn = document.createElement("button");
-        acceptBtn.type = "button";
-        acceptBtn.className = `decision-btn accept ${decision === "accepted" ? "active" : ""}`;
-        acceptBtn.textContent = decision === "accepted" ? "Accepted" : "Accept";
-        acceptBtn.addEventListener("click", () =>
-          updateDecision(idx, decision === "accepted" ? "pending" : "accepted")
-        );
-
-        const rejectBtn = document.createElement("button");
-        rejectBtn.type = "button";
-        rejectBtn.className = `decision-btn reject ${decision === "rejected" ? "active" : ""}`;
-        rejectBtn.textContent = decision === "rejected" ? "Rejected" : "Reject";
-        rejectBtn.addEventListener("click", () =>
-          updateDecision(idx, decision === "rejected" ? "pending" : "rejected")
-        );
-
-        btnGroup.append(acceptBtn, rejectBtn);
-        actionsRow.appendChild(btnGroup);
-      }
-
-      reviewBox.append(badgeRow, expP, uncP, actionsRow);
-      card.appendChild(reviewBox);
-    }
-
-    issuesListEl.appendChild(card);
-  });
-
   const { srtText, appliedCount } = computeCorrectedSrtClient();
   currentCorrectedSrt = srtText;
+  renderCaptionReview({
+    analysis: demoBundle.analysis, review: demoBundle.review, decisions: browserState.decisions,
+    srt: currentCorrectedSrt, play: seekAndPlay, decide: updateDecision, recorded: true,
+    readAudio: () => fetch(AUDIO_URL).then((r) => r.arrayBuffer()),
+    download: (edited) => {
+      activeSrtTab = edited ? "corrected" : "observed";
+      updateSrtView();
+      downloadSrtBtn.click();
+    },
+  });
   appliedCountBadgeEl.textContent = String(appliedCount);
   if (appliedCount > 0) {
     activeSrtTab = "corrected";
@@ -899,6 +738,7 @@ function updateSrtView() {
 }
 
 function syncCueEditStatus() {
+  csDownloadSrtBtn.disabled = csCopySrtBtn.disabled = csDraftEdits.size > 0;
   if (csDraftEdits.size === 0) {
     csEditStatus.textContent = "All cues synced (browser localStorage)";
     csSaveEditsBtn.disabled = true;
@@ -908,11 +748,7 @@ function syncCueEditStatus() {
   }
 }
 
-function renderTamilFixtureSection() {
-  if (!tamilBundle || !demoBundle) {
-    return;
-  }
-  const tr = tamilBundle.translation;
+function updateApprovalBanner() {
   const totalIssues = demoBundle.analysis.alignment.potential_issues.length;
   let accepted = 0;
   let rejected = 0;
@@ -924,11 +760,19 @@ function renderTamilFixtureSection() {
   const pending = totalIssues - accepted - rejected;
   if (pending === 0) {
     csApprovalBanner.className = "notice-bar is-demo";
-    csApprovalBanner.textContent = `Human-approved Hindi SRT ready in browser state (${accepted} accepted, ${rejected} rejected).`;
+    csApprovalBanner.textContent = "Hindi decision saved. Tamil comes from the recorded run and does not change with your choice.";
   } else {
     csApprovalBanner.className = "notice-bar is-caution";
-    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Script Review (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
+    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Review (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
   }
+}
+
+function renderTamilFixtureSection() {
+  if (!tamilBundle || !demoBundle) {
+    return;
+  }
+  const tr = tamilBundle.translation;
+  updateApprovalBanner();
 
   csMetricModel.textContent = `${tr.model} · ${tr.mode}`;
   csMetricLangPair.textContent = `${tr.detected_source_language_code} → ${tr.target_language_code} (${tr.translation_unit})`;
@@ -1146,7 +990,15 @@ reportExportBtn?.addEventListener("click", () => {
     exported_at_iso: new Date().toISOString(),
     hindi_metrics: demoBundle.analysis.alignment.metrics,
     hindi_decisions: browserState.decisions,
+    recorded_comparison: {
+      sample: "Meghalaya", listeners: 1, blinded: false,
+      dimensions: ["naturalness", "clarity", "pronunciation"], scale: "1–5",
+      original: { seconds: 25.896, wer_percent: 1.37, scores: [3, 4, 3] },
+      synthesized: { seconds: 24.10, latency_ms: 2561.4, wer_percent: 1.37, scores: [5, 5, 5] },
+      limitation: "One unblinded comparison. WER alone cannot diagnose pronunciation.",
+    },
     tamil_translation_summary: {
+      meaning_shifts_in_recorded_cues: [2, 3],
       model: tamilBundle.translation.model,
       translation_unit: tamilBundle.translation.translation_unit,
       source_char_count: tamilBundle.translation.source_char_count,
@@ -1164,6 +1016,7 @@ reportExportBtn?.addEventListener("click", () => {
 });
 
 resetDemoBtn.addEventListener("click", () => {
+  if (currentActiveView === "home") guide.leave();
   ++activeSeekToken;
   stopSegmentMonitor();
   audioPlayer.pause();
@@ -1181,11 +1034,15 @@ resetDemoBtn.addEventListener("click", () => {
     // Ignore storage removal errors.
   }
   activeSrtTab = "observed";
-  renderInteractiveState();
+  if (demoBundle) renderInteractiveState();
   nowPlayingWord.textContent = "Browser state reset to initial recorded fixtures.";
 });
 
-audioPlayer.addEventListener("timeupdate", () => updateActiveWordHighlight());
+audioPlayer.addEventListener("timeupdate", () => {
+  updateActiveWordHighlight();
+  updateReviewPlayback(audioPlayer);
+});
+audioPlayer.addEventListener("pause", () => updateReviewPlayback(audioPlayer));
 audioPlayer.addEventListener("seeking", () => {
   if (!isProgrammaticSeek && activeSegmentBounds) {
     stopSegmentMonitor();
@@ -1227,7 +1084,7 @@ async function initPublicDemo() {
     scriptWordCount.textContent = `${words.length} words`;
 
     audioMeta.textContent = `${data.audio_filename} · ${Number(data.audio_duration_seconds).toFixed(2)}s`;
-    nowPlayingWord.textContent = `Loaded static ${data.audio_filename} (0 API calls) — press play or click any word.`;
+    nowPlayingWord.textContent = "";
 
     const { metrics } = data.alignment;
     cautionText.textContent = data.alignment.caution_note;
@@ -1240,7 +1097,7 @@ async function initPublicDemo() {
     metricExtra.textContent = String(metrics.insertions);
     metricDuration.textContent = `${Number(data.audio_duration_seconds).toFixed(2)}s`;
     metricLang.textContent = `${data.detected_language_code} · ${data.mode}`;
-    reviewStatusEl.textContent = `Pre-saved ${demoBundle.review.model} (${demoBundle.review.reviews.length} item) · Decisions stored in browser`;
+    reviewStatusEl.textContent = "Saaras v4 · Decisions saved in this browser";
 
     renderSideBySide(data.alignment.items);
     renderInteractiveState();
@@ -1249,12 +1106,5 @@ async function initPublicDemo() {
   }
 }
 
+const guide = createGuide({ fixture: "/fixtures/meghalaya_contrast.json", getAudio: () => AUDIO_URL });
 initPublicDemo();
-import("/hero_waveform.js")
-  .then((mod) => {
-    heroWaveformCtrl = mod.initHeroWaveform();
-    if (heroWaveformCtrl) {
-      heroWaveformCtrl.setActive(currentActiveView === "home");
-    }
-  })
-  .catch(() => {});

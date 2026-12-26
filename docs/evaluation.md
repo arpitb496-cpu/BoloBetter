@@ -1,0 +1,64 @@
+# Voice and caption evaluation
+
+## What has been observed
+
+The [public Hindi fixture](../public/fixtures/meghalaya_recorded_demo.json) and [public original](../public/audio/meghalaya_sample.wav) let a reviewer reproduce the caption decision without credentials. The voice comparison is a recorded observation. The synthesized audio and private settings stay local.
+
+| One Meghalaya script | Original A | Synthesized B |
+| --- | ---: | ---: |
+| Duration | 25.896 s | 24.10 s |
+| Synthesis latency | n/a | 2,561.4 ms |
+| Back-transcription WER against script | 1.37% | 1.37% |
+| Naturalness / clarity / pronunciation | 3 / 4 / 3 | 5 / 5 / 5 |
+
+One listener knew the track identities. These scores describe this pair only. The B timing and latency are from one browser run. Equal word error rates do not establish equal pronunciation, and one listener cannot establish a model ranking.
+
+For A, 72 of 73 reference words matched after normalization. At 5.314–5.712 s the script had **नदियाँ** and the transcript had **नदियां**. Sarvam 105B labeled the spelling difference an orthographic variant. Its 95% confidence pertains to that classification. Audio confirmation is a separate human judgment.
+
+The [recorded Tamil run](../public/fixtures/meghalaya_tamil_sentence_demo.json) kept all six group boundaries but added an unsupported “fastest in India” claim in group 2 and shifted guiding roots across a river to planting rubber trees in group 3. Report meaning and timing separately. A bilingual reviewer must check all six before publication.
+
+## Same error rate, different stakes
+
+| Comparison against the same saved words | Flagged difference | What a reviewer needs to decide |
+| --- | --- | --- |
+| Original intended script | नदियाँ / नदियां at 5.314–5.712 s | Which spelling fits the publication? |
+| Controlled draft based on the saved transcript | धीरे / तेज़ at 5.746–6.039 s | Should a caption about fast-flowing rivers say they flow slowly? |
+
+Both alignments have 72 of 73 normalized matches and a 1.37% word error rate. Only the second comparison reverses the meaning. This is a controlled regression test of alignment and caption editing. It supplies no evidence of a new speech recognition error, pronunciation mistake or model judgment.
+
+Rebuild the [controlled fixture](../public/fixtures/meghalaya_contrast.json) offline with `.venv/bin/python -m bolobetter.controlled_example`. The builder starts from the saved transcript to isolate one change. It replaces the single तेज़ with धीरे in the draft, calls the production tokenizer and aligner on the original timed words, finds the containing subtitle and writes the two possible exports. The original recording, transcript, spelling case and 105B annotation stay unchanged. Check reproducibility with `.venv/bin/python -m pytest -q tests/test_public_demo_vercel.py`.
+
+On **Try the demo**, play cue 3 and choose the recording. The downloaded subtitles should equal the original observed SRT. Go back and select the draft instead. The app should warn about the difference. Only that one word should change between the two files, with all 11 timing lines preserved.
+
+## Repeat the original review without inference
+
+1. Start from a fresh browser context. Select **More tools → Full transcript & review**. In a fresh local session load the recorded example there.
+2. Listen in context from 4.814 to 6.212 s, then play the isolated word. Describe what you hear before expanding the model note.
+3. Select **Use नदियाँ** and download the Hindi SRT. Select **Keep नदियां** and download again. Only cue 3 should change. Both files must have the same 11 timing lines. Inspect `00:00:04,713 --> 00:00:06,603`.
+4. Open **More tools → Subtitle editor & translation**. Edit the two flagged Tamil groups with a fluent reviewer, save locally and compare all six export intervals with the recorded fixture. Changes to Hindi do not retranslate the recorded Tamil text.
+5. Check the public Report export. A new browser rating for A belongs to the current user. The recorded A/B pair is separate. Do not pool either with synthetic fixture scores.
+
+## Next listening study — planned, no new measurements
+
+Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.
+
+| Case ID | Listen for | How to distinguish a problem |
+| --- | --- | --- |
+| `meghalaya_hindi` | नदियाँ, गाँव, तेज़ and खासी | Keep spelling-only differences separate from missing syllables. Mark uncertainty when audio is ambiguous. |
+| `hindi_hinglish_mix` | “creator workflow”, “AI pipeline”, “30 seconds” | Record abrupt pauses or wrong emphasis at switches. Transliteration alone is a text variant. |
+| `numbers_dates_currency` | 15 August 2026, 9 a.m., 2,450, 30, 120 and ₹500 | Derive the spoken values before checking digits. Flag a changed amount or date as a meaning error. |
+| `proper_names_places` | वाराणसी, मेघालय, चेरापूंजी, रवींद्रनाथ टैगोर and BoloBetter Studio | Agree on acceptable regional variants with a fluent reviewer in advance. Record exact syllable and time for any suspected change. |
+
+1. Record an authorized human reading of the identical script under 30 seconds per case. Keep source files and private run configuration outside the repository. Record case ID, script revision, language, pace, sample rate, date, actual call count, measured latency and duration. Exclude truncated or unmatched pairs and log the reason.
+2. Keep playback device and volume constant. Have a facilitator hide model identities, alternate A-first and B-first across listeners and prompts, and record the actual order. If the creator listens alone with labeled tracks, mark the session unblinded. Do not describe it as blind.
+3. First listen without captions. Ask for independent 1–5 ratings of naturalness (flow), clarity (intelligibility) and pronunciation (target words). Use 1 for frequent problems, 3 for understandable with noticeable issues and 5 for no issue heard. Leave an unassessed dimension blank. Permit ties.
+4. Reveal the intended text and replay flagged regions. Record timestamp, heard text, intended text and one of spelling/script variant, suspected ASR substitution, audible word change, pronunciation concern or uncertain. Record any evidence for the classification. Verify names and quantities separately. Resolve disagreements with a second listener where possible, otherwise retain uncertainty.
+5. Only after scoring, compare raw WER = (substitutions + deletions + insertions) / reference words. Report raw counts, value errors, human ratings per dimension, sample size, number of listeners, order and missing data. Never convert WER into pronunciation accuracy. Report a median or range only across comparable runs.
+
+### Blank observation row
+
+| Case / revision | Listener and order | Blind? | Track | Naturalness | Clarity | Pronunciation | Time and heard text | Classification and rationale | Caption action |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | | |
+
+The public report may contain only consented, anonymized observations and aggregate timing. Keep raw ratings with personal notes, identifiers, private model details and generated audio out of public assets.
