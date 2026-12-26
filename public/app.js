@@ -94,16 +94,60 @@ let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
 let currentActiveView = "home";
 
+// The waveform already downloads the public sample. Share that immutable
+// recording with the players for the life of the page, including when HTTP
+// caching is unavailable. Preserve native streaming if the download fails.
+let sampleDownload;
+let sampleUrl;
+function loadPublicRecording() {
+  if (!sampleDownload) {
+    sampleDownload = fetch(AUDIO_URL).then(async (response) => {
+      if (!response.ok) throw new Error("Recording unavailable.");
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("Recording empty.");
+      sampleUrl = URL.createObjectURL(blob);
+      return blob;
+    }).catch(() => {
+      sampleDownload = null;
+      return null;
+    });
+  }
+  return sampleDownload;
+}
+
+function setPublicAudioSource(audioEl, src) {
+  if (!audioEl || !src || audioEl.getAttribute("src") === src) return;
+  audioEl.preload = "metadata";
+  audioEl.src = src;
+}
+
+function bindPublicAudio(audioEl) {
+  if (!audioEl) return;
+  if (sampleUrl) {
+    if (!audioEl.getAttribute("src") || (audioEl.readyState < 1 && audioEl.paused && !audioEl.currentTime)) {
+      setPublicAudioSource(audioEl, sampleUrl);
+    }
+    return;
+  }
+  if (!audioEl.getAttribute("src")) {
+    audioEl.preload = "metadata";
+  }
+  loadPublicRecording().then((blob) => {
+    const nextSrc = blob && sampleUrl ? sampleUrl : AUDIO_URL;
+    if (!audioEl.getAttribute("src") || (blob && sampleUrl && audioEl.readyState < 1 && audioEl.paused && !audioEl.currentTime)) {
+      setPublicAudioSource(audioEl, nextSrc);
+    }
+  });
+}
+
 // ---------- View Router (Single Visible View at Any Time) ----------
 
 function ensurePublicAudioLoaded(targetView) {
-  if (targetView === "script-review" && audioPlayer && !audioPlayer.getAttribute("src")) {
-    audioPlayer.preload = "metadata";
-    audioPlayer.src = AUDIO_URL;
+  if (targetView === "script-review") {
+    bindPublicAudio(audioPlayer);
   }
-  if (targetView === "voice-lab" && vlAudioA && !vlAudioA.getAttribute("src")) {
-    vlAudioA.preload = "metadata";
-    vlAudioA.src = AUDIO_URL;
+  if (targetView === "voice-lab") {
+    bindPublicAudio(vlAudioA);
   }
 }
 
@@ -411,9 +455,16 @@ function stopSegmentMonitor() {
   activeSegmentBounds = null;
 }
 
-function waitForAudioMetadata(audioEl, timeoutMs = 5000) {
+function waitForAudioMetadata(audioEl, timeoutMs = 12000) {
   if (audioEl.readyState >= 1 && Number.isFinite(audioEl.duration)) {
     return Promise.resolve();
+  }
+  const sharedPublicEl = audioEl === audioPlayer || audioEl === vlAudioA;
+  if (sharedPublicEl && sampleUrl && audioEl.getAttribute("src") !== sampleUrl) {
+    setPublicAudioSource(audioEl, sampleUrl);
+    if (audioEl.readyState >= 1 && Number.isFinite(audioEl.duration)) {
+      return Promise.resolve();
+    }
   }
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -436,13 +487,36 @@ function waitForAudioMetadata(audioEl, timeoutMs = 5000) {
       }
     };
     const onError = () => {
+      if (sharedPublicEl && audioEl.getAttribute("src") !== sampleUrl) {
+        loadPublicRecording().then((blob) => {
+          if (settled) return;
+          if (blob && sampleUrl) {
+            setPublicAudioSource(audioEl, sampleUrl);
+            audioEl.load();
+          } else {
+            cleanup();
+            reject(new Error("Failed to load static audio metadata."));
+          }
+        });
+        return;
+      }
       cleanup();
       reject(new Error("Failed to load static audio metadata."));
     };
     audioEl.addEventListener("loadedmetadata", onReady);
     audioEl.addEventListener("canplay", onReady);
     audioEl.addEventListener("error", onError);
-    if (audioEl.networkState === HTMLMediaElement.NETWORK_EMPTY && audioEl.src) {
+    if (sharedPublicEl && !sampleUrl) {
+      loadPublicRecording().then((blob) => {
+        if (settled || audioEl.readyState >= 1) return;
+        if (blob && sampleUrl) {
+          setPublicAudioSource(audioEl, sampleUrl);
+          audioEl.load();
+        } else if (!audioEl.getAttribute("src")) {
+          setPublicAudioSource(audioEl, AUDIO_URL);
+        }
+      });
+    } else if (audioEl.networkState === HTMLMediaElement.NETWORK_EMPTY && audioEl.src) {
       audioEl.load();
     }
   });
@@ -703,7 +777,11 @@ function renderIssuesAndSrt() {
   renderCaptionReview({
     analysis: demoBundle.analysis, review: demoBundle.review, decisions: browserState.decisions,
     srt: currentCorrectedSrt, play: seekAndPlay, decide: updateDecision, recorded: true,
-    readAudio: () => fetch(AUDIO_URL).then((r) => r.arrayBuffer()),
+    readAudio: async () => {
+      const blob = await loadPublicRecording();
+      if (!blob) throw new Error("Waveform unavailable.");
+      return blob.arrayBuffer();
+    },
     download: (edited) => {
       activeSrtTab = edited ? "corrected" : "observed";
       updateSrtView();
@@ -1106,5 +1184,12 @@ async function initPublicDemo() {
   }
 }
 
-const guide = createGuide({ fixture: "/fixtures/meghalaya_contrast.json", getAudio: () => AUDIO_URL });
+const guide = createGuide({
+  fixture: "/fixtures/meghalaya_contrast.json",
+  getAudio: async () => {
+    // Keep the walkthrough responsive on slow connections.
+    await Promise.race([loadPublicRecording(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    return sampleUrl || AUDIO_URL;
+  },
+});
 initPublicDemo();
