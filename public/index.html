@@ -455,11 +455,61 @@
         </table>
       </div>
 
-      <div class="panel-subtle">
-        <h3>What the listening test adds</h3>
+      <div class="panel-subtle" style="display:flex;flex-direction:column;gap:10px;">
+        <h3>What the Meghalaya listening test adds</h3>
         <p>The original lasted 25.896 s. The synthesized version lasted 24.10 s and took 2,561.4 ms to generate in one recorded run.</p>
         <p>One listener knew which track was which. They rated naturalness, clarity and pronunciation out of five. The original received 3, 4, 3 and the synthesized version received 5, 5, 5. This single comparison cannot establish overall voice quality.</p>
-        <p>Next tests will check Hindi and English transitions, proper names, dates and amounts. Score the audio before reading transcripts and record uncertain cases separately.</p>
+      </div>
+
+      <div>
+        <h3>Three-Case Creator Benchmark · Sarvam's latest TTS model</h3>
+        <p class="view-subtitle">Observed synthesis timings and qualitative human listening across numbers, Hinglish transitions, and proper names.</p>
+      </div>
+
+      <div class="panel report-scroll" tabindex="0" role="region" aria-label="Three-case creator benchmark results">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Test Case &amp; Profile (hi-IN)</th>
+              <th>Chars · Status</th>
+              <th>Latency · Duration</th>
+              <th>Human Observation (Unblinded)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Numbers, Dates &amp; Currency</strong><br /><span class="muted-meta">Hindi news preset</span></td>
+              <td>131 chars<br /><span class="muted-meta">HTTP 200 · 0 warnings</span></td>
+              <td>3,091.64 ms<br /><span class="muted-meta">11.04 s audio</span></td>
+              <td>Audio satisfactory (qualitative only; no numeric score)</td>
+            </tr>
+            <tr>
+              <td><strong>Hindi / Hinglish Mix</strong><br /><span class="muted-meta">Hinglish conversational preset</span></td>
+              <td>137 chars<br /><span class="muted-meta">HTTP 200 · 0 warnings</span></td>
+              <td>3,047.38 ms<br /><span class="muted-meta">10.48 s audio</span></td>
+              <td>Audio satisfactory (qualitative only; no numeric score)</td>
+            </tr>
+            <tr>
+              <td><strong>Proper Names &amp; Places</strong><br /><span class="muted-meta">Hindi documentary preset</span></td>
+              <td>121 chars<br /><span class="muted-meta">HTTP 200 · 0 warnings</span></td>
+              <td>1,839.88 ms<br /><span class="muted-meta">10.16 s audio</span></td>
+              <td>Pronunciation satisfactory (qualitative only; no numeric score)</td>
+            </tr>
+            <tr>
+              <td><strong>Total (3 calls, 0 retries)</strong><br /><span class="muted-meta">Single-chunk requests</span></td>
+              <td><strong>389 chars</strong><br /><span class="muted-meta">All HTTP 200 · 0 warnings</span></td>
+              <td><strong>7,978.90 ms</strong><br /><span class="muted-meta"><strong>31.68 s</strong> total audio</span></td>
+              <td>Raw WAVs, voice IDs, request IDs &amp; billing kept offline</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-subtle" style="display:flex;flex-direction:column;gap:10px;">
+        <h3>Methodology, Limitations &amp; Actionable Feedback</h3>
+        <p><strong>Methodology:</strong> Executed three sequential single-request TTS calls (<code>max_retries=0</code>, 90 s timeout, 22,050 Hz mono WAV, zero STT/LLM/translation chains) on Sarvam's latest TTS model. Automated latency, duration, and warning counts were logged separately from human playback review.</p>
+        <p><strong>Limitations:</strong> Three short prompts (389 characters total) checked by one unblinded listener cannot establish universal voice quality, long-form stability, or a model ranking. Numeric 1–5 ratings were intentionally left blank rather than invented; private voice/model identifiers, raw audio, request IDs, and billing usage stay offline for authorized review.</p>
+        <p><strong>Feedback &amp; Next Steps:</strong> Single-chunk Hindi/Hinglish prompts covering dates, counts, currency, and proper nouns completed with HTTP 200, zero warnings, and zero truncation. Keep ASR text alignment (which treats orthographic variants like <span lang="hi">नदियाँ</span> vs <span lang="hi">नदियां</span> or digit forms as text diffs) distinct from listening checks, and next pair prompts with spoken reference recordings across multiple blinded listeners.</p>
       </div>
     </section>
   </main>

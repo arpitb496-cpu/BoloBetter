@@ -38,7 +38,22 @@ On **Try the demo**, play cue 3 and choose the recording. The downloaded subtitl
 4. Open **More tools → Subtitle editor & translation**. Edit the two flagged Tamil groups with a fluent reviewer, save locally and compare all six export intervals with the recorded fixture. Changes to Hindi do not retranslate the recorded Tamil text.
 5. Check the public Report export. A new browser rating for A belongs to the current user. The recorded A/B pair is separate. Do not pool either with synthetic fixture scores.
 
-## Next listening study — planned, no new measurements
+## Day 2 three-case creator benchmark (Sarvam's latest TTS model)
+
+After the Meghalaya paired comparison, we ran three sequential single-request synthesis checks (`hi-IN`, `22,050 Hz` mono WAV, `max_retries=0`, `90 s` timeout, zero retries and zero chained STT/LLM/translation calls) covering creator scripts with numbers/dates/currency, Hindi-English code switching, and Indian/brand proper nouns.
+
+| Test Case | Voice Profile | Chars | Measured Latency | Audio Duration | Status / Warnings | Qualitative Human Observation |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| Numbers, Dates & Currency | Hindi news preset | 131 | 3,091.64 ms | 11.04 s | HTTP 200 · 0 warnings | Audio satisfactory (unblinded; no numeric score) |
+| Hindi / Hinglish Mix | Hinglish conversational preset | 137 | 3,047.38 ms | 10.48 s | HTTP 200 · 0 warnings | Audio satisfactory (unblinded; no numeric score) |
+| Proper Names & Places | Hindi documentary preset | 121 | 1,839.88 ms | 10.16 s | HTTP 200 · 0 warnings | Pronunciation satisfactory (unblinded; no numeric score) |
+| **Total (3 calls, 0 retries)** | **Single-chunk requests** | **389** | **7,978.90 ms** | **31.68 s** | **All HTTP 200 · 0** | Private identifiers, request IDs, WAVs & billing kept offline |
+
+- **Methodology & evidence separation:** Automated HTTP status, warning counts, synthesis latency, and WAV duration were recorded programmatically and kept separate from human listening notes. Numeric 1–5 scores were intentionally left blank rather than invented.
+- **Limitations:** These three short prompts evaluated by a single unblinded listener cannot generalize across long-form narration, noisy conditions, or unseen voices, and do not establish universal accuracy or rank models. Raw audio files, private voice/model IDs, request IDs, and account billing records remain strictly offline outside the repository for authorized organizer review.
+- **Actionable feedback:** Single-chunk prompts (`<= 500` chars) handled dates, counts, currency, mixed Latin/Devanagari tokens, and proper nouns without warnings or truncation. The next evaluation step is running the blinded multi-listener protocol below paired with spoken human reference audio.
+
+## Extended listening study protocol (for blinded multi-listener follow-up)
 
 Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.
 

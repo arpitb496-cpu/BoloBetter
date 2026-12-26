@@ -38,6 +38,20 @@ The static demo accepts no uploads and makes no live inference requests. Advance
 
 The public Report includes the recorded comparison separately from the current visitor's own rating. Public Tamil captions use a fixed translation of the reviewed Hindi script. Changing the spelling in the demo does not generate a new translation. Private synthesis settings and generated audio remain local.
 
+## Day 2 Creator Benchmark (Sarvam's latest TTS model)
+
+Tested three creator edge-case categories in `hi-IN` (`22,050 Hz` mono WAV) using one single-request call per case (`max_retries=0`, `90 s` timeout, zero chained STT/LLM/translation calls):
+
+| Test Case | Voice Profile | Chars | Measured Latency | Audio Duration | Status / Warnings | Qualitative Human Observation |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| Numbers, Dates & Currency | Hindi news preset | 131 | 3,091.64 ms | 11.04 s | HTTP 200 · 0 warnings | Audio satisfactory (unblinded; no numeric score) |
+| Hindi / Hinglish Mix | Hinglish conversational preset | 137 | 3,047.38 ms | 10.48 s | HTTP 200 · 0 warnings | Audio satisfactory (unblinded; no numeric score) |
+| Proper Names & Places | Hindi documentary preset | 121 | 1,839.88 ms | 10.16 s | HTTP 200 · 0 warnings | Pronunciation satisfactory (unblinded; no numeric score) |
+| **Total (3 calls, 0 retries)** | **Single-chunk requests** | **389** | **7,978.90 ms** | **31.68 s** | **All HTTP 200 · 0** | Raw WAVs, voice IDs, request IDs & billing kept offline |
+
+- **Limitations:** Three short prompts evaluated qualitatively by one unblinded listener cannot establish universal voice quality, long-form stability, or a model ranking. Numeric 1–5 ratings remain blank rather than fabricated, and private identifiers, raw beta audio, request IDs, and billing usage stay offline for authorized organizer review.
+- **Takeaway for creators:** Mixed Hinglish, numbers/dates/currency, and Indian proper names synthesized cleanly without splitting (`<= 500` chars) or API warnings; BoloBetter keeps text-alignment WER separate from human playback checks so orthographic/number formatting variants are never mislabeled as speech errors. See [Listening study and repeatable checks](docs/evaluation.md) and the **Evaluation Report** tab in the app.
+
 ## Run the full application locally
 
 ```bash
@@ -61,6 +75,7 @@ For live use, create a local `.env` from `.env.example` only if one does not alr
 
 ```bash
 .venv/bin/python -m pytest -q
+# 79 offline unit, contract, and fixture tests (zero live Sarvam API calls)
 ```
 
 For the optional browser checks, use Playwright for Python and an installed Chrome browser. With the local server running in another terminal, execute the following in the checkout.
