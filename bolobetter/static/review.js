@@ -131,7 +131,7 @@ function renderCaptionReview({ analysis, review, decisions, srt, play, decide, d
     if (note) {
       const box = make("div", "review-box");
       const reason = note.category === "orthographic_variant"
-        ? "A spelling difference alone can’t prove a pronunciation error."
+        ? "Same recording. Only subtitle spelling changes."
         : (CATEGORY_LABELS[note.category] || note.category) + ". Check the audio before deciding.";
       box.append(make("p", "review-explanation", reason));
       const details = make("details", "model-note");
@@ -144,9 +144,10 @@ function renderCaptionReview({ analysis, review, decisions, srt, play, decide, d
         else if (choice !== "rejected") pending++;
         const buttons = make("div", "decision-buttons");
         const suggested = note.suggested_caption_text;
+        const rejectLabel = /^[0-9\u0966-\u096f]+$/.test(spoken) ? "Keep numeral " + spoken : "Keep " + spoken;
         for (const [state, cls, label] of [
-          ["accepted", "accept", suggested ? "Use " + suggested : "Remove extra word"],
-          ["rejected", "reject", "Keep " + spoken],
+          ["accepted", "accept", suggested ? "Write " + suggested + " in subtitles" : "Remove extra word"],
+          ["rejected", "reject", rejectLabel],
         ]) {
           const selected = choice === state;
           const button = action((selected ? "✓ " : "") + label, "decision-btn " + cls + (selected ? " active" : ""), async () => {
