@@ -15,6 +15,12 @@ from sarvamai.core.api_error import ApiError
 from .audio import AudioValidationError, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, validate_audio_bytes
 from .meaning_check import assess_alignment_meaning
 from .prism_decisions import evaluate_alignment_with_prism, is_prism_enabled
+from .token_factory import (
+    TokenFactoryValidationError,
+    is_token_factory_enabled,
+    request_second_opinion,
+    resolve_token_factory_model,
+)
 from .caption_studio import (
     LANGUAGE_REGISTRY,
     MAYURA_MAX_CHARS,
@@ -73,6 +79,9 @@ from .stt import (
     analyze_narration,
 )
 from .voice_lab import (
+    BlindChallengeState,
+    BlindDuplicateVoteError,
+    BlindVoteRequest,
     SUPPORTED_TTS_CODECS,
     SUPPORTED_TTS_LANGUAGES,
     SUPPORTED_TTS_SAMPLE_RATES,
@@ -80,7 +89,12 @@ from .voice_lab import (
     HumanTrackRating,
     TtsValidationError,
     VoiceLabRatings,
+    build_blind_aggregate_report,
     build_voice_lab_payload,
+    compute_blind_pair_signature,
+    record_blind_vote,
+    serialize_blind_challenge,
+    start_blind_challenge,
     synthesize_tts,
     timestamp_now_iso,
     validate_tts_params,
@@ -361,10 +375,13 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
         "demo_label": record.demo_label,
         "analysis": analysis_payload,
         "meaning_assessment": resolved_meaning,
+        "second_opinions": {str(k): v for k, v in record.second_opinions.items()},
+        "token_factory_enabled": is_token_factory_enabled(),
         "review": review_payload,
         "decisions": {str(k): v for k, v in record.decisions.items()},
         "corrected_srt": _caption_result(record),
         "voice_lab": _build_voice_lab_state_for_session(record),
+        "blind_challenge": serialize_blind_challenge(record.blind_challenge),
         "caption_studio": _build_caption_studio_payload(record),
     }
 
@@ -676,6 +693,68 @@ def create_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    @app.post("/api/second-opinion")
+    async def token_factory_second_opinion(
+        request: Request,
+        payload: dict = Body(...),
+    ) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+        if not is_token_factory_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail="Token Factory Second Opinion is disabled by default (set BOLOBETTER_TOKEN_FACTORY_ENABLED=true locally).",
+            )
+        issue_index = payload.get("issue_index", 0)
+        issues = record.analysis.alignment.potential_issues
+        if not isinstance(issue_index, int) or isinstance(issue_index, bool) or not (0 <= issue_index < len(issues)):
+            raise HTTPException(status_code=400, detail="Valid issue_index is required.")
+
+        if issue_index in record.second_opinions:
+            return JSONResponse(
+                {
+                    "second_opinion": record.second_opinions[issue_index],
+                    "token_factory_enabled": True,
+                    "model": resolve_token_factory_model(),
+                    "cached": True,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            client = factory()
+            opinion = request_second_opinion(
+                intended_script=record.analysis.intended_script,
+                observed_transcript=record.analysis.observed_transcript,
+                issue=issues[issue_index],
+                issue_index=issue_index,
+                client=client,
+            )
+        except TokenFactoryValidationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=redact_sensitive_text(str(exc))) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to complete Token Factory second opinion: {type(exc).__name__}",
+            ) from exc
+
+        opinion_dict = opinion.to_dict()
+        record.second_opinions[issue_index] = opinion_dict
+        return JSONResponse(
+            {
+                "second_opinion": opinion_dict,
+                "token_factory_enabled": True,
+                "model": resolve_token_factory_model(),
+                "cached": False,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.post("/api/decisions")
     async def update_decision(
         request: Request,
@@ -908,6 +987,80 @@ def create_app(
         )
         _set_session_cookie(response, record.session_id)
         return response
+
+    @app.post("/api/voice-lab/blind/start")
+    async def voice_lab_blind_start(request: Request) -> JSONResponse:
+        record = store.get(request.cookies.get(SESSION_COOKIE_NAME))
+        if record is None or record.audio_bytes is None or record.voice_lab_tts is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Both Track A narration and Track B audio must be loaded before starting a blind challenge.",
+            )
+        pair_sig = compute_blind_pair_signature(record.audio_bytes, record.voice_lab_tts.audio_bytes)
+        prev_votes = (
+            list(record.blind_challenge.votes)
+            if (record.blind_challenge is not None and record.blind_challenge.pair_signature == pair_sig)
+            else []
+        )
+        record.blind_challenge = start_blind_challenge(
+            previous_votes=prev_votes,
+            pair_signature=pair_sig,
+        )
+        return JSONResponse(
+            serialize_blind_challenge(record.blind_challenge),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/voice-lab/blind/audio")
+    async def voice_lab_blind_audio(request: Request, side: int = 1) -> Response:
+        record = store.get(request.cookies.get(SESSION_COOKIE_NAME))
+        if record is None or record.blind_challenge is None:
+            raise HTTPException(status_code=404, detail="No active blind listening challenge in this session.")
+        if side not in (1, 2):
+            raise HTTPException(status_code=400, detail="Blind side must be 1 or 2.")
+        chosen = record.blind_challenge.clip_1_source if side == 1 else record.blind_challenge.clip_2_source
+        if chosen == "track_a":
+            if record.audio_bytes is None or record.audio_content_type is None:
+                raise HTTPException(status_code=404, detail="Track A audio unavailable.")
+            return _build_ranged_audio_response(request, record.audio_bytes, record.audio_content_type)
+        if record.voice_lab_tts is None:
+            raise HTTPException(status_code=404, detail="Track B audio unavailable.")
+        return _build_ranged_audio_response(
+            request,
+            record.voice_lab_tts.audio_bytes,
+            record.voice_lab_tts.audio_content_type,
+        )
+
+    @app.post("/api/voice-lab/blind/vote")
+    async def voice_lab_blind_vote(
+        request: Request,
+        body: BlindVoteRequest,
+    ) -> JSONResponse:
+        record = store.get(request.cookies.get(SESSION_COOKIE_NAME))
+        if record is None or record.blind_challenge is None:
+            raise HTTPException(status_code=404, detail="Start a blind listening challenge before voting.")
+        if record.audio_bytes is None or record.voice_lab_tts is None:
+            raise HTTPException(status_code=409, detail="Audio clips unavailable; start a new blind round.")
+        pair_sig = compute_blind_pair_signature(record.audio_bytes, record.voice_lab_tts.audio_bytes)
+        if record.blind_challenge.pair_signature and record.blind_challenge.pair_signature != pair_sig:
+            raise HTTPException(status_code=409, detail="Audio clips changed; start a new blind round before voting.")
+        try:
+            record_blind_vote(record.blind_challenge, body)
+        except BlindDuplicateVoteError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return JSONResponse(
+            serialize_blind_challenge(record.blind_challenge),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/voice-lab/blind/report")
+    async def voice_lab_blind_report(request: Request) -> JSONResponse:
+        record = store.get(request.cookies.get(SESSION_COOKIE_NAME))
+        votes = record.blind_challenge.votes if (record is not None and record.blind_challenge is not None) else []
+        return JSONResponse(
+            build_blind_aggregate_report(votes),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/caption-studio/languages")
     async def caption_studio_languages() -> JSONResponse:

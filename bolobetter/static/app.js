@@ -1335,6 +1335,20 @@ function applySessionPayload(payload) {
   } else {
     syncTrackAudioFromSession();
   }
+  renderBlindChallengeState(payload.blind_challenge || null);
+  secondOpinionsByIssue = new Map();
+  if (payload.second_opinions && typeof payload.second_opinions === "object") {
+    for (const [k, v] of Object.entries(payload.second_opinions)) {
+      const idx = Number(k);
+      if (Number.isInteger(idx) && idx >= 0 && v) {
+        secondOpinionsByIssue.set(idx, v);
+      }
+    }
+  }
+  renderSecondOpinionForIndex(getCurrentIssueIndex());
+  if (typeof secondOpinionBtn !== "undefined" && secondOpinionBtn) {
+    secondOpinionBtn.classList.toggle("hidden", !payload.token_factory_enabled);
+  }
   renderCaptionStudioState(payload.caption_studio || null);
 }
 
@@ -1941,6 +1955,7 @@ vlTtsForm.addEventListener("submit", async (event) => {
       throw new Error(payload.detail || "TTS synthesis failed.");
     }
     renderVoiceLabState(payload);
+    renderBlindChallengeState(null);
     clearSessionBtn.classList.remove("hidden");
   } catch (err) {
     showVlError(err instanceof Error ? err.message : "Failed to generate TTS output.");
@@ -2094,6 +2109,7 @@ vlSaveRatingsBtn.addEventListener("click", async () => {
       throw new Error(payload.detail || "Failed to save ratings.");
     }
     renderVoiceLabState(payload);
+    renderBlindChallengeState(null);
     clearSessionBtn.classList.remove("hidden");
   } catch (err) {
     showVlError(err instanceof Error ? err.message : "Failed to save human ratings.");
@@ -2751,3 +2767,210 @@ if (typeof attachStudioMeter === "function" && typeof decodeAudioPeakSeries === 
   attachStudioMeter({ audioA: vlAudioA, audioB: vlAudioB, getPeaks: (src) => decodeAudioPeakSeries(src, 160) });
 }
 const sessionReady = loadCaptionStudioCatalog().then(() => loadSessionState());
+
+// ---------- Phase 9: Blind Listening Challenge & Token Factory Second Opinion ----------
+const vlBlindStartBtn = document.getElementById("vl-blind-start-btn");
+const vlBlindStage = document.getElementById("vl-blind-stage");
+const vlBlindStatus = document.getElementById("vl-blind-status");
+const vlBlindAudio1 = document.getElementById("vl-blind-audio-1");
+const vlBlindAudio2 = document.getElementById("vl-blind-audio-2");
+const vlBlindBadge1 = document.getElementById("vl-blind-badge-1");
+const vlBlindBadge2 = document.getElementById("vl-blind-badge-2");
+const vlBlindSubmitBtn = document.getElementById("vl-blind-submit-btn");
+const vlBlindReveal = document.getElementById("vl-blind-reveal");
+const vlBlindReport = document.getElementById("vl-blind-report");
+const secondOpinionBtn = document.getElementById("second-opinion-btn");
+const secondOpinionBox = document.getElementById("second-opinion-box");
+
+const BLIND_SELECT_IDS = [
+  "vl-blind-1-nat",
+  "vl-blind-1-cla",
+  "vl-blind-1-pro",
+  "vl-blind-1-hin",
+  "vl-blind-2-nat",
+  "vl-blind-2-cla",
+  "vl-blind-2-pro",
+  "vl-blind-2-hin",
+  "vl-blind-pref",
+];
+let blindRoundRevealed = false;
+let blindVoteInFlight = false;
+let secondOpinionsByIssue = new Map();
+let secondOpinionInFlight = false;
+
+function getCurrentIssueIndex() {
+  if (typeof window.getActiveReviewIssueIndex === "function") {
+    const idx = Number(window.getActiveReviewIssueIndex());
+    if (Number.isInteger(idx) && idx >= 0) return idx;
+  }
+  return 0;
+}
+
+function renderSecondOpinionForIndex(idx) {
+  if (!secondOpinionBox) return;
+  const op = secondOpinionsByIssue.get(idx);
+  if (!op) {
+    secondOpinionBox.classList.add("hidden");
+    secondOpinionBox.textContent = "";
+    return;
+  }
+  secondOpinionBox.classList.remove("hidden");
+  secondOpinionBox.textContent =
+    `Token Factory (${op.model}): ${op.explanation} Suggested: ${op.suggested_review} ` +
+    `(${Math.round(op.confidence * 100)}%) · ${op.caution_note}`;
+}
+
+function allBlindInputsSelected() {
+  return BLIND_SELECT_IDS.every((id) => {
+    const el = document.getElementById(id);
+    return el && String(el.value || "").trim() !== "";
+  });
+}
+
+function updateBlindSubmitState() {
+  if (!vlBlindSubmitBtn) return;
+  vlBlindSubmitBtn.disabled = blindRoundRevealed || blindVoteInFlight || !allBlindInputsSelected();
+}
+
+function resetBlindSelections() {
+  for (const id of BLIND_SELECT_IDS) {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  }
+  updateBlindSubmitState();
+}
+
+for (const id of BLIND_SELECT_IDS) {
+  document.getElementById(id)?.addEventListener("change", updateBlindSubmitState);
+}
+
+document.addEventListener("bolobetter:issue-selected", (evt) => {
+  const idx = Number(evt?.detail?.index ?? getCurrentIssueIndex());
+  renderSecondOpinionForIndex(Number.isInteger(idx) && idx >= 0 ? idx : 0);
+});
+
+function renderBlindChallengeState(blind) {
+  if (!vlBlindStage || !vlBlindReport) return;
+  const rep = blind?.report;
+  if (!rep || !rep.has_scores) {
+    vlBlindReport.textContent = rep?.note || "No blind listener votes recorded yet.";
+  } else {
+    vlBlindReport.textContent =
+      `Aggregate (${rep.total_votes} vote(s)): Track A naturalness ${rep.track_a_means.naturalness}, clarity ${rep.track_a_means.clarity}, ` +
+      `pronunciation ${rep.track_a_means.pronunciation}, Hinglish ${rep.track_a_means.hinglish_fluency} · ` +
+      `Track B naturalness ${rep.track_b_means.naturalness}, clarity ${rep.track_b_means.clarity}, ` +
+      `pronunciation ${rep.track_b_means.pronunciation}, Hinglish ${rep.track_b_means.hinglish_fluency}`;
+  }
+  if (!blind || !blind.started) {
+    blindRoundRevealed = false;
+    vlBlindStage.classList.add("hidden");
+    if (vlBlindAudio1) vlBlindAudio1.removeAttribute("src");
+    if (vlBlindAudio2) vlBlindAudio2.removeAttribute("src");
+    if (vlBlindReveal) {
+      vlBlindReveal.classList.add("hidden");
+      vlBlindReveal.textContent = "";
+    }
+    resetBlindSelections();
+    return;
+  }
+  blindRoundRevealed = Boolean(blind.revealed);
+  vlBlindStage.classList.remove("hidden");
+  if (vlBlindBadge1) vlBlindBadge1.textContent = blind.revealed ? blind.clip_1_display : "Hidden until vote";
+  if (vlBlindBadge2) vlBlindBadge2.textContent = blind.revealed ? blind.clip_2_display : "Hidden until vote";
+  if (vlBlindReveal) {
+    if (blind.revealed) {
+      vlBlindReveal.classList.remove("hidden");
+      vlBlindReveal.textContent = `Revealed: Clip 1 = ${blind.clip_1_display} · Clip 2 = ${blind.clip_2_display}`;
+    } else {
+      vlBlindReveal.classList.add("hidden");
+      vlBlindReveal.textContent = "";
+    }
+  }
+  updateBlindSubmitState();
+}
+
+vlBlindStartBtn?.addEventListener("click", async () => {
+  try {
+    const resp = await fetch("/api/voice-lab/blind/start", { method: "POST" });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Could not start blind challenge.");
+    resetBlindSelections();
+    const nonce = Date.now();
+    if (vlBlindAudio1) vlBlindAudio1.src = `/api/voice-lab/blind/audio?side=1&t=${nonce}`;
+    if (vlBlindAudio2) vlBlindAudio2.src = `/api/voice-lab/blind/audio?side=2&t=${nonce}`;
+    renderBlindChallengeState(data);
+  } catch (err) {
+    if (vlBlindStatus) vlBlindStatus.textContent = err instanceof Error ? err.message : "Blind challenge unavailable.";
+  }
+});
+
+vlBlindSubmitBtn?.addEventListener("click", async () => {
+  if (blindRoundRevealed || blindVoteInFlight) return;
+  if (!allBlindInputsSelected()) {
+    if (vlBlindStatus) vlBlindStatus.textContent = "Please select explicit ratings (1–5) and preference for both clips before submitting.";
+    updateBlindSubmitState();
+    return;
+  }
+  const numVal = (id) => Number(document.getElementById(id)?.value);
+  const body = {
+    clip_1: {
+      naturalness: numVal("vl-blind-1-nat"),
+      clarity: numVal("vl-blind-1-cla"),
+      pronunciation: numVal("vl-blind-1-pro"),
+      hinglish_fluency: numVal("vl-blind-1-hin"),
+    },
+    clip_2: {
+      naturalness: numVal("vl-blind-2-nat"),
+      clarity: numVal("vl-blind-2-cla"),
+      pronunciation: numVal("vl-blind-2-pro"),
+      hinglish_fluency: numVal("vl-blind-2-hin"),
+    },
+    preferred: document.getElementById("vl-blind-pref")?.value,
+    notes: "",
+  };
+  blindVoteInFlight = true;
+  updateBlindSubmitState();
+  try {
+    const resp = await fetch("/api/voice-lab/blind/vote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Could not submit blind vote.");
+    renderBlindChallengeState(data);
+  } catch (err) {
+    if (vlBlindStatus) vlBlindStatus.textContent = err instanceof Error ? err.message : "Vote failed.";
+  } finally {
+    blindVoteInFlight = false;
+    updateBlindSubmitState();
+  }
+});
+
+secondOpinionBtn?.addEventListener("click", async () => {
+  if (!secondOpinionBox || secondOpinionInFlight) return;
+  const issueIndex = getCurrentIssueIndex();
+  if (secondOpinionsByIssue.has(issueIndex)) {
+    renderSecondOpinionForIndex(issueIndex);
+    return;
+  }
+  secondOpinionInFlight = true;
+  secondOpinionBtn.disabled = true;
+  try {
+    const resp = await fetch("/api/second-opinion", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ issue_index: issueIndex }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Second opinion failed.");
+    secondOpinionsByIssue.set(issueIndex, data.second_opinion);
+    renderSecondOpinionForIndex(issueIndex);
+  } catch (err) {
+    secondOpinionBox.classList.remove("hidden");
+    secondOpinionBox.textContent = err instanceof Error ? err.message : "Token Factory unavailable.";
+  } finally {
+    secondOpinionInFlight = false;
+    secondOpinionBtn.disabled = false;
+  }
+});

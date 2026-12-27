@@ -368,6 +368,9 @@ function renderCaptionReview(args) {
     return m;
   });
 
+  window.getActiveReviewIssueIndex = () => activeReviewIssueIndex;
+  document.dispatchEvent(new CustomEvent("bolobetter:issue-selected", { detail: { index: activeReviewIssueIndex } }));
+
   if (issues.length > 0) {
     const index = activeReviewIssueIndex;
     const issue = issues[index];

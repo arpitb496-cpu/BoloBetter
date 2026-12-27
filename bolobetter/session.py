@@ -11,7 +11,7 @@ from typing import Dict, List, Literal, Optional
 from .caption_studio import MultilingualCaptionResult
 from .review import MismatchReviewItem
 from .stt import TranscriptionAnalysis
-from .voice_lab import TtsSynthesisResult, VoiceLabRatings
+from .voice_lab import BlindChallengeState, TtsSynthesisResult, VoiceLabRatings
 
 SESSION_COOKIE_NAME = "bolobetter_session"
 # "script" records the creator's own wording independently of any model suggestion.
@@ -41,6 +41,8 @@ class SessionData:
     voice_lab_ratings: VoiceLabRatings = field(default_factory=VoiceLabRatings)
     caption_studio: Optional[MultilingualCaptionResult] = None
     meaning_assessment: Optional[Dict[str, object]] = None
+    blind_challenge: Optional[BlindChallengeState] = None
+    second_opinions: Dict[int, Dict[str, object]] = field(default_factory=dict)
 
 
 class SessionStore:
@@ -118,6 +120,8 @@ class SessionStore:
             record.decisions = {}
             record.caption_studio = None
             record.meaning_assessment = None
+            record.blind_challenge = None
+            record.second_opinions = {}
         return record
 
     def save_recorded_demo(
@@ -152,6 +156,8 @@ class SessionStore:
             record.voice_lab_ratings = VoiceLabRatings()
             record.caption_studio = None
             record.meaning_assessment = None
+            record.blind_challenge = None
+            record.second_opinions = {}
         return record
 
     def save_reviews(
@@ -231,6 +237,7 @@ class SessionStore:
             record.voice_lab_tts = tts_result
             record.voice_lab_tts_analysis = None
             record.voice_lab_verify_latency_ms = None
+            record.blind_challenge = None
             return record
 
     def save_voice_lab_tts_analysis(

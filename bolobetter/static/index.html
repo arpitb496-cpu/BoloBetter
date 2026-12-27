@@ -416,7 +416,9 @@
             <span id="demo-banner" class="source-label hidden">Recorded sample · No live calls</span>
             <span id="review-status" class="muted-meta"></span>
             <button id="review-btn" type="button" class="btn-secondary">Ask Sarvam 105B · uses credits</button>
+            <button id="second-opinion-btn" type="button" class="btn-quiet hidden">Second Opinion (Token Factory)</button>
             <div id="review-error" class="notice-bar is-error hidden" role="alert"></div>
+            <div id="second-opinion-box" class="panel-subtle hidden" role="status"></div>
           </div>
           <div id="issues-empty" class="muted-meta hidden">No word differences detected. Check the recording before publishing.</div>
           <div id="issues-list" class="issues-list" role="group" aria-label="Step 2 · Review"></div>
@@ -764,6 +766,64 @@
             </div>
           </div>
         </details>
+
+        <div id="vl-blind-panel" class="panel" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="view-head" style="margin-bottom:4px;">
+            <div>
+              <h3>Blind Listening Challenge</h3>
+              <span id="vl-blind-status" class="muted-meta">Randomizes Track A and Track B as Clip 1 and Clip 2. Identities stay hidden until you vote.</span>
+            </div>
+            <button id="vl-blind-start-btn" type="button" class="btn-secondary">Start Blind Challenge</button>
+          </div>
+
+          <div id="vl-blind-stage" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="vl-ab-players">
+              <div class="vl-track-box">
+                <div class="field-header">
+                  <span class="col-label" style="margin:0;">Clip 1</span>
+                  <span id="vl-blind-badge-1" class="muted-meta">Hidden until vote</span>
+                </div>
+                <audio id="vl-blind-audio-1" controls preload="none"></audio>
+                <div class="options-row" style="margin-top:8px;">
+                  <label class="field-group"><span>Naturalness</span><select id="vl-blind-1-nat"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Clarity</span><select id="vl-blind-1-cla"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Pronunciation</span><select id="vl-blind-1-pro"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Hinglish fluency</span><select id="vl-blind-1-hin"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                </div>
+              </div>
+
+              <div class="vl-track-box">
+                <div class="field-header">
+                  <span class="col-label" style="margin:0;">Clip 2</span>
+                  <span id="vl-blind-badge-2" class="muted-meta">Hidden until vote</span>
+                </div>
+                <audio id="vl-blind-audio-2" controls preload="none"></audio>
+                <div class="options-row" style="margin-top:8px;">
+                  <label class="field-group"><span>Naturalness</span><select id="vl-blind-2-nat"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Clarity</span><select id="vl-blind-2-cla"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Pronunciation</span><select id="vl-blind-2-pro"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                  <label class="field-group"><span>Hinglish fluency</span><select id="vl-blind-2-hin"><option value="" selected>Select…</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="options-row" style="align-items:flex-end;">
+              <label class="field-group">
+                <span>Preferred Clip</span>
+                <select id="vl-blind-pref">
+                  <option value="" selected>Select preference…</option>
+                  <option value="clip_1">Clip 1</option>
+                  <option value="clip_2">Clip 2</option>
+                  <option value="tie">Tie / No preference</option>
+                </select>
+              </label>
+              <button id="vl-blind-submit-btn" type="button" class="btn-primary" disabled>Submit Blind Vote &amp; Reveal</button>
+            </div>
+            <div id="vl-blind-reveal" class="notice-bar is-demo hidden" role="status"></div>
+          </div>
+
+          <div id="vl-blind-report" class="panel-subtle muted-meta" role="status">No blind listener votes recorded yet.</div>
+        </div>
       </div>
     </section>
 

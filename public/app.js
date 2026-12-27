@@ -513,24 +513,33 @@ function computeCorrectedSrtClient() {
   let appliedCount = 0;
 
   for (const [key, decision] of Object.entries(decisions)) {
-    if (decision !== "accepted") {
+    if (decision !== "accepted" && decision !== "script") {
       continue;
     }
     const issueIdx = Number(key);
     const issue = issues[issueIdx];
     const review = reviewByIdx.get(issueIdx);
-    if (!issue || !review || review.suggested_caption_text === null) {
+    if (!issue) {
       continue;
     }
     if (issue.hyp_index === null || issue.start === null || issue.end === null) {
       continue;
     }
-    const suggestion = String(review.suggested_caption_text).trim();
-    if (suggestion === "") {
+    let suggestion = null;
+    if (decision === "script") {
+      suggestion = issue.status === "extra" ? "" : issue.intended;
+    } else if (review && review.suggested_caption_text !== null) {
+      suggestion = String(review.suggested_caption_text);
+    }
+    if (suggestion === null || suggestion === undefined) {
+      continue;
+    }
+    const cleanedSuggestion = String(suggestion).trim();
+    if (cleanedSuggestion === "") {
       overrides.set(issue.hyp_index, null);
     } else {
       const origRaw = analysis.observed_words[issue.hyp_index].text;
-      overrides.set(issue.hyp_index, preserveTrailingPunctuation(origRaw, suggestion));
+      overrides.set(issue.hyp_index, preserveTrailingPunctuation(origRaw, cleanedSuggestion));
     }
     appliedCount += 1;
   }
@@ -897,6 +906,7 @@ function renderIssuesAndSrt() {
     analysis: bundle.analysis,
     review: bundle.review,
     decisions,
+    manualChoices: true,
     srt: currentCorrectedSrt,
     play: seekAndPlay,
     decide: updateDecision,
@@ -992,6 +1002,7 @@ function applyScriptReviewBundle(bundle, { isCustom = false, audioUrl = null } =
 
   renderSideBySide(data.alignment.items);
   renderIssuesAndSrt();
+  renderTamilFixtureSection();
 }
 
 function clearCustomUpload({ restoreDemo = true } = {}) {
@@ -1044,12 +1055,17 @@ function syncCueEditStatus() {
 }
 
 function updateApprovalBanner() {
+  if (activeReviewIsCustom) {
+    csApprovalBanner.className = "notice-bar is-caution";
+    csApprovalBanner.textContent = "Uploaded custom audio is active — recorded Meghalaya Tamil cues are isolated and disabled to prevent mixing clips.";
+    return;
+  }
   const totalIssues = demoBundle.analysis.alignment.potential_issues.length;
   let accepted = 0;
   let rejected = 0;
   for (let i = 0; i < totalIssues; i += 1) {
     const dec = browserState.decisions[String(i)];
-    if (dec === "accepted") accepted += 1;
+    if (dec === "accepted" || dec === "script") accepted += 1;
     else if (dec === "rejected") rejected += 1;
   }
   const pending = totalIssues - accepted - rejected;
@@ -1064,6 +1080,19 @@ function updateApprovalBanner() {
 
 function renderTamilFixtureSection() {
   if (!tamilBundle || !demoBundle) {
+    return;
+  }
+  if (activeReviewIsCustom) {
+    updateApprovalBanner();
+    csDraftEdits = new Map();
+    csCuesList.innerHTML = "";
+    csOrigSrt.value = customState?.bundle?.analysis?.srt_text || "";
+    csTransSrt.value = "";
+    csCopySrtBtn.disabled = true;
+    csDownloadSrtBtn.disabled = true;
+    csSaveEditsBtn.disabled = true;
+    csReviewStatusPill.textContent = "Custom upload active (Tamil demo hidden)";
+    csEditStatus.textContent = "Switch back to recorded demo to inspect Tamil cues.";
     return;
   }
   const tr = tamilBundle.translation;

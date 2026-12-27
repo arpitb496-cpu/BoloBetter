@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import re
+import secrets
 import time
 import wave
 from dataclasses import dataclass, field
@@ -672,3 +674,171 @@ def build_voice_lab_payload(
 
 def timestamp_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+BLIND_DIMENSIONS: Tuple[str, ...] = (
+    "naturalness",
+    "clarity",
+    "pronunciation",
+    "hinglish_fluency",
+)
+
+
+class BlindTrackRating(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    naturalness: int = pydantic.Field(ge=1, le=5)
+    clarity: int = pydantic.Field(ge=1, le=5)
+    pronunciation: int = pydantic.Field(ge=1, le=5)
+    hinglish_fluency: int = pydantic.Field(ge=1, le=5)
+
+
+class BlindVoteRequest(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    clip_1: BlindTrackRating
+    clip_2: BlindTrackRating
+    preferred: Literal["clip_1", "clip_2", "tie"]
+    notes: str = pydantic.Field(default="", max_length=500)
+
+
+class BlindDuplicateVoteError(ValueError):
+    """Raised when a duplicate vote is submitted for an already-voted blind round."""
+
+
+def compute_blind_pair_signature(track_a_bytes: bytes, track_b_bytes: bytes) -> str:
+    """Compute a deterministic digest binding blind votes to the exact Track A + Track B audio pair."""
+    h = hashlib.sha256()
+    h.update(len(track_a_bytes).to_bytes(8, "big"))
+    h.update(track_a_bytes)
+    h.update(len(track_b_bytes).to_bytes(8, "big"))
+    h.update(track_b_bytes)
+    return h.hexdigest()
+
+
+@dataclass
+class BlindChallengeState:
+    """Per-session randomized A/B assignment; identities remain hidden until a vote is saved."""
+
+    clip_1_source: Literal["track_a", "track_b"]
+    clip_2_source: Literal["track_a", "track_b"]
+    revealed: bool = False
+    pair_signature: str = ""
+    votes: List[Dict[str, object]] = field(default_factory=list)
+
+
+def start_blind_challenge(
+    *,
+    previous_votes: Optional[List[Dict[str, object]]] = None,
+    pair_signature: str = "",
+    rng_choice: Optional[object] = None,
+) -> BlindChallengeState:
+    """Randomly assign Track A and Track B to Clip 1 / Clip 2 without exposing source labels."""
+    chooser = rng_choice if callable(rng_choice) else secrets.choice
+    first, second = chooser([("track_a", "track_b"), ("track_b", "track_a")])
+    return BlindChallengeState(
+        clip_1_source=first,
+        clip_2_source=second,
+        revealed=False,
+        pair_signature=pair_signature,
+        votes=list(previous_votes or []),
+    )
+
+
+def record_blind_vote(state: BlindChallengeState, payload: BlindVoteRequest) -> BlindChallengeState:
+    """Record a genuine listener vote, map blind ratings back to sources, and reveal identities."""
+    if state.revealed:
+        raise BlindDuplicateVoteError(
+            "A vote has already been recorded for this blind round. Start a new round to vote again."
+        )
+    clip_1_scores = payload.clip_1.model_dump()
+    clip_2_scores = payload.clip_2.model_dump()
+    track_a_scores = clip_1_scores if state.clip_1_source == "track_a" else clip_2_scores
+    track_b_scores = clip_1_scores if state.clip_1_source == "track_b" else clip_2_scores
+
+    if payload.preferred == "tie":
+        preferred_source = "tie"
+    elif payload.preferred == "clip_1":
+        preferred_source = state.clip_1_source
+    else:
+        preferred_source = state.clip_2_source
+
+    state.votes.append(
+        {
+            "recorded_at": timestamp_now_iso(),
+            "clip_1_source": state.clip_1_source,
+            "clip_2_source": state.clip_2_source,
+            "track_a": track_a_scores,
+            "track_b": track_b_scores,
+            "preferred_source": preferred_source,
+            "notes": payload.notes.strip(),
+        }
+    )
+    state.revealed = True
+    return state
+
+
+def build_blind_aggregate_report(votes: Sequence[Dict[str, object]]) -> Dict[str, object]:
+    """Compute genuine aggregate means across recorded votes only; never fabricate scores."""
+    count = len(votes)
+    if count == 0:
+        return {
+            "total_votes": 0,
+            "has_scores": False,
+            "track_a_means": None,
+            "track_b_means": None,
+            "preferences": {"track_a": 0, "track_b": 0, "tie": 0},
+            "note": "No blind listener votes recorded yet.",
+        }
+
+    def _means(track_key: str) -> Dict[str, float]:
+        out: Dict[str, float] = {}
+        for dim in BLIND_DIMENSIONS:
+            vals = [float(v[track_key][dim]) for v in votes]  # type: ignore[index]
+            out[dim] = round(sum(vals) / count, 2)
+        return out
+
+    prefs = {"track_a": 0, "track_b": 0, "tie": 0}
+    for v in votes:
+        p = str(v.get("preferred_source", "tie"))
+        if p in prefs:
+            prefs[p] += 1
+
+    return {
+        "total_votes": count,
+        "has_scores": True,
+        "track_a_means": _means("track_a"),
+        "track_b_means": _means("track_b"),
+        "preferences": prefs,
+        "note": f"Aggregated from {count} genuine blind listener vote(s).",
+    }
+
+
+def serialize_blind_challenge(state: Optional[BlindChallengeState]) -> Dict[str, object]:
+    """Serialize blind state, withholding source names/badges until revealed by voting."""
+    if state is None:
+        return {
+            "started": False,
+            "revealed": False,
+            "clip_1_label": "Clip 1",
+            "clip_2_label": "Clip 2",
+            "clip_1_source": None,
+            "clip_2_source": None,
+            "report": build_blind_aggregate_report([]),
+        }
+
+    source_labels = {
+        "track_a": "Existing Narration (Track A)",
+        "track_b": f"Synthesized Audio ({PUBLIC_TTS_DISPLAY_LABEL})",
+    }
+    return {
+        "started": True,
+        "revealed": state.revealed,
+        "clip_1_label": "Clip 1",
+        "clip_2_label": "Clip 2",
+        "clip_1_source": state.clip_1_source if state.revealed else None,
+        "clip_2_source": state.clip_2_source if state.revealed else None,
+        "clip_1_display": source_labels[state.clip_1_source] if state.revealed else "Hidden until vote",
+        "clip_2_display": source_labels[state.clip_2_source] if state.revealed else "Hidden until vote",
+        "report": build_blind_aggregate_report(state.votes),
+    }

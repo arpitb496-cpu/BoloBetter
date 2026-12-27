@@ -75,8 +75,14 @@ _WEAK_CODE_PATTERNS = (
 )
 _REQ_ID_BRACKET_RE = re.compile(r"\s*\[request_id=[^\]]+\]", re.IGNORECASE)
 
-def build_retention_disclosure(enable_105b_review: bool) -> str:
+def build_retention_disclosure(enable_105b_review: bool, *, quota_backend: str = "") -> str:
     """Return exact first- vs third-party retention disclosure matching configured models."""
+    if quota_backend == "postgres":
+        quota_note = "(only pseudonymous HMAC quota counters persist in Supabase Postgres). "
+    elif quota_backend == "redis":
+        quota_note = "(only pseudonymous HMAC quota counters persist in Redis). "
+    else:
+        quota_note = "(only pseudonymous HMAC quota counters persist in the configured durable quota database). "
     if enable_105b_review:
         third_party = (
             "Your audio clip is sent once to Sarvam AI (saaras:v4 STT), and on small mismatch "
@@ -91,7 +97,7 @@ def build_retention_disclosure(enable_105b_review: bool) -> str:
     return (
         "BoloBetter handles your uploaded PCM WAV audio and script strictly in temporary server memory "
         "for this single check and never saves them to BoloBetter storage, databases, or server logs "
-        "(only pseudonymous HMAC quota counters persist in Redis). "
+        + quota_note
         + third_party
         + " Sarvam AI may retain uploads under the server workspace's data-retention policy — "
         "BoloBetter cannot promise zero third-party retention. Test with non-sensitive clips only."
@@ -591,7 +597,10 @@ def get_public_custom_policy(
         "supported_languages": list(PUBLIC_SUPPORTED_LANGUAGES),
         "supported_modes": list(SUPPORTED_WORD_TIMESTAMP_MODES),
         "supported_audio_formats": sorted(PUBLIC_PREVIEW_AUDIO_EXTENSIONS),
-        "retention_disclosure": build_retention_disclosure(config.enable_105b_review),
+        "retention_disclosure": build_retention_disclosure(
+            config.enable_105b_review,
+            quota_backend=config.resolved_quota_backend(),
+        ),
         "pronunciation_disclaimer": PUBLIC_PRONUNCIATION_DISCLAIMER,
     }
 
@@ -895,7 +904,8 @@ def run_public_custom_check(
         "mode": "public_custom_ephemeral",
         "ephemeral": True,
         "retention_disclosure": build_retention_disclosure(
-            bool(config.enable_105b_review and config.global_max_105b_calls > 0)
+            bool(config.enable_105b_review and config.global_max_105b_calls > 0),
+            quota_backend=config.resolved_quota_backend(),
         ),
         "pronunciation_disclaimer": PUBLIC_PRONUNCIATION_DISCLAIMER,
         "analysis": analysis_dict,
