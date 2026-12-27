@@ -78,6 +78,17 @@ Optional voice drafting runs **only in the local FastAPI app** via Sarvam Dictat
 
 - **Privacy & limitation:** Evidence reflects **one** local creator draft clip only and does **not** establish general dictation accuracy. The creator's voice recording, full transcript text, request ID, and billing details stay strictly private and gitignored outside the repository.
 
+## Token Factory "Second Opinion" check (Phase 9, local app only)
+
+The optional local `POST /api/second-opinion` endpoint is disabled by default (`BOLOBETTER_TOKEN_FACTORY_ENABLED=false`) and excluded from the public static Vercel site. It sends a bounded script/transcript excerpt (`<= 600` chars) for the currently selected mismatch to Sarvam Token Factory `/v2/chat/completions` (`glm5.3-flash`, `max_retries=0`, `max_tokens=256`), caches responses per mismatch index, and never applies automatic edits.
+
+| Attempt | Status & Latency | Output & Decision | Scope & Limitation |
+| --- | --- | --- | --- |
+| Attempt 1 (stale `.env` key) | **Failed** (authentication error) | No model output | Stale `SARVAM_API_KEY` in local `.env` before key refresh |
+| Attempt 2 (valid key) | **Succeeded** in **1,293.72 ms** (`0` retries) | `orthographic_variant` · `keep_transcript` · confidence **0.95** · **no auto-correction** | **Text-only comparison** (`glm5.3-flash` did **not** evaluate audio); deterministic numeric/date/negation rules take precedence |
+
+- **Limitation:** This single local check verifies schema-validated advisory output and latency for one mismatch pair only; it does **not** evaluate spoken audio or establish general model accuracy.
+
 ## Extended listening study protocol (for blinded multi-listener follow-up)
 
 Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.
