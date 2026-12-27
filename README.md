@@ -38,6 +38,17 @@ The static demo accepts no uploads and makes no live inference requests. Advance
 
 The public Report includes the recorded comparison separately from the current visitor's own rating. Public Tamil captions use a fixed translation of the reviewed Hindi script. Changing the spelling in the demo does not generate a new translation. Private synthesis settings and generated audio remain local.
 
+## Phase 8 · Review one difference at a time
+
+Listen to the highlighted word in context, then choose **Use script** or **Keep transcript**. The subtitle preview and review receipt update after each choice. Select the same choice again to undo. The transcript is an estimate of what was said. A difference alone cannot establish a pronunciation error.
+
+- **Recorded demo.** The static site plays the existing Meghalaya recording and uses saved data. The guided draft deliberately changes तेज़ to धीरे. The separate spelling review uses नदियाँ and नदियां. Neither flow uploads audio or calls a model.
+- **Local creator review.** Once a transcript is available, local rules flag changes to amounts, dates and negation. Timed word choices work without requesting an additional AI review. Missing words have no verified timing and are never inserted automatically. Export the SRT to keep your edits beyond the local session.
+- **Offline evidence.** The [16 labeled examples](tests/fixtures/phase8_meaning_testset.json) exercise deterministic rules. For example, ₹15,000 versus ₹50,000 changes the amount, while तीन versus 3 represents the same number. These are authored test cases. The count describes test coverage and gives no estimate of model accuracy.
+- **Prism status.** The optional local `POST /api/meaning-review` endpoint is disabled by default. Only mocked SDK responses were tested. No live Prism result, accuracy, cost or latency was verified. When explicitly enabled and requested, it can send script and transcript excerpts for up to eight differences, one request per difference with retries disabled. The model provides advice. The rules determine the severity and the creator decides which words to export.
+
+Run the focused checks offline with `.venv/bin/python -m pytest -q tests/test_meaning_prism_phase8.py tests/test_creator_choices.py`.
+
 ## Day 2 Creator Benchmark (Sarvam's latest TTS model)
 
 Tested three creator edge-case categories in `hi-IN` (`22,050 Hz` mono WAV) using one single-request call per case (`max_retries=0`, `90 s` timeout, zero chained STT/LLM/translation calls):
@@ -91,7 +102,7 @@ For live use, create a local `.env` from `.env.example` only if one does not alr
 
 ```bash
 .venv/bin/python -m pytest -q
-# 89 offline unit, contract, and fixture tests (zero live Sarvam API calls)
+# 95 offline tests using local fixtures and mocked clients
 ```
 
 For the optional browser checks, use Playwright for Python and an installed Chrome browser. With the local server running in another terminal, execute the following in the checkout.

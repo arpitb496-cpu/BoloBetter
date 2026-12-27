@@ -9,6 +9,7 @@ from sarvamai import SarvamAI
 
 from .alignment import AlignmentResult, align_scripts
 from .audio import ValidatedAudio
+from .meaning_check import assess_alignment_meaning
 from .normalization import NormalizedWord, tokenize_script, tokenize_stt_words
 from .sarvam_client import create_sarvam_client
 from .srt import export_observed_srt
@@ -83,6 +84,7 @@ class TranscriptionAnalysis:
                 for w in self.observed_words
             ],
             "alignment": self.alignment.to_dict(),
+            "meaning_assessment": assess_alignment_meaning(self.alignment),
             "srt_text": self.srt_text,
         }
 

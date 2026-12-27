@@ -196,6 +196,7 @@ function clearError() {
 function showReviewError(message) {
   reviewErrorEl.textContent = message;
   reviewErrorEl.classList.remove("hidden");
+  reviewErrorEl.scrollIntoView({ block: "nearest" });
 }
 
 function clearReviewError() {
@@ -551,7 +552,7 @@ async function submitDecision(issueIndex, decision) {
 
     if ((srtMeta.applied_count || 0) > 0) {
       activeSrtTab = "corrected";
-      srtStatusEl.textContent = `Applied ${srtMeta.applied_count} suggestion(s) with verified Saaras v4 timestamps preserved`;
+      srtStatusEl.textContent = `${srtMeta.applied_count} edit(s) applied with original word timings`;
     } else {
       srtStatusEl.textContent = "Preserves verified Saaras v4 word timestamps";
     }
@@ -574,9 +575,10 @@ function renderIssuesList(issues) {
   reviewBtn.classList.toggle("hidden", !canRequest);
   reviewBtn.disabled = !canRequest;
   reviewStatusEl.textContent = currentReview ? "Saaras v4 · Sarvam 105B" :
-    canRequest ? "Optional review sends the script and transcript to Sarvam." : "Saaras v4";
+    canRequest ? "Optional AI review sends your script and transcript to Sarvam." : "Saaras v4";
   renderCaptionReview({
     analysis: currentAnalysis, review: currentReview, decisions: currentDecisions,
+    manualChoices: true,
     srt: currentCorrectedSrt, play: seekAndPlay, decide: submitDecision, recorded: currentIsRecordedDemo,
     readAudio: () => fetch(audioPlayer.src).then((r) => r.arrayBuffer()),
     download: (edited) => {
@@ -599,6 +601,11 @@ function renderResults(data, options = {}) {
   activeSrtTab = appliedCount > 0 ? "corrected" : "observed";
 
   demoBanner.classList.toggle("hidden", !currentIsRecordedDemo);
+  // Keep optional paid analysis out of the way of the free word choices.
+  const info = reviewBtn.closest(".review-info");
+  const work = info.closest(".review-work");
+  if (currentIsRecordedDemo) work.prepend(info);
+  else work.querySelector(".review-links").after(info);
 
   const { alignment } = data;
   const { metrics } = alignment;
@@ -1200,6 +1207,9 @@ reviewBtn.addEventListener("click", async () => {
     appliedCountBadgeEl.textContent = String(srtMeta.applied_count || 0);
     renderIssuesList(currentAnalysis.alignment.potential_issues);
     updateSrtView();
+    if (currentActiveView === "script-review") {
+      document.getElementById("issues-list").scrollIntoView({ block: "nearest" });
+    }
     await refreshCaptionStudioState();
   } catch (err) {
     showReviewError(err instanceof Error ? err.message : "Failed to review mismatches.");

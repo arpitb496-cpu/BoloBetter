@@ -304,26 +304,34 @@ def export_corrected_srt(
     reviews: Sequence[MismatchReviewItem],
     decisions: Mapping[int, str],
 ) -> CorrectedSrtResult:
-    """Build corrected SRT by applying accepted suggestions while preserving verified timestamps."""
+    """Apply explicit script choices or accepted suggestions at the observed word times."""
     review_by_index = {r.issue_index: r for r in reviews}
     word_overrides: dict[int, Optional[str]] = {}
     applied_count = 0
     skipped_untimed: List[int] = []
 
     for issue_idx, decision in sorted(decisions.items()):
-        if decision != "accepted":
+        if decision not in ("accepted", "script"):
             continue
         if issue_idx < 0 or issue_idx >= len(potential_issues):
             continue
         issue = potential_issues[issue_idx]
-        review = review_by_index.get(issue_idx)
-        if review is None or review.suggested_caption_text is None:
-            continue
         if issue.hyp_index is None or issue.start is None or issue.end is None:
             skipped_untimed.append(issue_idx)
             continue
-
-        suggestion = review.suggested_caption_text.strip()
+        if decision == "script":
+            # Only the aligned script token may replace a word. Never invent timing.
+            if issue.status == "extra":
+                suggestion = ""
+            elif issue.status == "changed" and issue.intended:
+                suggestion = issue.intended.strip()
+            else:
+                continue
+        else:
+            review = review_by_index.get(issue_idx)
+            if review is None or review.suggested_caption_text is None:
+                continue
+            suggestion = review.suggested_caption_text.strip()
         if suggestion == "":
             word_overrides[issue.hyp_index] = None
         else:

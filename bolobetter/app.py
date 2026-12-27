@@ -13,6 +13,8 @@ from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from .audio import AudioValidationError, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, validate_audio_bytes
+from .meaning_check import assess_alignment_meaning
+from .prism_decisions import evaluate_alignment_with_prism, is_prism_enabled
 from .caption_studio import (
     LANGUAGE_REGISTRY,
     MAYURA_MAX_CHARS,
@@ -290,18 +292,9 @@ def _build_approval_summary(record: SessionData) -> Dict[str, object]:
             "ready_for_translation": True,
             "status_note": "No mismatches detected; observed SRT is ready for multilingual translation.",
         }
-    accepted = sum(1 for i in range(total_issues) if record.decisions.get(i) == "accepted")
+    accepted = sum(1 for i in range(total_issues) if record.decisions.get(i) in ("accepted", "script"))
     rejected = sum(1 for i in range(total_issues) if record.decisions.get(i) == "rejected")
     pending = total_issues - accepted - rejected
-    if record.reviews is None:
-        return {
-            "total_issues": total_issues,
-            "accepted_count": 0,
-            "rejected_count": 0,
-            "pending_count": total_issues,
-            "ready_for_translation": False,
-            "status_note": f"Review {total_issues} mismatch(es) in Phase 2 and Accept/Reject before translating.",
-        }
     if pending > 0:
         return {
             "total_issues": total_issues,
@@ -309,7 +302,7 @@ def _build_approval_summary(record: SessionData) -> Dict[str, object]:
             "rejected_count": rejected,
             "pending_count": pending,
             "ready_for_translation": False,
-            "status_note": f"{pending} mismatch(es) still pending human Accept/Reject decision in Phase 2.",
+            "status_note": f"{pending} pending. Review each difference before translating.",
         }
     return {
         "total_issues": total_issues,
@@ -317,7 +310,7 @@ def _build_approval_summary(record: SessionData) -> Dict[str, object]:
         "rejected_count": rejected,
         "pending_count": 0,
         "ready_for_translation": True,
-        "status_note": f"Human-approved Corrected SRT ready ({accepted} accepted, {rejected} rejected).",
+        "status_note": f"Subtitles reviewed ({accepted} edited, {rejected} kept).",
     }
 
 
@@ -328,15 +321,25 @@ def _build_caption_studio_payload(record: SessionData) -> Dict[str, object]:
     }
 
 
+def _caption_result(record: SessionData) -> Dict[str, object]:
+    """Use the same reviewed text for preview, session restore and translation."""
+    assert record.analysis is not None
+    result = export_corrected_srt(
+        record.analysis.observed_words,
+        potential_issues=record.analysis.alignment.potential_issues,
+        reviews=record.reviews or [],
+        decisions=record.decisions,
+    )
+    return {
+        "srt_text": result.srt_text,
+        "applied_count": result.applied_count,
+        "skipped_untimed_issues": result.skipped_untimed_issues,
+    }
+
+
 def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
     assert record.analysis is not None
     review_payload = None
-    corrected_srt_payload: Dict[str, object] = {
-        "srt_text": record.analysis.srt_text,
-        "applied_count": 0,
-        "skipped_untimed_issues": [],
-    }
-
     if record.reviews is not None:
         review_payload = {
             "model": record.review_model or SARVAM_105B_MODEL,
@@ -344,25 +347,23 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
             "reviews": [r.to_dict() for r in record.reviews],
             "skipped_reason": record.review_skipped_reason,
         }
-        srt_result = export_corrected_srt(
-            record.analysis.observed_words,
-            potential_issues=record.analysis.alignment.potential_issues,
-            reviews=record.reviews,
-            decisions=record.decisions,
-        )
-        corrected_srt_payload = {
-            "srt_text": srt_result.srt_text,
-            "applied_count": srt_result.applied_count,
-            "skipped_untimed_issues": srt_result.skipped_untimed_issues,
-        }
+
+    analysis_payload = record.analysis.to_dict()
+    resolved_meaning = (
+        record.meaning_assessment
+        if record.meaning_assessment is not None
+        else analysis_payload.get("meaning_assessment") or assess_alignment_meaning(record.analysis.alignment)
+    )
+    analysis_payload["meaning_assessment"] = resolved_meaning
 
     return {
         "is_recorded_demo": record.is_recorded_demo,
         "demo_label": record.demo_label,
-        "analysis": record.analysis.to_dict(),
+        "analysis": analysis_payload,
+        "meaning_assessment": resolved_meaning,
         "review": review_payload,
         "decisions": {str(k): v for k, v in record.decisions.items()},
-        "corrected_srt": corrected_srt_payload,
+        "corrected_srt": _caption_result(record),
         "voice_lab": _build_voice_lab_state_for_session(record),
         "caption_studio": _build_caption_studio_payload(record),
     }
@@ -633,11 +634,44 @@ def create_app(
             {
                 "review": result.to_dict(),
                 "decisions": {str(k): v for k, v in updated.decisions.items()},
-                "corrected_srt": {
-                    "srt_text": record.analysis.srt_text,
-                    "applied_count": 0,
-                    "skipped_untimed_issues": [],
-                },
+                "corrected_srt": _caption_result(updated),
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/meaning-review")
+    async def meaning_review(request: Request) -> JSONResponse:
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+        if not is_prism_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail="Sarvam Prism Decisions API is disabled by default (set BOLOBETTER_PRISM_ENABLED=true locally to enable).",
+            )
+        try:
+            client = factory()
+            assessed = evaluate_alignment_with_prism(
+                intended_script=record.analysis.intended_script,
+                observed_transcript=record.analysis.observed_transcript,
+                alignment=record.analysis.alignment,
+                client=client,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=redact_sensitive_text(str(exc))) from exc
+        except ApiError as exc:
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=format_safe_sarvam_error(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to complete Sarvam Prism decisions review: {type(exc).__name__}",
+            ) from exc
+
+        updated = store.save_meaning_assessment(record.session_id, assessed)
+        return JSONResponse(
+            {
+                "meaning_assessment": updated.meaning_assessment,
+                "prism_enabled": True,
             },
             headers={"Cache-Control": "no-store"},
         )
@@ -649,10 +683,13 @@ def create_app(
     ) -> JSONResponse:
         record = _require_session_analysis(request, store)
         assert record.analysis is not None
-        if record.reviews is None:
+        if body.decision == "accepted" and not any(
+            item.issue_index == body.issue_index and item.can_apply_to_timed_caption
+            for item in (record.reviews or [])
+        ):
             raise HTTPException(
                 status_code=400,
-                detail="Run Sarvam 105B mismatch review before accepting or rejecting suggestions.",
+                detail="No timed suggestion is available for this word.",
             )
 
         try:
@@ -664,20 +701,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        srt_result = export_corrected_srt(
-            record.analysis.observed_words,
-            potential_issues=record.analysis.alignment.potential_issues,
-            reviews=updated.reviews or [],
-            decisions=updated.decisions,
-        )
         return JSONResponse(
             {
                 "decisions": {str(k): v for k, v in updated.decisions.items()},
-                "corrected_srt": {
-                    "srt_text": srt_result.srt_text,
-                    "applied_count": srt_result.applied_count,
-                    "skipped_untimed_issues": srt_result.skipped_untimed_issues,
-                },
+                "corrected_srt": _caption_result(updated),
                 "caption_studio": _build_caption_studio_payload(updated),
             },
             headers={"Cache-Control": "no-store"},
@@ -936,15 +963,7 @@ def create_app(
         if not approval["ready_for_translation"] and not body.allow_unapproved:
             raise HTTPException(status_code=400, detail=str(approval["status_note"]))
 
-        if record.reviews is not None:
-            approved_srt = export_corrected_srt(
-                record.analysis.observed_words,
-                potential_issues=record.analysis.alignment.potential_issues,
-                reviews=record.reviews,
-                decisions=record.decisions,
-            ).srt_text
-        else:
-            approved_srt = record.analysis.srt_text
+        approved_srt = str(_caption_result(record)["srt_text"])
 
         try:
             options = validate_translation_options(
