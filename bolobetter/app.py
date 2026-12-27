@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 import pydantic
-from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sarvamai import SarvamAI
@@ -57,6 +57,14 @@ from .doc_ai import (
     validate_pdf_bytes,
 )
 from .errors import format_safe_sarvam_error, redact_sensitive_text
+from .managed_agent import (
+    ManagedAgentUpstreamError,
+    ManagedAgentValidationError,
+    build_public_safe_review_summary,
+    is_managed_agent_enabled,
+    managed_agent_status,
+    run_managed_release_assistant,
+)
 from .review import (
     ModelReviewValidationError,
     SARVAM_105B_MODEL,
@@ -77,6 +85,13 @@ from .stt import (
     SUPPORTED_LANGUAGE_CODES,
     SUPPORTED_WORD_TIMESTAMP_MODES,
     analyze_narration,
+)
+from .voice_agent import (
+    VoiceAgentCoordinator,
+    VoiceAgentQuotaError,
+    VoiceAgentUnavailableError,
+    VoiceAgentValidationError,
+    is_voice_agent_enabled,
 )
 from .voice_lab import (
     BlindChallengeState,
@@ -383,6 +398,8 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
         "voice_lab": _build_voice_lab_state_for_session(record),
         "blind_challenge": serialize_blind_challenge(record.blind_challenge),
         "caption_studio": _build_caption_studio_payload(record),
+        "managed_agent_enabled": is_managed_agent_enabled(),
+        "voice_agent_enabled": is_voice_agent_enabled(),
     }
 
 
@@ -391,12 +408,14 @@ def create_app(
     client_factory: Optional[Callable[[], SarvamAI]] = None,
     session_store: Optional[SessionStore] = None,
     tts_model_provider: Optional[Callable[[], str]] = None,
+    voice_agent_coordinator: Optional[VoiceAgentCoordinator] = None,
 ) -> FastAPI:
     """Create the Phase 1-4 FastAPI app with strict session isolation."""
     app = FastAPI(title="BoloBetter AI", version="0.4.0")
     factory = client_factory if client_factory is not None else create_sarvam_client
     store = session_store if session_store is not None else SessionStore()
     tts_model_fn = tts_model_provider if tts_model_provider is not None else get_sarvam_tts_model
+    va_coord = voice_agent_coordinator if voice_agent_coordinator is not None else VoiceAgentCoordinator()
 
     @app.middleware("http")
     async def local_browser_guard(request: Request, call_next):
@@ -1061,6 +1080,83 @@ def create_app(
             build_blind_aggregate_report(votes),
             headers={"Cache-Control": "no-store"},
         )
+
+    @app.get("/api/managed-agent/status")
+    async def managed_status() -> JSONResponse:
+        return JSONResponse(managed_agent_status(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/managed-agent/checklist")
+    async def managed_agent_checklist(
+        request: Request,
+        payload: dict = Body(...),
+    ) -> JSONResponse:
+        if not is_managed_agent_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Creator Release Assistant (Managed Agents) is disabled by default "
+                    "(set BOLOBETTER_MANAGED_AGENT_ENABLED=true locally)."
+                ),
+            )
+        record = _require_session_analysis(request, store)
+        assert record.analysis is not None
+        consent = payload.get("consent_confirmed") is True
+        if not consent:
+            raise HTTPException(status_code=400, detail="Explicit consent is required.")
+        summary = build_public_safe_review_summary(
+            analysis=record.analysis,
+            decisions=record.decisions,
+            meaning_assessment=record.meaning_assessment,
+        )
+        try:
+            checklist = run_managed_release_assistant(
+                summary=summary,
+                consent_confirmed=consent,
+            )
+        except ManagedAgentValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ManagedAgentUpstreamError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return JSONResponse(
+            {"checklist": checklist.to_dict()},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/voice-agent/status")
+    async def voice_agent_status() -> JSONResponse:
+        return JSONResponse(va_coord.get_status(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/voice-agent/start")
+    async def voice_agent_start(payload: dict = Body(...)) -> JSONResponse:
+        try:
+            info = va_coord.start_session(
+                consent_confirmed=payload.get("consent_confirmed") is True,
+                mic_acknowledged=payload.get("mic_acknowledged") is True,
+            )
+        except VoiceAgentUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except VoiceAgentValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except VoiceAgentQuotaError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        return JSONResponse({"session": info.to_public_dict()}, headers={"Cache-Control": "no-store"})
+
+    @app.websocket("/api/voice-agent/ws")
+    async def voice_agent_ws(websocket: WebSocket) -> None:
+        host = websocket.headers.get("host", "")
+        origin = websocket.headers.get("origin", "")
+        if websocket.url.hostname not in {"127.0.0.1", "localhost", "::1"} or origin != "http://" + host:
+            await websocket.close(code=1008)
+            return
+        await va_coord.serve_websocket(websocket)
+
+    @app.post("/api/voice-agent/stop")
+    async def voice_agent_stop(payload: dict = Body(default={})) -> JSONResponse:
+        try:
+            session = va_coord.stop_session(session_token=payload.get("session_token"))
+        except VoiceAgentValidationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return JSONResponse({"session": session}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/caption-studio/languages")
     async def caption_studio_languages() -> JSONResponse:

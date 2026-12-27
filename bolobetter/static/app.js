@@ -94,7 +94,7 @@ let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
 let currentActiveView = "home";
 
-const VALID_VIEWS = new Set(["home", "upload", "script-review", "voice-lab", "captions", "report"]);
+const VALID_VIEWS = new Set(["home", "upload", "script-review", "voice-lab", "captions", "report", "assistants"]);
 const navTabs = document.querySelectorAll(".nav-tab[data-view]");
 const appViews = document.querySelectorAll("main > .app-view[data-view]");
 const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
@@ -1349,6 +1349,7 @@ function applySessionPayload(payload) {
   if (typeof secondOpinionBtn !== "undefined" && secondOpinionBtn) {
     secondOpinionBtn.classList.toggle("hidden", !payload.token_factory_enabled);
   }
+  renderPhase11AssistantsState(payload.managed_agent_enabled, payload.voice_agent_enabled);
   renderCaptionStudioState(payload.caption_studio || null);
 }
 
@@ -2937,3 +2938,271 @@ secondOpinionBtn?.addEventListener("click", async () => {
     secondOpinionBtn.disabled = false;
   }
 });
+
+// ---------- Phase 11: Managed Agents Release Assistant & Voice QA Coach ----------
+const maStatusBanner = document.getElementById("ma-status-banner");
+const maConsentCheck = document.getElementById("ma-consent-check");
+const maRunBtn = document.getElementById("ma-run-btn");
+const maErrorBanner = document.getElementById("ma-error-banner");
+const maResultBox = document.getElementById("ma-result-box");
+const maCriticalList = document.getElementById("ma-critical-list");
+const maHarmlessList = document.getElementById("ma-harmless-list");
+const maUntestedList = document.getElementById("ma-untested-list");
+const maNextStep = document.getElementById("ma-next-step");
+
+const vaStatusBanner = document.getElementById("va-status-banner");
+const vaConsentCheck = document.getElementById("va-consent-check");
+const vaMicCheck = document.getElementById("va-mic-check");
+const vaStartBtn = document.getElementById("va-start-btn");
+const vaStopBtn = document.getElementById("va-stop-btn");
+const vaErrorBanner = document.getElementById("va-error-banner");
+const vaSessionBox = document.getElementById("va-session-box");
+
+let maEnabled = false;
+let maConfigured = false;
+let vaEnabled = false;
+let vaConfigured = false;
+let vaActive = false;
+let vaStarting = false;
+let vaSessionToken = null;
+let vaSocket = null;
+let vaMicStream = null;
+let vaContext = null;
+let vaInput = null;
+let vaTimer = null;
+let vaPlaybackEnd = 0;
+let vaConnected = false;
+let vaRunId = 0;
+let maBusy = false;
+let maUsed = false;
+
+function updatePhase11Buttons() {
+  if (maRunBtn) maRunBtn.disabled = !maEnabled || !maConfigured || maBusy || maUsed || !currentAnalysis || !Boolean(maConsentCheck?.checked);
+  const vaPanel = document.getElementById("va-panel");
+  if (vaPanel) vaPanel.dataset.voiceState = vaConnected ? "active" : vaStarting ? "pending" : "off";
+  if (vaStartBtn) vaStartBtn.disabled = !vaEnabled || !vaConfigured || vaActive || vaStarting || !Boolean(vaConsentCheck?.checked) || !Boolean(vaMicCheck?.checked);
+  if (vaStopBtn) vaStopBtn.disabled = !(vaActive || vaStarting || vaSessionToken);
+}
+
+function renderPhase11AssistantsState(managedEnabled, voiceEnabled) {
+  if (typeof managedEnabled === "boolean") maEnabled = managedEnabled;
+  if (typeof voiceEnabled === "boolean") vaEnabled = voiceEnabled;
+  updatePhase11Buttons();
+  loadManagedAgentStatus();
+}
+
+async function loadManagedAgentStatus() {
+  try {
+    const response = await fetch("/api/managed-agent/status",{cache:"no-store"});
+    if (!response.ok) throw new Error();
+    const st = await response.json();
+    maEnabled = st.enabled === true;
+    maConfigured = st.configured === true;
+    maUsed = st.turn_reserved === true;
+    if(maStatusBanner) maStatusBanner.textContent = !maEnabled ? "Creator Release Assistant is disabled by default."
+      : !maConfigured ? "Configure a dedicated, pinned Managed Agent locally first."
+      : maUsed ? "The one-turn local reservation has been used."
+      : "Ready to request a metadata-only checklist. Provider configuration is verified before a turn.";
+  } catch { maConfigured = false; if(maStatusBanner) maStatusBanner.textContent="Release Assistant status unavailable."; }
+  updatePhase11Buttons();
+}
+
+async function loadVoiceAgentStatus() {
+  try {
+    const resp = await fetch("/api/voice-agent/status");
+    if (!resp.ok) return;
+    const st = await resp.json();
+    vaEnabled = Boolean(st.enabled);
+    vaConfigured = Boolean(st.configured);
+    vaActive = Boolean(st.active) || vaConnected;
+    if (Number(st.sessions_used) >= Number(st.max_sessions)) vaConfigured = false;
+    if (vaStatusBanner) {
+      vaStatusBanner.textContent = st.unavailable_reason
+        ? st.unavailable_reason
+        : `Voice QA Coach ready (${st.sessions_used}/${st.max_sessions} sessions used · max ${st.max_duration_seconds}s).`;
+    }
+    updatePhase11Buttons();
+  } catch {
+    // Keep default unavailable state
+  }
+}
+
+maConsentCheck?.addEventListener("change", updatePhase11Buttons);
+vaConsentCheck?.addEventListener("change", updatePhase11Buttons);
+vaMicCheck?.addEventListener("change", updatePhase11Buttons);
+
+maRunBtn?.addEventListener("click", async () => {
+  if (!maRunBtn || maRunBtn.disabled) return;
+  if (maErrorBanner) { maErrorBanner.classList.add("hidden"); maErrorBanner.textContent = ""; }
+  maBusy = true;
+  updatePhase11Buttons();
+  try {
+    const resp = await fetch("/api/managed-agent/checklist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ consent_confirmed: Boolean(maConsentCheck?.checked) }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Release checklist request failed.");
+    maUsed = true;
+    const cl = data.checklist;
+    const fill = (ul, arr) => {
+      if (!ul) return;
+      ul.replaceChildren();
+      for (const item of arr || []) {
+        const li = document.createElement("li");
+        li.textContent = `${item.label} — ${item.evidence} (${item.action})`;
+        ul.appendChild(li);
+      }
+      if (!arr || arr.length === 0) {
+        const li = document.createElement("li");
+        li.textContent = "None";
+        ul.appendChild(li);
+      }
+    };
+    fill(maCriticalList, cl.critical_issues);
+    fill(maHarmlessList, cl.harmless_variants);
+    fill(maUntestedList, cl.untested_checks);
+    if (maNextStep) maNextStep.textContent = `${cl.recommended_next_step} · ${cl.confidence_note}`;
+    if (maResultBox) maResultBox.classList.remove("hidden");
+  } catch (err) {
+    if (maErrorBanner) {
+      maErrorBanner.classList.remove("hidden");
+      maErrorBanner.textContent = err instanceof Error ? err.message : "Release checklist unavailable.";
+    }
+  } finally {
+    maBusy = false;
+    await loadManagedAgentStatus();
+    updatePhase11Buttons();
+  }
+});
+
+function vaMessage(message, error = false) {
+  if (vaSessionBox) {
+    vaSessionBox.classList.remove("hidden");
+    vaSessionBox.textContent = message;
+  }
+  if (vaErrorBanner) {
+    vaErrorBanner.classList.toggle("hidden", !error);
+    vaErrorBanner.textContent = error ? message : "";
+  }
+}
+
+async function closeVoiceAgent(message = "Voice QA Coach stopped.", error = false, notify = true) {
+  ++vaRunId;
+  clearTimeout(vaTimer);
+  vaTimer = null;
+  const token = vaSessionToken;
+  vaSessionToken = null;
+  vaConnected = false;
+  vaStarting = false;
+  vaActive = false;
+  if (vaInput) { try { vaInput.disconnect(); } catch {} vaInput.port.onmessage = null; vaInput = null; }
+  if (vaMicStream) { for (const t of vaMicStream.getTracks()) t.stop(); vaMicStream = null; }
+  if (vaSocket) { vaSocket.onclose = null; vaSocket.onerror = null; vaSocket.onmessage = null; try { vaSocket.close(); } catch {} vaSocket = null; }
+  if (vaContext) { const ctx = vaContext; vaContext = null; try { await ctx.close(); } catch {} }
+  vaPlaybackEnd = 0;
+  if (notify && token) {
+    try {
+      await fetch("/api/voice-agent/stop", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({session_token:token}), keepalive:true});
+    } catch {}
+  }
+  vaMessage(message,error);
+  updatePhase11Buttons();
+  loadVoiceAgentStatus();
+}
+
+function playVoiceAgentFrame(buffer) {
+  const ctx = vaContext;
+  if (!ctx || !vaConnected || !(buffer instanceof ArrayBuffer) || buffer.byteLength === 0 || buffer.byteLength % 2 || buffer.byteLength > 128000) return;
+  const data = new DataView(buffer);
+  const a = ctx.createBuffer(1, data.byteLength / 2, 16000);
+  const samples = a.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = data.getInt16(i * 2, true) / 32768;
+  // Bound buffered audio rather than letting an oversized stream build unbounded delay.
+  if (vaPlaybackEnd > ctx.currentTime + 3) return;
+  const node = ctx.createBufferSource();
+  node.buffer = a;
+  node.connect(ctx.destination);
+  const at = Math.max(ctx.currentTime + .02, vaPlaybackEnd);
+  node.start(at);
+  vaPlaybackEnd = at + a.duration;
+}
+
+vaStartBtn?.addEventListener("click", async () => {
+  if (!vaStartBtn || vaStartBtn.disabled || !vaConsentCheck.checked || !vaMicCheck.checked) return;
+  const run = ++vaRunId;
+  vaStarting = true;
+  updatePhase11Buttons();
+  vaMessage("Requesting microphone access for this session only…");
+  try {
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || !navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Voice QA Coach requires the local studio and browser microphone support.");
+    }
+    const ctx = new AudioContext({sampleRate:16000});
+    vaContext = ctx;
+    await ctx.resume();
+    if (ctx.sampleRate !== 16000 || !ctx.audioWorklet) throw new Error("A 16 kHz audio worklet is required.");
+    await ctx.audioWorklet.addModule("/static/voice-agent-audio-worklet.js");
+    if (run !== vaRunId) return;
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false});
+    if (run !== vaRunId) { stream.getTracks().forEach(t => t.stop()); return; }
+    vaMicStream = stream;
+    const source = ctx.createMediaStreamSource(stream);
+    const processor = new AudioWorkletNode(ctx,"voice-qa-input");
+    vaInput = processor;
+    // Worklet output is silence; never play the local microphone into the speakers.
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    source.connect(processor).connect(mute).connect(ctx.destination);
+    processor.port.onmessage = e => {
+      if (run === vaRunId && vaConnected && vaSocket?.readyState === WebSocket.OPEN && vaSocket.bufferedAmount < 128000) vaSocket.send(e.data);
+    };
+    const resp = await fetch("/api/voice-agent/start", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({consent_confirmed:vaConsentCheck.checked === true,mic_acknowledged:vaMicCheck.checked === true}),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Voice QA Coach unavailable.");
+    const session = data.session;
+    if (!session?.session_token || session.websocket_url !== "/api/voice-agent/ws" || session.sample_rate !== 16000) throw new Error("Voice session reservation is invalid.");
+    if (run !== vaRunId) {
+      await fetch("/api/voice-agent/stop",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_token:session.session_token})});
+      return;
+    }
+    vaSessionToken = session.session_token;
+    const ws = new WebSocket("ws://" + location.host + session.websocket_url);
+    ws.binaryType = "arraybuffer";
+    vaSocket = ws;
+    vaMessage("Waiting for Voice Agents to connect; no microphone audio sent yet.");
+    vaTimer = setTimeout(() => { if(run === vaRunId) closeVoiceAgent("Connection timed out. No new session will be started.",true); }, 20000);
+    ws.onopen = () => { if (run === vaRunId) ws.send(JSON.stringify({type:"auth",token:vaSessionToken})); };
+    ws.onmessage = event => {
+      if (run !== vaRunId) return;
+      if (typeof event.data !== "string") { playVoiceAgentFrame(event.data); return; }
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+      if (msg.type === "connected") {
+        clearTimeout(vaTimer);
+        vaConnected = true; vaStarting = false; vaActive = true;
+        vaMessage("Voice QA Coach connected. Speak only non-sensitive guidance questions.");
+        updatePhase11Buttons();
+        vaTimer = setTimeout(()=>{if(run === vaRunId)closeVoiceAgent("Session time limit reached.");},Math.min(120,Number(session.max_duration_seconds) || 120)*1000);
+      } else if (msg.type === "ended" || msg.type === "error") {
+        closeVoiceAgent(msg.type === "error" ? "Coach session unavailable." : "Coach session ended.",msg.type === "error",false);
+      }
+    };
+    ws.onerror = () => { if(run === vaRunId) closeVoiceAgent("Voice connection failed. No automatic retries.",true); };
+    ws.onclose = () => { if(run === vaRunId) closeVoiceAgent("Voice session closed.",false,false); };
+  } catch (error) {
+    if(run === vaRunId) await closeVoiceAgent(error instanceof Error ? error.message : "Voice QA Coach unavailable.",true);
+  }
+});
+vaStopBtn?.addEventListener("click", () => closeVoiceAgent());
+document.addEventListener("visibilitychange",()=>{if(document.hidden && (vaStarting || vaActive || vaSessionToken)) closeVoiceAgent("Stopped because the studio is no longer visible.");});
+window.addEventListener("pagehide",()=>{if(vaStarting || vaActive || vaSessionToken) closeVoiceAgent();});
+const vaView = document.getElementById("view-assistants");
+if (vaView) new MutationObserver(()=>{if(vaView.hidden && (vaStarting || vaActive || vaSessionToken)) closeVoiceAgent("Stopped when leaving Voice QA Coach.");}).observe(vaView,{attributes:true,attributeFilter:["hidden"]});
+
+loadVoiceAgentStatus();
+loadManagedAgentStatus();

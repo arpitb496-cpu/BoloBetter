@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/fonts/instrument-sans/font.css" />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/guide.css" />
+  <link rel="stylesheet" href="/static/assistants.css" />
 </head>
 <body data-scene="home">
   <div class="texture" aria-hidden="true"></div>
@@ -1222,6 +1223,85 @@
         <p><strong>Feedback &amp; Next Steps:</strong> Single-chunk Hindi/Hinglish prompts covering dates, counts, currency, and proper nouns completed with HTTP 200, zero warnings, and zero truncation. Keep ASR text alignment (which treats orthographic variants like <span lang="hi">नदियाँ</span> vs <span lang="hi">नदियां</span> or digit forms as text diffs) distinct from listening checks, and next pair prompts with spoken reference recordings across multiple blinded listeners.</p>
       </div>
     </section>
+    <!-- VIEW 7: RELEASE ASSISTANT (MANAGED AGENTS) & VOICE QA COACH (LOCAL ONLY) -->
+    <section id="view-assistants" class="app-view" data-view="assistants" hidden aria-label="Release Assistant and Voice QA Coach">
+      <div class="view-container">
+        <div class="view-head">
+          <div>
+            <p class="step-caption">STUDIO / PRE-PUBLISH CONTROL ROOM</p>
+            <h1>Before you <em>publish</em><span class="as-period">.</span></h1>
+            <p class="view-subtitle">Two optional assistants. One final decision: yours. Review the evidence, then talk through your next take.</p>
+          </div>
+          <div class="as-edition" aria-hidden="true"><span>CONTROL ROOM</span><strong>ROOM<span> / </span>08</strong><small>EDITORIAL MASTERING</small></div>
+        </div>
+
+        <div class="as-decks">
+          <!-- Managed Agents (Cowork) Release Assistant -->
+          <div id="ma-panel" class="panel" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="as-card-top"><span class="as-kicker">01 / TEXT DESK</span><span class="as-product">COWORK</span></div>
+            <div class="as-illustration as-paper" aria-hidden="true"><svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="as-plate" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#79756c"/><stop offset=".25" stop-color="#292925"/><stop offset=".7" stop-color="#36332c"/><stop offset="1" stop-color="#080907"/></linearGradient><linearGradient id="as-receipt" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#e0cba9"/><stop offset=".15" stop-color="#fff6dc"/><stop offset=".8" stop-color="#fbedd0"/><stop offset="1" stop-color="#cfb78c"/></linearGradient><linearGradient id="as-slot" y2="1"><stop stop-color="#030403"/><stop offset="1" stop-color="#575145"/></linearGradient><filter id="as-paper-shadow"><feDropShadow dx="4" dy="9" stdDeviation="6" flood-color="#050503" flood-opacity=".7"/></filter><pattern id="as-metal-lines" width="1" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1" stroke="#d1c4af" stroke-opacity=".06"/></pattern></defs>
+<rect x="0" y="0" width="600" height="220" fill="url(#as-plate)"/><rect width="600" height="220" fill="url(#as-metal-lines)"/><rect x="13" y="13" width="574" height="194" rx="9" fill="none" stroke="#b0a18a" stroke-opacity=".25"/>
+<g fill="#11120e" stroke="#a29c8e" stroke-width="1"><circle cx="26" cy="26" r="4"/><circle cx="574" cy="26" r="4"/><circle cx="26" cy="194" r="4"/><circle cx="574" cy="194" r="4"/></g>
+<g transform="translate(52 47)" font-family="monospace"><text fill="#e7d4ae" font-size="10" letter-spacing="2">BOLOBETTER / 01</text><text y="25" fill="#f9eed5" font-size="19" font-weight="bold">PROOF</text><text y="44" fill="#f9eed5" font-size="19" font-weight="bold">PRESS</text><path d="M0 61h108" stroke="#897c68"/><circle cx="7" cy="82" r="4" fill="#ca9959"/><text x="20" y="85" font-size="9" fill="#e1d0ad">LOCAL DESK</text><text y="110" fill="#bdb19a" font-size="8" letter-spacing="1">MANUAL APPROVAL</text></g>
+<g transform="translate(202 31)"><rect width="319" height="46" rx="8" fill="#181a16" stroke="#918777" stroke-width="2"/><rect x="11" y="10" width="297" height="24" rx="4" fill="url(#as-slot)" stroke="#0b0c09" stroke-width="3"/><g class="as-printed-sheet" filter="url(#as-paper-shadow)"><path d="M39 22H281V163L269 157l-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6-12-6-12 6V22Z" fill="url(#as-receipt)" stroke="#69593b"/>
+<g transform="translate(55 36)" font-family="monospace" fill="#363124"><text font-size="9" letter-spacing="2">EDITORIAL RELEASE / 01</text><path d="M0 8h210" stroke="#9c8967" stroke-dasharray="2 2"/><text y="27" font-size="17" font-weight="bold">FINAL REVIEW</text><g font-size="10"><rect x="0" y="40" width="11" height="11" fill="none" stroke="#9a3b28"/><text x="20" y="49">Critical meaning changes</text><rect x="0" y="61" width="11" height="11" fill="none" stroke="#9a3b28"/><text x="20" y="70">Caption integrity</text><rect x="0" y="82" width="11" height="11" fill="none" stroke="#9a3b28"/><text x="20" y="91">Human listening</text></g><g transform="translate(160 92) rotate(-10)" opacity=".9"><rect x="-10" y="-9" width="59" height="23" rx="2" fill="#f2dfbc" stroke="#a6321d" stroke-width="1.4"/><text x="20" y="6" text-anchor="middle" font-size="10" font-weight="bold" fill="#a6321d">REVIEW</text></g></g></g></g>
+</svg></div>
+            <h2 style="margin:0;">Creator Release Assistant</h2>
+            <div id="ma-status-banner" class="notice-bar" role="status">
+              Creator Release Assistant is disabled by default.
+            </div>
+            <p class="muted-meta" style="margin:0;">Sends ONLY a public-safe review summary (no audio, no API keys, no external tools, 1 bounded turn). Never edits or publishes automatically.</p>
+            <label class="checkbox-row">
+              <input id="ma-consent-check" type="checkbox" />
+              <span>I consent to send the public-safe review summary to Sarvam Managed Agents for an advisory publish checklist.</span>
+            </label>
+            <div class="actions-row">
+              <button id="ma-run-btn" type="button" class="btn-primary" disabled>Generate Publish Checklist</button>
+            </div>
+            <div id="ma-error-banner" class="notice-bar is-error hidden" role="alert"></div>
+            <div id="ma-result-box" class="panel-subtle hidden" style="display:flex;flex-direction:column;gap:10px;">
+              <div><strong>Critical Issues</strong><ul id="ma-critical-list"></ul></div>
+              <div><strong>Harmless Variants</strong><ul id="ma-harmless-list"></ul></div>
+              <div><strong>Untested Checks</strong><ul id="ma-untested-list"></ul></div>
+              <p id="ma-next-step" class="muted-meta" style="margin:0;"></p>
+            </div>
+          </div>
+
+          <!-- Voice Agents (QA Coach) -->
+          <div id="va-panel" class="panel" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="as-card-top"><span class="as-kicker">02 / TALKBACK</span><span class="as-product">VOICE AGENTS</span></div>
+            <div class="as-illustration as-mic" aria-hidden="true"><svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="as-voiceplate" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#46413a"/><stop offset=".45" stop-color="#212420"/><stop offset="1" stop-color="#090a08"/></linearGradient><linearGradient id="as-chrome" x1="0" x2="1"><stop stop-color="#645d50"/><stop offset=".13" stop-color="#ddd2b5"/><stop offset=".29" stop-color="#a19376"/><stop offset=".54" stop-color="#f3e1bb"/><stop offset=".8" stop-color="#8b7d66"/><stop offset="1" stop-color="#292822"/></linearGradient><linearGradient id="as-mesh" x1="0" x2="1"><stop stop-color="#151713"/><stop offset=".43" stop-color="#777166"/><stop offset=".63" stop-color="#403c33"/><stop offset="1" stop-color="#0b0d0a"/></linearGradient><pattern id="as-voice-grill" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="#0b0d09"/><circle cx="2.3" cy="2.3" r=".55" fill="#d1c6ae" opacity=".55"/></pattern><radialGradient id="as-knob"><stop stop-color="#938b76"/><stop offset=".65" stop-color="#5e5646"/><stop offset="1" stop-color="#272821"/></radialGradient><filter id="as-mic-shadow"><feDropShadow dx="5" dy="8" stdDeviation="5" flood-color="#000" flood-opacity=".85"/></filter></defs>
+<rect width="600" height="220" fill="url(#as-voiceplate)"/><rect x="13" y="13" width="574" height="194" rx="9" fill="none" stroke="#b0a18a" stroke-opacity=".25"/><g fill="#11120e" stroke="#a29c8e"><circle cx="26" cy="26" r="4"/><circle cx="574" cy="26" r="4"/><circle cx="26" cy="194" r="4"/><circle cx="574" cy="194" r="4"/></g>
+<g transform="translate(52 49)" font-family="monospace"><text fill="#e7d4ae" font-size="10" letter-spacing="1.5">BOLOBETTER / 02</text><text y="25" fill="#f9eed5" font-size="19" font-weight="bold">TALK</text><text y="44" fill="#f9eed5" font-size="19" font-weight="bold">BACK</text><path d="M0 61h111" stroke="#897c68"/><circle class="as-live-lamp" cx="7" cy="82" r="4" fill="#8f7c62"/><text x="20" y="85" font-size="9" fill="#e1d0ad">WEB SESSION</text><text y="110" fill="#bdb19a" font-size="8" letter-spacing="1">CONSENT TO START</text></g>
+<g filter="url(#as-mic-shadow)" transform="translate(281 101) rotate(-8)"><path d="M-58 -4V24a58 58 0 0 0 116 0V-4" fill="none" stroke="#151610" stroke-width="16" stroke-linecap="round"/><path d="M-58 -4V24a58 58 0 0 0 116 0V-4" fill="none" stroke="url(#as-chrome)" stroke-width="10" stroke-linecap="round"/><rect x="-45" y="-78" width="90" height="137" rx="43" fill="url(#as-chrome)" stroke="#93846e" stroke-width="1.3"/><rect x="-37" y="-70" width="74" height="92" rx="35" fill="url(#as-mesh)" stroke="#12130e" stroke-width="2"/><rect x="-37" y="-70" width="74" height="92" rx="35" fill="url(#as-voice-grill)"/><path d="M-39 11h78M-39 17h78" stroke="#dfcba6" stroke-width="2" opacity=".7"/><path d="M0 81v14M-33 96h66" stroke="url(#as-chrome)" stroke-width="11" stroke-linecap="round"/><rect x="-15" y="29" width="30" height="15" rx="2" fill="#171a15" stroke="#b6a889"/><text x="0" y="40" text-anchor="middle" font-size="8" fill="#ecdfc1" font-family="monospace">BB·02</text></g>
+<g transform="translate(380 40)"><rect width="170" height="83" rx="5" fill="#080e0a" stroke="#766c5a" stroke-width="2"/><g font-family="monospace" font-size="9" fill="#dbcea9"><text x="11" y="16" letter-spacing="1">SESSION STATUS</text><text class="as-signal-idle" x="11" y="69">IDLE UNTIL CONNECTED</text><text class="as-signal-live" x="11" y="69">SESSION CONNECTED</text></g><path d="M12 51h146" stroke="#4a5342" stroke-dasharray="2 4"/><g class="as-signal" fill="#c78a4c"><rect x="12" y="43" width="3.5" height="7" rx="1" style="--bar-delay:0s"/><rect x="19" y="36" width="3.5" height="21" rx="1" style="--bar-delay:0.08s"/><rect x="26" y="29" width="3.5" height="35" rx="1" style="--bar-delay:0.16s"/><rect x="33" y="39" width="3.5" height="15" rx="1" style="--bar-delay:0.24s"/><rect x="40" y="32" width="3.5" height="29" rx="1" style="--bar-delay:0.32s"/><rect x="47" y="42" width="3.5" height="9" rx="1" style="--bar-delay:0.4s"/><rect x="54" y="35" width="3.5" height="23" rx="1" style="--bar-delay:0.48s"/><rect x="61" y="28" width="3.5" height="37" rx="1" style="--bar-delay:0s"/><rect x="68" y="38" width="3.5" height="17" rx="1" style="--bar-delay:0.08s"/><rect x="75" y="31" width="3.5" height="31" rx="1" style="--bar-delay:0.16s"/><rect x="82" y="41" width="3.5" height="11" rx="1" style="--bar-delay:0.24s"/><rect x="89" y="34" width="3.5" height="25" rx="1" style="--bar-delay:0.32s"/><rect x="96" y="27" width="3.5" height="39" rx="1" style="--bar-delay:0.4s"/><rect x="103" y="37" width="3.5" height="19" rx="1" style="--bar-delay:0.48s"/><rect x="110" y="30" width="3.5" height="33" rx="1" style="--bar-delay:0s"/><rect x="117" y="40" width="3.5" height="13" rx="1" style="--bar-delay:0.08s"/><rect x="124" y="33" width="3.5" height="27" rx="1" style="--bar-delay:0.16s"/><rect x="131" y="43" width="3.5" height="7" rx="1" style="--bar-delay:0.24s"/><rect x="138" y="36" width="3.5" height="21" rx="1" style="--bar-delay:0.32s"/><rect x="145" y="29" width="3.5" height="35" rx="1" style="--bar-delay:0.4s"/><rect x="152" y="39" width="3.5" height="15" rx="1" style="--bar-delay:0.48s"/></g></g><g transform="translate(465 168)"><circle r="29" fill="#12150f" stroke="#8c7d63" stroke-width="2"/><circle r="21" fill="url(#as-knob)" stroke="#b4a68b"/><path d="M0-18v9" stroke="#f1dbac" stroke-width="2.5" stroke-linecap="round"/><path d="M-31 9a33 33 0 0 1 62 0" fill="none" stroke="#aea080" stroke-dasharray="1.5 5" stroke-width="2"/></g>
+</svg></div>
+            <h2 style="margin:0;">Voice QA Coach</h2>
+            <div id="va-status-banner" class="notice-bar" role="status">
+              Voice QA Coach is disabled by default.
+            </div>
+            <p class="muted-meta" style="margin:0;">Web-only · 120s maximum · No outbound calls, phone rental or background mic. Live audio goes to Sarvam and its retention policy may apply. Use only non-sensitive speech; BoloBetter does not store recordings or transcripts.</p>
+            <label class="checkbox-row">
+              <input id="va-consent-check" type="checkbox" />
+              <span>I consent to start a bounded (120s) Voice QA Coach web session.</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="va-mic-check" type="checkbox" />
+              <span>I explicitly allow microphone capture only while this QA Coach session is active.</span>
+            </label>
+            <div class="actions-row">
+              <button id="va-start-btn" type="button" class="btn-primary" disabled>Start QA Coach</button>
+              <button id="va-stop-btn" type="button" class="btn-secondary" disabled>Stop QA Coach</button>
+            </div>
+            <div id="va-error-banner" class="notice-bar is-error hidden" role="alert"></div>
+            <div id="va-session-box" class="panel-subtle muted-meta hidden" role="status"></div>
+          </div>
+        </div>
+        <p class="as-footer"><strong>Release desk · Local only</strong><span>Read-only guidance · No automatic publishing</span></p>
+      </div>
+    </section>
+
   </main>
 
   <footer class="app-footer">
@@ -1243,6 +1323,7 @@
       <button type="button" class="nav-tab" data-view="captions" style="--order: 3"><small>04</small><strong>Subtitle editor &amp; translation</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="voice-lab" style="--order: 4"><small>05</small><strong>Voice quality lab</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="report" style="--order: 5"><small>06</small><strong>Evaluation report</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="assistants" style="--order: 6"><small>07</small><strong>Release Assistant &amp; QA Coach</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
       <span>Local creator workspace · API keys &amp; audio stay off git</span>
