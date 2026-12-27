@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional
 
 from .caption_studio import MultilingualCaptionResult
+from .dubbing import DubbingResult
 from .review import MismatchReviewItem
 from .stt import TranscriptionAnalysis
 from .voice_lab import BlindChallengeState, TtsSynthesisResult, VoiceLabRatings
@@ -43,6 +44,8 @@ class SessionData:
     meaning_assessment: Optional[Dict[str, object]] = None
     blind_challenge: Optional[BlindChallengeState] = None
     second_opinions: Dict[int, Dict[str, object]] = field(default_factory=dict)
+    dubbing_result: Optional[DubbingResult] = None
+    dubbing_in_flight: bool = False
 
 
 class SessionStore:
@@ -122,6 +125,8 @@ class SessionStore:
             record.meaning_assessment = None
             record.blind_challenge = None
             record.second_opinions = {}
+            record.dubbing_result = None
+            record.dubbing_in_flight = False
         return record
 
     def save_recorded_demo(
@@ -158,6 +163,8 @@ class SessionStore:
             record.meaning_assessment = None
             record.blind_challenge = None
             record.second_opinions = {}
+            record.dubbing_result = None
+            record.dubbing_in_flight = False
         return record
 
     def save_reviews(

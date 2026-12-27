@@ -89,6 +89,20 @@ The optional local `POST /api/second-opinion` endpoint is disabled by default (`
 
 - **Limitation:** This single local check verifies schema-validated advisory output and latency for one mismatch pair only; it does **not** evaluate spoken audio or establish general model accuracy.
 
+## Content Studio Dubbing (Phase 10, local module)
+
+One authorized public-demo narration excerpt was submitted to the documented Content Studio Dubbing pipeline (Hindi to English, Ishita preset, normal pace, single speaker, cloning and editor flow disabled; 7.00 seconds input). The locally invoked pipeline successfully created a job. Its start response was ambiguous; a read-only check confirmed `queued` and the status-only recovery path returned both audio and SRT exports from the **same** job. No repeated create or start occurred.
+
+| Observation | Actual result |
+| --- | --- |
+| Source / returned audio duration | 7.00 s / 7.00 s |
+| Output WAV | 44.1 kHz, stereo, 24-bit PCM |
+| Generated subtitle cues | 2, separate dubbed timeline |
+| Elapsed time | 16.54 s from initial job creation through recovery and downloads |
+| Job count | 1; no duplicate creation or start |
+
+The output text was inspected for meaning; no independent listener rating or corpus-level translation accuracy has been measured. Original and dubbed subtitle timestamps remain separate, and human review is required. Live calls used the local backend module; the browser UI was independently verified with offline/mocked states. The public static demo does not expose the live Dubbing API. The raw audio, complete transcript, job identifier, signed URLs and billing details are not committed.
+
 ## Extended listening study protocol (for blinded multi-listener follow-up)
 
 Use the versioned scripts from [the Voice Lab suite](../bolobetter/voice_lab_suite.py). The local preset buttons load text. Generating or verifying a track consumes credits and is outside the offline check. Obtain permission, confirm available credits and agree on each call before running. Start with the existing pair if both tracks are available privately.

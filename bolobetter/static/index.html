@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/fonts/instrument-sans/font.css" />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/guide.css" />
+  <link rel="stylesheet" href="/static/dubbing.css" />
   <link rel="stylesheet" href="/static/assistants.css" />
 </head>
 <body data-scene="home">
@@ -1223,7 +1224,211 @@
         <p><strong>Feedback &amp; Next Steps:</strong> Single-chunk Hindi/Hinglish prompts covering dates, counts, currency, and proper nouns completed with HTTP 200, zero warnings, and zero truncation. Keep ASR text alignment (which treats orthographic variants like <span lang="hi">नदियाँ</span> vs <span lang="hi">नदियां</span> or digit forms as text diffs) distinct from listening checks, and next pair prompts with spoken reference recordings across multiple blinded listeners.</p>
       </div>
     </section>
-    <!-- VIEW 7: RELEASE ASSISTANT (MANAGED AGENTS) & VOICE QA COACH (LOCAL ONLY) -->
+    <!-- VIEW 7: CONTENT STUDIO DUBBING (LOCAL ONLY) -->
+    <section id="view-dubbing" class="app-view" data-view="dubbing" hidden aria-labelledby="dub-title">
+      <div class="db-intro">
+        <div>
+          <h1 id="dub-title">Dubbing room<span>.</span></h1>
+          <p>Turn one short recording into a new voice track and subtitles in another language.</p>
+        </div>
+        <div class="db-status">
+          <span class="db-dot"></span><span id="dub-status-banner" role="status">Checking local availability…</span>
+        </div>
+      </div>
+      <form id="dub-form" novalidate>
+        <div class="db-stage">
+          <svg class="db-deck" viewBox="0 0 720 366" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="db-hatch" width="3" height="4" patternUnits="userSpaceOnUse">
+                <path d="M0 0h3" stroke="#fff" stroke-opacity=".22" stroke-width=".65"/>
+              </pattern>
+              <pattern id="db-vent" width="6" height="24" patternUnits="userSpaceOnUse">
+                <rect x="1" y="1" width="3" height="19" rx="1.5" fill="#f8f1e3"/>
+                <rect x="1" width="3" height="19" rx="1.5" fill="#4a3a2d"/>
+              </pattern>
+              <g id="db-screw">
+                <circle r="5" fill="#95816c" stroke="#faf2e0" stroke-width="1.3"/>
+                <path d="M-3 2 3-2" stroke="#423329" stroke-width="1.7"/>
+              </g>
+              <g id="db-roller">
+                <circle cy="3" r="18" fill="#3b2b22" opacity=".4"/>
+                <circle r="17" fill="#1d1814" stroke="#6b5c4c" stroke-width="2"/>
+                <circle r="12" fill="#d4ccbb" stroke="#fbf9ec" stroke-width="2"/>
+                <circle r="8" fill="none" stroke="#827666"/>
+                <circle r="4" fill="#302620"/>
+                <path d="M-2 -1h4" stroke="#f2eee1" stroke-width="1.5"/>
+              </g>
+              <path id="db-window" d="M-78 -62 Q-86 -71 -75 -82 A111 111 0 0 1 75 -82 Q86 -71 78 -62 L48 -40 Q41 -34 32 -40 A51 51 0 0 0 -32 -40 Q-41 -34 -48 -40Z"/>
+              <g id="db-windows">
+                <use href="#db-window"/><use href="#db-window" transform="rotate(120)"/><use href="#db-window" transform="rotate(240)"/>
+              </g>
+              <mask id="db-cutouts" maskUnits="userSpaceOnUse" x="-132" y="-132" width="264" height="264">
+                <circle fill="white" r="130"/>
+                <use href="#db-windows" fill="black"/>
+              </mask>
+              <g id="db-face">
+                <g mask="url(#db-cutouts)">
+                  <circle r="129" fill="currentColor" stroke="#30261f" stroke-width="2"/>
+                  <path d="M-124 0A124 124 0 0 1 124 0" stroke="white" opacity=".6" stroke-width="3" fill="none"/>
+                  <path d="M124 0A124 124 0 0 1 -124 0" stroke="#30261f" opacity=".44" stroke-width="3" fill="none"/>
+                  <circle r="119" fill="none" stroke="#191914" opacity=".36"/>
+                  <circle r="115" fill="none" stroke="#191914" stroke-width="4" opacity=".55" stroke-dasharray=".74 4.08"/>
+                  <path d="M0 0 -117 -33 A121 121 0 0 1 -90 -81Z M0 0 117 33 A121 121 0 0 1 90 81Z" fill="#fff" opacity=".24"/>
+                  <path d="M0 0 119 -20 A121 121 0 0 1 111 49Z M0 0 -119 20 A121 121 0 0 1 -111 -49Z" fill="#241d17" opacity=".07"/>
+                </g>
+                <use href="#db-windows" fill="none" stroke="#292019" stroke-opacity=".66" stroke-width="2.5"/>
+                <use href="#db-windows" transform="translate(0 1.7)" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.5"/>
+                <circle r="45" fill="none" stroke="#30261f" opacity=".35"/>
+                <circle r="41" fill="#251e19" stroke="#fffef0" stroke-width="1.5"/>
+                <circle r="35" fill="none" stroke="#80756a"/>
+                <circle r="29" fill="none" stroke="#978b7c" stroke-width="3" stroke-dasharray="1 4"/>
+                <circle r="21" fill="#1a1714" stroke="#c9c0ad" stroke-width="3"/>
+                <g fill="#dad0bd" stroke="#fffbea" stroke-width="1">
+                  <rect x="-3" y="-18" width="6" height="18" rx="3"/>
+                  <rect x="-3" y="-18" width="6" height="18" rx="3" transform="rotate(120)"/>
+                  <rect x="-3" y="-18" width="6" height="18" rx="3" transform="rotate(240)"/>
+                  <circle r="9"/>
+                </g>
+                <circle r="5" fill="#68584b"/><circle cx="-1.5" cy="-1.5" r="1.8" fill="white"/>
+                <g fill="#4b392e"><circle cy="60" r="3"/><circle cy="60" r="3" transform="rotate(120)"/><circle cy="60" r="3" transform="rotate(240)"/></g>
+                <path d="M-14 80H14M-10 85H10" stroke="#3c2f25" opacity=".7" stroke-width="2"/>
+              </g>
+              <g id="db-base">
+                <circle r="133" cy="6" fill="#4a382a" opacity=".35"/>
+                <circle r="131" fill="#1b1511" stroke="#2b2118" stroke-width="3"/>
+                <circle r="125" fill="#29231d" stroke="#645345" stroke-width="3"/>
+                <circle r="100" fill="none" stroke="#513f34" stroke-width="46" stroke-dasharray=".5 2" opacity=".4"/>
+                <circle r="110" fill="none" stroke="#392a20" stroke-width="2"/>
+              </g>
+              <path id="db-tape-track" d="M82 126Q47 163 77 239L104 298Q109 310 127 309L219 292L266 313H454L501 292L593 309Q611 310 616 298L643 239Q673 163 638 126"/>
+            </defs>
+            <rect width="720" height="366" rx="17" fill="#756451"/>
+            <rect x="1" y="1" width="718" height="360" rx="16" fill="#d8c9b1"/>
+            <rect x="4" y="4" width="712" height="353" rx="14" fill="url(#db-hatch)" stroke="#fff7e9" stroke-width="1.5"/>
+            <use href="#db-screw" x="20" y="20"/><use href="#db-screw" x="700" y="20"/>
+            <use href="#db-screw" x="20" y="342"/><use href="#db-screw" x="700" y="342"/>
+            <g fill="url(#db-vent)"><rect x="335" y="48" width="50" height="20"/><rect x="335" y="72" width="50" height="20"/></g>
+            <g transform="translate(360 173)">
+              <rect x="-28" y="-18" width="56" height="36" rx="7" fill="#baa48a" stroke="#f7ead5" stroke-width="2"/>
+              <rect x="-24" y="-14" width="48" height="28" rx="5" fill="#30261f"/>
+              <path d="M-13 -7l10 7-10 7zM2 -7l10 7L2 7z" fill="#e6c9ae" class="db-dir"/>
+            </g>
+            <g class="db-thread"><use href="#db-tape-track" fill="none" stroke="#391f17" stroke-width="5"/><use href="#db-tape-track" fill="none" stroke="#ac754e" stroke-width="1.2"/></g>
+            <g transform="translate(192,151)">
+              <g class="db-spool"><use href="#db-base"/>
+                <g class="db-turn db-supply"><use href="#db-face" color="#f6f2dd" transform="rotate(-23)"/></g>
+              </g>
+            </g>
+            <g transform="translate(528,151)">
+              <g class="db-spool db-later"><use href="#db-base"/>
+                <circle r="115" fill="#cba68e" stroke="#221914" stroke-width="5"/>
+                <circle r="84" fill="#392c25" stroke="#775642" stroke-width="2"/>
+                <g class="db-turn db-takeup"><use href="#db-face" color="#bf583b" transform="rotate(23)"/></g>
+              </g>
+            </g>
+            <use href="#db-roller" x="120" y="292"/><use href="#db-roller" x="600" y="292"/>
+            <use href="#db-roller" x="220" y="276"/><use href="#db-roller" x="500" y="276"/>
+            <g class="db-head">
+              <rect x="260" y="290" width="200" height="49" rx="8" fill="#7b624e"/>
+              <rect x="260" y="285" width="200" height="50" rx="8" fill="#30261e" stroke="#f5e8d4" stroke-width="2"/>
+              <rect x="267" y="292" width="186" height="35" rx="4" fill="#201914" stroke="#665446"/>
+              <text x="360" y="316" text-anchor="middle" fill="#f6f1e3" font-size="18" font-family="Familjen Grotesk, sans-serif" font-weight="700" letter-spacing="-1">BoloBetter.</text>
+              <circle class="db-led" cx="288" cy="310" r="4" fill="#ac9b87"/>
+              <g fill="#d6bca2"><rect x="419" y="307" width="3" height="7"/><rect x="425" y="304" width="3" height="13"/><rect x="431" y="306" width="3" height="9"/></g>
+            </g>
+            <g font-family="ui-monospace, monospace" fill="#4d3527" font-size="12" letter-spacing="1.8" font-weight="700">
+              <text x="55" y="339">A / ORIGINAL</text><text x="665" y="339" text-anchor="end">B / DUB</text>
+            </g>
+          </svg>
+          <div class="db-route">
+            <label class="db-lang" for="dub-source-lang">
+              <span class="db-glyph" aria-hidden="true">अ</span>
+              <span>Original</span>
+              <select id="dub-source-lang" aria-label="Original language"></select>
+            </label>
+            <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12h28m-9-9 9 9-9 9"/></svg>
+            <label class="db-lang" for="dub-target-lang">
+              <span class="db-glyph" aria-hidden="true">A</span>
+              <span>Dub into</span>
+              <select id="dub-target-lang" aria-label="Dub into"></select>
+            </label>
+          </div>
+          <p class="db-hint" id="dub-route-note" role="status"></p>
+        </div>
+        <div class="db-rail">
+          <div id="dub-settings">
+            <div class="db-heading"><h2>Your recording</h2><span>1–10 seconds</span></div>
+            <label class="db-pick" for="dub-audio-input">
+              <input id="dub-audio-input" type="file" required accept=".wav,.mp3,.m4a,.ogg,.webm,audio/*" aria-describedby="dub-duration-meta" aria-label="Choose audio file"/>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 15v4q0 1 1 1h14q1 0 1-1v-4M12 16V3m-6 6 6-6 6 6"/></svg>
+              <span><strong id="dub-file-label">Choose audio</strong><small id="dub-duration-meta">One speaker · WAV, MP3, M4A and more</small></span>
+              <span class="db-pick-end" aria-hidden="true">Browse</span>
+            </label>
+            <div class="db-fields">
+              <label class="db-choice" for="dub-voice-id">Preset voice<select id="dub-voice-id"></select></label>
+              <label class="db-choice db-pace" for="dub-pace-preset">Pace
+                <span class="db-knob" aria-hidden="true"></span>
+                <select id="dub-pace-preset">
+                  <option value="normal" selected>Normal</option><option value="slow">Slow</option>
+                  <option value="moderate">Moderate</option><option value="fast">Fast</option>
+                </select>
+              </label>
+            </div>
+            <div id="dub-voice-note"></div>
+            <div class="db-permissions">
+              <label><input id="dub-permission-check" type="checkbox"/><span>I own this audio or have permission to use it.</span></label>
+              <label><input id="dub-consent-check" type="checkbox"/><span>I approve sending this clip to Sarvam for one dub using credits. I’ll review the audio and subtitles.</span></label>
+            </div>
+            <div class="db-checkout">
+              <div id="dub-estimate-box" role="status"><span>Estimated credits</span><strong id="dub-price">—</strong><small id="dub-price-note">₹40/min, rounded up to whole seconds</small></div>
+              <button id="dub-run-btn" type="submit" disabled>Create dub <span aria-hidden="true">↗</span></button>
+            </div>
+            <p class="db-hint" id="dub-gate">Local only. Dubbing is off by default.</p>
+          </div>
+          <div id="dub-job" hidden>
+            <div class="db-ticket-top">Dubbing session</div>
+            <h2 tabindex="-1" id="dub-job-state"></h2>
+            <p id="dub-job-note"></p>
+          </div>
+          <div id="dub-error-banner" class="hidden" role="alert"></div>
+          <button id="dub-recover-btn" type="button" class="hidden">Check existing job</button>
+          <div id="dub-result-panel" class="hidden">
+            <div class="db-ticket-top"><span>Dub receipt</span><span id="dub-result-pair"></span></div>
+            <h2 id="dub-result-title" tabindex="-1">Listen to your dub</h2>
+            <div class="db-audition">
+              <audio id="dub-audio-player" controls preload="metadata" aria-label="Dubbed audio"></audio>
+              <div id="dub-controls" hidden>
+                <button id="dub-play" type="button" aria-label="Play dub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button>
+                <div class="db-wave"><canvas id="dub-wave" aria-hidden="true"></canvas><input id="dub-seek" aria-label="Seek in dubbed audio" type="range" min="0" max="1" value="0" step="0.01"/></div>
+              </div>
+              <div class="db-clocks" hidden><span id="dub-time"></span><span id="dub-length"></span></div>
+              <span id="dub-play-note" role="status"></span>
+            </div>
+            <dl class="db-bill">
+              <div><dt>Voice &amp; pace</dt><dd id="dub-voice-detail"></dd></div>
+              <div><dt>Original duration</dt><dd id="dub-source-length"></dd></div>
+              <div><dt>Estimated credits</dt><dd id="dub-total"></dd></div>
+            </dl>
+            <div class="db-downloads">
+              <a id="dub-download-audio-btn" href="/api/dubbing/audio" download>Download audio ↓</a>
+              <a id="dub-download-srt-btn" href="/api/dubbing/srt" download>Dub SRT ↓</a>
+            </div>
+            <div id="dub-review-notice" role="status"><strong>Human review required.</strong> Check the wording, delivery and new timestamps before publishing.</div>
+          </div>
+        </div>
+      </form>
+      <div class="db-subs" id="dub-subs" hidden>
+        <label>Original SRT <small>From Script Review · unchanged</small>
+          <textarea id="dub-orig-srt-preview" dir="auto" rows="6" readonly aria-label="Original preserved SRT timestamps" placeholder="No original subtitles loaded in this session."></textarea>
+        </label>
+        <label>Dub SRT <small>Independent timing · review before publishing</small>
+          <textarea id="dub-new-srt-preview" dir="auto" rows="6" readonly aria-label="New dubbed SRT timestamps"></textarea>
+        </label>
+      </div>
+      <div class="db-endnote"><span>Content Studio Dubbing · Local only</span><span>One job across sessions · No cloning · No automatic retries</span></div>
+    </section>
+
+    <!-- VIEW 8: RELEASE ASSISTANT (MANAGED AGENTS) & VOICE QA COACH (LOCAL ONLY) -->
     <section id="view-assistants" class="app-view" data-view="assistants" hidden aria-label="Release Assistant and Voice QA Coach">
       <div class="view-container">
         <div class="view-head">
@@ -1323,7 +1528,8 @@
       <button type="button" class="nav-tab" data-view="captions" style="--order: 3"><small>04</small><strong>Subtitle editor &amp; translation</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="voice-lab" style="--order: 4"><small>05</small><strong>Voice quality lab</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="report" style="--order: 5"><small>06</small><strong>Evaluation report</strong><i aria-hidden="true">→</i></button>
-      <button type="button" class="nav-tab" data-view="assistants" style="--order: 6"><small>07</small><strong>Release Assistant &amp; QA Coach</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="dubbing" style="--order: 6"><small>07</small><strong>Content Studio Dubbing · Local</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="assistants" style="--order: 7"><small>08</small><strong>Release Assistant &amp; QA Coach</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
       <span>Local creator workspace · API keys &amp; audio stay off git</span>
@@ -1334,6 +1540,7 @@
   <script src="/static/review.js"></script>
   <script src="/static/guide.js"></script>
   <script src="/static/caption-row.js"></script>
+  <script src="/static/dubbing.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

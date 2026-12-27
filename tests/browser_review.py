@@ -434,7 +434,7 @@ def run(browser, mode, base, size, width, height, fake=None):
             expect(page.locator("body")).to_have_attribute("data-scene", view)
             if view == "voice-lab":
                 expect(page.locator("#vl-meter-plate")).to_be_visible()
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(242, 200, 81)"
+                expect(page.locator("body")).to_have_css("background-color", "rgb(242, 200, 81)", timeout=3000)
                 if mode == "public":
                     page.locator("#vl-audio-a").evaluate("(a) => a.play()")
                     expect(page.locator("#vl-meter-plate")).to_have_class(re.compile(r"\bis-live\b"))
@@ -442,10 +442,10 @@ def run(browser, mode, base, size, width, height, fake=None):
                     expect(page.locator("#vl-meter-plate")).not_to_have_class(re.compile(r"\bis-live\b"))
             elif view == "captions":
                 expect(page.locator("#view-captions .print.lang").first).to_be_visible()
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 241, 227)"
+                expect(page.locator("body")).to_have_css("background-color", "rgb(246, 241, 227)", timeout=3000)
             elif view == "report":
                 expect(page.locator("#view-report .print.ticket")).to_contain_text("72 / 73")
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(222, 223, 202)"
+                expect(page.locator("body")).to_have_css("background-color", "rgb(222, 223, 202)", timeout=3000)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (label, view)
             if mode == "public" and view in ("voice-lab", "captions", "report"):
                 capture(page, label + "-" + view)
