@@ -38,6 +38,7 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     expected_files = (
         PUBLIC_DIR / "index.html",
         PUBLIC_DIR / "app.js",
+        PUBLIC_DIR / "caption-row.js",
         PUBLIC_DIR / "styles.css",
         PUBLIC_DIR / "audio" / "meghalaya_sample.wav",
         PUBLIC_DIR / "fixtures" / "meghalaya_recorded_demo.json",
@@ -48,6 +49,7 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
 
     html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
     js = (PUBLIC_DIR / "app.js").read_text(encoding="utf-8")
+    js += "\n" + (PUBLIC_DIR / "caption-row.js").read_text(encoding="utf-8")
     review = (PUBLIC_DIR / "review.js").read_text(encoding="utf-8")
     guide = (PUBLIC_DIR / "guide.js").read_text(encoding="utf-8")
     example = (PUBLIC_DIR / "fixtures/meghalaya_contrast.json").read_text(encoding="utf-8")
@@ -100,6 +102,13 @@ def test_local_fastapi_app_preserved_alongside_vercel_public_demo():
     assert client.get("/").status_code == 200
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/caption-studio/languages").status_code == 200
+
+
+def test_caption_renderer_is_offline_and_in_sync():
+    renderer = (PUBLIC_DIR / "caption-row.js").read_text(encoding="utf-8")
+    assert renderer == (REPO_ROOT / "bolobetter/static/caption-row.js").read_text(encoding="utf-8")
+    assert "fetch(" not in renderer and "innerHTML" not in renderer
+    assert "tamilSourceNotes" not in renderer
 
 
 def test_review_renderer_is_offline_and_in_sync():

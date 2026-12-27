@@ -190,11 +190,43 @@ def review(page, label):
     page.locator("#sr-next-captions-btn").click()
 
 
+def check_tamil_layout(page):
+    fields = page.locator(".cs-cue-input")
+    expect(fields).to_have_count(len(TAMIL["cues"]))
+    assert fields.evaluate_all("(items) => items.every(el => el.scrollHeight <= el.clientHeight + 1)")
+    assert page.locator(".cs-cue-row").first.bounding_box()["y"] < page.viewport_size["height"]
+    for index in (3, 2):
+        jump = page.locator(f'[data-jump-cue="{index}"]')
+        assert jump.bounding_box()["height"] >= 44
+        jump.focus()
+        jump.press("Enter")
+        target = page.locator(f'#cs-translation-{index}')
+        expect(target).to_be_focused()
+        expect(target).to_be_in_viewport()
+        expect(target).to_have_attribute("aria-describedby", f"cs-source-{index} cs-note-{index}")
+        expect(target).to_have_attribute("lang", "ta")
+        expect(target).to_have_value(TAMIL["cues"][index - 1]["translated_text"])
+
+
 def public_edits(page):
+    check_tamil_layout(page)
+    if page.viewport_size["width"] == 390:
+        page.set_viewport_size({"width": 320, "height": 720})
+        check_tamil_layout(page)
+        page.set_viewport_size({"width": 390, "height": 844})
     cue = page.locator('.cs-cue-input[data-cue-index="2"]')
     edited = "மேகாலயாவில் ஆறுகள் வேகமாகப் பாய்கின்றன."
     cue.fill(edited)
+    expect(page.locator("#cs-save-edits-btn")).to_be_in_viewport()
+    expect(page.locator("#cs-copy-srt-btn")).to_be_disabled()
     expect(page.locator("#cs-download-srt-btn")).to_be_disabled()
+    page.locator('[data-jump-cue="3"]').click()
+    expect(page.locator("#cs-translation-3")).to_be_focused()
+    page.wait_for_function("""() => {
+        const input = document.querySelector('#cs-translation-3').getBoundingClientRect();
+        const bar = document.querySelector('.cs-edit-bar').getBoundingClientRect();
+        return input.top >= 0 && input.bottom + 6 <= Math.min(bar.top, innerHeight);
+    }""")
     tools(page, "script-review")
     page.locator(".decision-btn.reject").click()
     page.locator(".decision-btn.accept").click()
@@ -319,7 +351,7 @@ def run(browser, mode, base, size, width, height, fake=None):
                     expect(page.locator("#vl-meter-plate")).not_to_have_class(re.compile(r"\bis-live\b"))
             elif view == "captions":
                 expect(page.locator("#view-captions .print.lang").first).to_be_visible()
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(207, 223, 236)"
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 241, 227)"
             elif view == "report":
                 expect(page.locator("#view-report .print.ticket")).to_contain_text("72 / 73")
                 assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(222, 223, 202)"

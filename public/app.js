@@ -258,8 +258,9 @@ function readBrowserState() {
 function persistBrowserState() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(browserState));
+    return true;
   } catch {
-    // Fallback gracefully to in-memory browser session if storage is restricted.
+    return false; // Changes remain in memory if browser storage is restricted.
   }
 }
 
@@ -825,10 +826,10 @@ function updateSrtView() {
 function syncCueEditStatus() {
   csDownloadSrtBtn.disabled = csCopySrtBtn.disabled = csDraftEdits.size > 0;
   if (csDraftEdits.size === 0) {
-    csEditStatus.textContent = "All cues synced (browser localStorage)";
+    csEditStatus.textContent = "Save edits here to keep them in this browser.";
     csSaveEditsBtn.disabled = true;
   } else {
-    csEditStatus.textContent = `${csDraftEdits.size} cue(s) have unsaved local edits`;
+    csEditStatus.textContent = `${csDraftEdits.size} unsaved ${csDraftEdits.size === 1 ? "edit" : "edits"}`;
     csSaveEditsBtn.disabled = false;
   }
 }
@@ -843,14 +844,34 @@ function updateApprovalBanner() {
     else if (dec === "rejected") rejected += 1;
   }
   const pending = totalIssues - accepted - rejected;
-  if (pending === 0) {
-    csApprovalBanner.className = "notice-bar is-demo";
-    csApprovalBanner.textContent = "Hindi decision saved. Tamil comes from the recorded run and does not change with your choice.";
-  } else {
-    csApprovalBanner.className = "notice-bar is-caution";
-    csApprovalBanner.textContent = `${pending} Hindi mismatch decision pending in Review (${accepted} accepted, ${rejected} rejected) — previewing recorded Tamil fixture.`;
-  }
+  csApprovalBanner.textContent = pending
+    ? "Choose a spelling in Review to finish the Hindi subtitles. The recorded Tamil draft is separate."
+    : "Hindi spelling saved. This choice does not change the recorded Tamil draft.";
 }
+
+// These notes describe the saved Meghalaya translation, never a user's own translation.
+const tamilSourceNotes = {
+  2: "Mayura added “fastest in India”. The Hindi only says the rivers flow fast.",
+  3: "Mayura wrote “leading in planting rubber trees”. The Hindi describes guiding roots across a river.",
+};
+document.querySelectorAll("[data-jump-cue]").forEach(button => {
+  button.addEventListener("click", () => {
+    const field = document.getElementById("cs-translation-" + button.dataset.jumpCue);
+    if (!field) return;
+    const row = field.closest(".cs-cue-row");
+    const bounds = row.getBoundingClientRect();
+    const still = document.documentElement.classList.contains("still") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Leave room for the sticky Save bar when the first edit is made.
+    const clearance = parseFloat(getComputedStyle(row).scrollMarginBlockEnd) || 0;
+    const safeBottom = window.innerHeight - clearance;
+    field.focus({ preventScroll: true });
+    if (bounds.top < 8 || bounds.bottom > safeBottom) {
+      const target = bounds.height > safeBottom - 8 ? field : row;
+      target.scrollIntoView({ block: "center", behavior: still ? "instant" : "smooth" });
+    }
+  });
+});
 
 function renderTamilFixtureSection() {
   if (!tamilBundle || !demoBundle) {
@@ -882,67 +903,24 @@ function renderTamilFixtureSection() {
   });
 
   renderedCues.forEach((cue) => {
-    const row = document.createElement("div");
-    row.className = "cs-cue-row";
-
-    const meta = document.createElement("div");
-    meta.className = "cs-cue-meta";
-
-    const idxEl = document.createElement("span");
-    idxEl.className = "cs-cue-index";
-    idxEl.textContent = `Sentence #${cue.index}`;
-
-    const timeEl = document.createElement("span");
-    timeEl.className = "cs-cue-time";
-    timeEl.textContent = `${cue.start_srt} --> ${cue.end_srt}`;
-    meta.append(idxEl, timeEl);
-
-    const srcIds = cue.source_cue_indices || [];
-    if (srcIds.length > 0) {
-      const srcPill = document.createElement("span");
-      srcPill.className = "cs-cue-source-pill";
-      srcPill.textContent =
-        srcIds.length > 1 ? `Merged cues ${srcIds[0]}–${srcIds[srcIds.length - 1]}` : `Source cue ${srcIds[0]}`;
-      meta.appendChild(srcPill);
-    }
-
-    if (cue.is_edited) {
-      const editedPill = document.createElement("span");
-      editedPill.className = "cs-cue-edited-pill";
-      editedPill.textContent = "Edited in Browser";
-      meta.appendChild(editedPill);
-    }
-
-    const origBox = document.createElement("div");
-    origBox.className = "cs-cue-orig";
-    origBox.setAttribute("lang", "hi");
-    origBox.textContent = cue.original_text;
-
-    const inputEl = document.createElement("textarea");
-    inputEl.className = "cs-cue-input";
-    inputEl.setAttribute("lang", "ta");
-    inputEl.value = cue.translated_text;
-    inputEl.dataset.cueIndex = String(cue.index);
-    inputEl.setAttribute("aria-label", `Edited Tamil translation for sentence ${cue.index}`);
-    inputEl.addEventListener("input", () => {
-      const trimmed = inputEl.value.trim();
-      if (trimmed !== cue.translated_text.trim()) {
-        csDraftEdits.set(cue.index, inputEl.value);
-      } else {
-        csDraftEdits.delete(cue.index);
-      }
-      syncCueEditStatus();
+    const row = createCaptionRow(cue, {
+      sentence: true,
+      sourceLabel: "Hindi",
+      sourceLang: "hi",
+      targetLabel: "Tamil",
+      targetLang: "ta",
+      label: `Edited Tamil translation for sentence ${cue.index}`,
+      note: tamilSourceNotes[cue.index],
+      onEdit(value) {
+        if (value.trim() !== cue.translated_text.trim()) csDraftEdits.set(cue.index, value);
+        else csDraftEdits.delete(cue.index);
+        syncCueEditStatus();
+      },
     });
-
-    row.append(meta, origBox, inputEl);
     csCuesList.appendChild(row);
   });
 
-  csReviewStatusPill.className = "tier-pill tier-documented";
-  csReviewStatusPill.textContent =
-    editedCount > 0
-      ? `Human Review · ${editedCount}/${renderedCues.length} cue(s) edited locally`
-      : "Machine Translation · Review Required";
+  csReviewStatusPill.textContent = `${renderedCues.length} cues` + (editedCount ? ` · ${editedCount} edited` : "");
 
   if (repTamilEditsStatus) {
     repTamilEditsStatus.textContent = `${editedCount} cue(s) edited locally`;
@@ -1029,9 +1007,11 @@ csSaveEditsBtn.addEventListener("click", () => {
   }
   errorBanner.classList.add("hidden");
   browserState.tamilEdits = nextEdits;
-  persistBrowserState();
+  const saved = persistBrowserState();
   renderInteractiveState();
-  csEditStatus.textContent = "Saved edits to browser localStorage (timestamps unchanged)";
+  csEditStatus.textContent = saved
+    ? "Saved in this browser. Timing unchanged."
+    : "Browser storage is blocked. Download your edits before leaving this page.";
 });
 
 csCopySrtBtn.addEventListener("click", async () => {
