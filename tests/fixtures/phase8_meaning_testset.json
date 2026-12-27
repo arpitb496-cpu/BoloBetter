@@ -1,0 +1,135 @@
+{
+  "dataset_name": "bolobetter_phase8_meaning_testset_v1",
+  "description": "Original creator-script Hindi/Hinglish test set distinguishing harmless orthographic/numeral variants from critical numeric, currency, date, and negation meaning changes.",
+  "honest_limitations": "Covers curated Hindi/Hinglish numbers, currency amounts, months/dates, negation words, and Devanagari orthographic variants. ASR mismatches never prove pronunciation accuracy; complex idioms require human listening.",
+  "cases": [
+    {
+      "id": "ortho_numeral_three",
+      "intended_word": "तीन",
+      "observed_word": "3",
+      "expected_severity": "low",
+      "expected_category": "orthographic_variant",
+      "notes": "Spoken Hindi 'तीन' transcribed as Arabic numeral '3'."
+    },
+    {
+      "id": "ortho_devanagari_digit",
+      "intended_word": "१५०००",
+      "observed_word": "15000",
+      "expected_severity": "low",
+      "expected_category": "orthographic_variant",
+      "notes": "Devanagari vs ASCII numerals for identical value."
+    },
+    {
+      "id": "ortho_chandrabindu_rivers",
+      "intended_word": "नदियाँ",
+      "observed_word": "नदियां",
+      "expected_severity": "low",
+      "expected_category": "orthographic_variant",
+      "notes": "Chandrabindu vs anusvara spelling variant."
+    },
+    {
+      "id": "ortho_nukta_strong",
+      "intended_word": "मज़बूत",
+      "observed_word": "मजबूत",
+      "expected_severity": "low",
+      "expected_category": "orthographic_variant",
+      "notes": "Nukta variation with identical meaning."
+    },
+    {
+      "id": "ortho_month_bilingual",
+      "intended_word": "जनवरी",
+      "observed_word": "January",
+      "expected_severity": "low",
+      "expected_category": "orthographic_variant",
+      "notes": "Same calendar month written in Devanagari vs English."
+    },
+    {
+      "id": "critical_currency_15k_50k",
+      "intended_word": "₹15,000",
+      "observed_word": "₹50,000",
+      "expected_severity": "critical",
+      "expected_category": "numeric_currency_mismatch",
+      "notes": "Currency magnitude error changing fifteen thousand to fifty thousand."
+    },
+    {
+      "id": "critical_currency_500_5000",
+      "intended_word": "500",
+      "observed_word": "5000",
+      "expected_severity": "critical",
+      "expected_category": "numeric_currency_mismatch",
+      "notes": "Tenfold numeric error."
+    },
+    {
+      "id": "critical_number_word_vs_digit",
+      "intended_word": "पचास",
+      "observed_word": "15",
+      "expected_severity": "critical",
+      "expected_category": "numeric_currency_mismatch",
+      "notes": "Spoken/script number mismatch ('पचास' 50 vs '15')."
+    },
+    {
+      "id": "critical_currency_omitted",
+      "intended_word": "₹2,000",
+      "observed_word": null,
+      "expected_severity": "critical",
+      "expected_category": "numeric_currency_mismatch",
+      "notes": "Currency amount omitted from transcript."
+    },
+    {
+      "id": "critical_month_jan_feb",
+      "intended_word": "जनवरी",
+      "observed_word": "फरवरी",
+      "expected_severity": "critical",
+      "expected_category": "date_mismatch",
+      "notes": "Month changed from January to February."
+    },
+    {
+      "id": "critical_month_mar_apr_hinglish",
+      "intended_word": "March",
+      "observed_word": "अप्रैल",
+      "expected_severity": "critical",
+      "expected_category": "date_mismatch",
+      "notes": "Cross-script month mismatch."
+    },
+    {
+      "id": "critical_year_shift",
+      "intended_word": "2025",
+      "observed_word": "2026",
+      "expected_severity": "critical",
+      "expected_category": "date_mismatch",
+      "notes": "Year changed from 2025 to 2026."
+    },
+    {
+      "id": "critical_negation_omitted_nahin",
+      "intended_word": "नहीं",
+      "observed_word": null,
+      "expected_severity": "critical",
+      "expected_category": "negation_mismatch",
+      "notes": "Negation omitted in 'नहीं करना' -> 'करना'."
+    },
+    {
+      "id": "critical_negation_inserted_mat",
+      "intended_word": null,
+      "observed_word": "मत",
+      "expected_severity": "critical",
+      "expected_category": "negation_mismatch",
+      "notes": "Prohibitive negation 'मत' inserted."
+    },
+    {
+      "id": "critical_negation_english_not",
+      "intended_word": "not",
+      "observed_word": null,
+      "expected_severity": "critical",
+      "expected_category": "negation_mismatch",
+      "notes": "English negation omitted in Hinglish script."
+    },
+    {
+      "id": "warning_lexical_slow_fast",
+      "intended_word": "धीरे",
+      "observed_word": "तेज़",
+      "expected_severity": "warning",
+      "expected_category": "lexical_wording_change",
+      "notes": "Lexical substitution requiring context listening."
+    }
+  ]
+}

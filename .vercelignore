@@ -19,6 +19,7 @@ bolobetter/voice_lab.py
 bolobetter/voice_lab_suite.py
 tests/
 docs/
+supabase/
 README.md
 verify_sarvam.py
 .gitignore

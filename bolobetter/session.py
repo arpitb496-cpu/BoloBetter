@@ -14,7 +14,8 @@ from .stt import TranscriptionAnalysis
 from .voice_lab import TtsSynthesisResult, VoiceLabRatings
 
 SESSION_COOKIE_NAME = "bolobetter_session"
-DecisionStatus = Literal["pending", "accepted", "rejected"]
+# "script" records the creator's own wording independently of any model suggestion.
+DecisionStatus = Literal["pending", "accepted", "rejected", "script"]
 
 
 @dataclass
@@ -39,6 +40,7 @@ class SessionData:
     voice_lab_verify_latency_ms: Optional[float] = None
     voice_lab_ratings: VoiceLabRatings = field(default_factory=VoiceLabRatings)
     caption_studio: Optional[MultilingualCaptionResult] = None
+    meaning_assessment: Optional[Dict[str, object]] = None
 
 
 class SessionStore:
@@ -115,6 +117,7 @@ class SessionStore:
             record.demo_label = None
             record.decisions = {}
             record.caption_studio = None
+            record.meaning_assessment = None
         return record
 
     def save_recorded_demo(
@@ -148,6 +151,7 @@ class SessionStore:
             record.voice_lab_verify_latency_ms = None
             record.voice_lab_ratings = VoiceLabRatings()
             record.caption_studio = None
+            record.meaning_assessment = None
         return record
 
     def save_reviews(
@@ -159,7 +163,7 @@ class SessionStore:
         request_id: Optional[str],
         skipped_reason: Optional[str] = None,
     ) -> SessionData:
-        """Attach Sarvam 105B mismatch reviews to the owning session and reset decisions to pending."""
+        """Attach optional review notes without replacing prior human choices."""
         with self._lock:
             record = self._sessions.get(session_id)
             if record is None:
@@ -169,8 +173,22 @@ class SessionStore:
             record.review_model = model
             record.review_request_id = request_id
             record.review_skipped_reason = skipped_reason
-            record.decisions = {item.issue_index: "pending" for item in reviews}
-            record.caption_studio = None
+            for item in reviews:
+                record.decisions.setdefault(item.issue_index, "pending")
+            return record
+
+    def save_meaning_assessment(
+        self,
+        session_id: str,
+        meaning_assessment: Dict[str, object],
+    ) -> SessionData:
+        """Store Phase 8 deterministic + optional Prism meaning assessment per session."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None or record.analysis is None:
+                raise KeyError("Session analysis not found")
+            record.updated_at = time.monotonic()
+            record.meaning_assessment = meaning_assessment
             return record
 
     def set_decision(
@@ -188,6 +206,13 @@ class SessionStore:
             max_idx = len(record.analysis.alignment.potential_issues)
             if issue_index < 0 or issue_index >= max_idx:
                 raise ValueError(f"Invalid issue_index {issue_index}.")
+            issue = record.analysis.alignment.potential_issues[issue_index]
+            if decision == "script" and (
+                record.is_recorded_demo or issue.status not in ("changed", "extra")
+                or issue.hyp_index is None or issue.start is None or issue.end is None
+                or issue.end <= issue.start
+            ):
+                raise ValueError("Script edits require a timed word in the uploaded recording.")
             record.updated_at = time.monotonic()
             record.decisions[issue_index] = decision
             record.caption_studio = None

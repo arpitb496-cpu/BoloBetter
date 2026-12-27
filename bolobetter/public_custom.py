@@ -7,6 +7,7 @@ import hmac
 import os
 import re
 import time
+import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
@@ -25,12 +26,17 @@ from .audio import (
 from .errors import format_safe_sarvam_error, redact_sensitive_text
 from .normalization import tokenize_script
 from .public_quota import (
+    DEDICATED_SUPABASE_HOST,
     DuplicateSubmissionError,
+    PostgresQuotaGuard,
+    PostgresRpcProtocol,
     PublicQuotaGuard,
     QuotaExceededError,
+    QuotaGuardProtocol,
     QuotaStoreProtocol,
     QuotaUnavailableError,
     RedisRestQuotaClient,
+    SupabasePostgresRpcClient,
     hmac_identifier,
     make_submission_fingerprint,
 )
@@ -200,7 +206,11 @@ class PublicCustomConfig:
     upstash_rest_token: str
     quota_secret: str
     access_codes: Dict[str, int]
+    quota_backend: str = ""
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
     weak_access_codes_rejected: bool = False
+    owner_config_error: str = ""
     global_max_requests: int = 20
     per_code_max_requests: int = 3
     per_ip_max_requests: int = 6
@@ -217,30 +227,117 @@ class PublicCustomConfig:
     @classmethod
     def from_env(cls, environ: Optional[Mapping[str, str]] = None) -> "PublicCustomConfig":
         env = environ if environ is not None else os.environ
-        per_code_default = _parse_int(
-            env.get("BOLOBETTER_PUBLIC_PER_CODE_MAX_REQUESTS"),
-            3,
-            minimum=1,
-            maximum=1000,
-        )
-        codes, has_weak = _parse_access_codes(env.get("BOLOBETTER_PUBLIC_ACCESS_CODES", ""), per_code_default)
+        quota_backend = env.get("BOLOBETTER_PUBLIC_QUOTA_BACKEND", "").strip().lower()
+        upstash_url = env.get("UPSTASH_REDIS_REST_URL", "").strip()
         upstash_token = env.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
-        secret = env.get("BOLOBETTER_PUBLIC_QUOTA_SECRET", "").strip() or upstash_token
+        supabase_url = env.get("SUPABASE_URL", "").strip()
+        supabase_key = env.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        explicit_secret = env.get("BOLOBETTER_PUBLIC_QUOTA_SECRET", "").strip()
+        allow_local = _parse_bool(env.get("BOLOBETTER_PUBLIC_ALLOW_LOCAL_QUOTA"), default=False)
+
+        owner_config_error = ""
+        is_pg = quota_backend in ("postgres", "supabase")
+
+        # Require explicit backend selection when Postgres vars are present (no silent fallback).
+        if quota_backend and quota_backend not in ("postgres", "supabase", "redis", "upstash"):
+            owner_config_error = f"Unsupported BOLOBETTER_PUBLIC_QUOTA_BACKEND '{quota_backend}'."
+        elif not quota_backend and (supabase_url or supabase_key) and not (upstash_url and upstash_token):
+            owner_config_error = "BOLOBETTER_PUBLIC_QUOTA_BACKEND must be explicitly set to 'postgres'."
+
+        def _strict_exact_int(key: str, expected: int) -> Optional[int]:
+            raw = env.get(key)
+            if raw is None or not raw.strip():
+                return None
+            try:
+                val = int(raw.strip())
+            except ValueError:
+                return None
+            return val if val == expected else None
+
+        if is_pg:
+            parsed_sb = urllib.parse.urlparse(supabase_url.rstrip("/"))
+            if (
+                parsed_sb.scheme != "https"
+                or parsed_sb.hostname != DEDICATED_SUPABASE_HOST
+                or parsed_sb.port is not None
+                or parsed_sb.path not in ("", "/")
+                or parsed_sb.query
+                or parsed_sb.fragment
+                or parsed_sb.username is not None
+                or parsed_sb.password is not None
+            ):
+                owner_config_error = f"SUPABASE_URL must be exact origin https://{DEDICATED_SUPABASE_HOST}."
+            elif not supabase_key:
+                owner_config_error = "SUPABASE_SERVICE_ROLE_KEY is required for Postgres quota."
+            elif not is_high_entropy_access_code(explicit_secret):
+                owner_config_error = "BOLOBETTER_PUBLIC_QUOTA_SECRET must be high-entropy (>=24 chars)."
+            elif allow_local:
+                owner_config_error = "BOLOBETTER_PUBLIC_ALLOW_LOCAL_QUOTA must be false for Postgres owner mode."
+            else:
+                g_val = _strict_exact_int("BOLOBETTER_PUBLIC_GLOBAL_MAX_REQUESTS", 1)
+                c_val = _strict_exact_int("BOLOBETTER_PUBLIC_PER_CODE_MAX_REQUESTS", 1)
+                i_val = _strict_exact_int("BOLOBETTER_PUBLIC_PER_IP_MAX_REQUESTS", 1)
+                m105_val = _strict_exact_int("BOLOBETTER_PUBLIC_GLOBAL_MAX_105B_CALLS", 0)
+                raw_105b = (env.get("BOLOBETTER_PUBLIC_ENABLE_105B_REVIEW") or "").strip().lower()
+                if g_val is None or c_val is None or i_val is None:
+                    owner_config_error = "Postgres owner mode requires explicit global, per-code, and per-IP caps equal to 1."
+                elif raw_105b not in ("false", "0", "no", "off") or m105_val is None:
+                    owner_config_error = "Postgres owner mode requires BOLOBETTER_PUBLIC_ENABLE_105B_REVIEW=false and BOLOBETTER_PUBLIC_GLOBAL_MAX_105B_CALLS=0."
+                else:
+                    # Also reject any access code entry specifying a limit != 1 or malformed limit
+                    for entry in (env.get("BOLOBETTER_PUBLIC_ACCESS_CODES", "") or "").split(","):
+                        item = entry.strip()
+                        if item and ":" in item:
+                            _, lim_part = item.rsplit(":", 1)
+                            try:
+                                if int(lim_part.strip()) != 1:
+                                    owner_config_error = "Postgres owner mode requires every access code limit to equal 1."
+                                    break
+                            except ValueError:
+                                owner_config_error = "Malformed access code limit."
+                                break
+
+            per_code_default = 1
+            global_max = 1
+            per_ip_max = 1
+            enable_105b = False
+            global_105b_calls = 0
+            secret = explicit_secret
+        else:
+            per_code_default = _parse_int(
+                env.get("BOLOBETTER_PUBLIC_PER_CODE_MAX_REQUESTS"),
+                3,
+                minimum=1,
+                maximum=1000,
+            )
+            global_max = _parse_int(
+                env.get("BOLOBETTER_PUBLIC_GLOBAL_MAX_REQUESTS"), 20, minimum=1, maximum=10000
+            )
+            per_ip_max = _parse_int(
+                env.get("BOLOBETTER_PUBLIC_PER_IP_MAX_REQUESTS"), 6, minimum=1, maximum=1000
+            )
+            enable_105b = _parse_bool(env.get("BOLOBETTER_PUBLIC_ENABLE_105B_REVIEW"), default=True)
+            global_105b_calls = _parse_int(
+                env.get("BOLOBETTER_PUBLIC_GLOBAL_MAX_105B_CALLS"), 20, minimum=0, maximum=10000
+            )
+            secret = explicit_secret or upstash_token
+
+        codes, has_weak = _parse_access_codes(env.get("BOLOBETTER_PUBLIC_ACCESS_CODES", ""), per_code_default)
         return cls(
             enabled=_parse_bool(env.get("BOLOBETTER_PUBLIC_CUSTOM_ENABLED"), default=False),
             sarvam_api_key=env.get("SARVAM_API_KEY", "").strip(),
-            upstash_rest_url=env.get("UPSTASH_REDIS_REST_URL", "").strip(),
+            upstash_rest_url=upstash_url,
             upstash_rest_token=upstash_token,
             quota_secret=secret,
             access_codes=codes,
+            quota_backend=quota_backend,
+            supabase_url=supabase_url,
+            supabase_service_role_key=supabase_key,
             weak_access_codes_rejected=has_weak,
-            global_max_requests=_parse_int(
-                env.get("BOLOBETTER_PUBLIC_GLOBAL_MAX_REQUESTS"), 20, minimum=1, maximum=10000
-            ),
+            owner_config_error=owner_config_error,
+            global_max_requests=global_max,
             per_code_max_requests=per_code_default,
-            per_ip_max_requests=_parse_int(
-                env.get("BOLOBETTER_PUBLIC_PER_IP_MAX_REQUESTS"), 6, minimum=1, maximum=1000
-            ),
+            per_ip_max_requests=per_ip_max,
             ip_window_seconds=_parse_int(
                 env.get("BOLOBETTER_PUBLIC_IP_WINDOW_SECONDS"), 3600, minimum=60, maximum=86400
             ),
@@ -250,16 +347,14 @@ class PublicCustomConfig:
             auth_fail_max=_parse_int(
                 env.get("BOLOBETTER_PUBLIC_AUTH_FAIL_MAX"), 15, minimum=3, maximum=500
             ),
-            enable_105b_review=_parse_bool(env.get("BOLOBETTER_PUBLIC_ENABLE_105B_REVIEW"), default=True),
+            enable_105b_review=enable_105b,
             max_105b_mismatches=_parse_int(
                 env.get("BOLOBETTER_PUBLIC_MAX_105B_MISMATCHES"),
                 5,
                 minimum=0,
                 maximum=PUBLIC_MAX_105B_MISMATCHES_LIMIT,
             ),
-            global_max_105b_calls=_parse_int(
-                env.get("BOLOBETTER_PUBLIC_GLOBAL_MAX_105B_CALLS"), 20, minimum=0, maximum=10000
-            ),
+            global_max_105b_calls=global_105b_calls,
             request_deadline_seconds=_parse_float(
                 env.get("BOLOBETTER_PUBLIC_REQUEST_DEADLINE_SECONDS"),
                 DEFAULT_REQUEST_DEADLINE_SECONDS,
@@ -272,15 +367,33 @@ class PublicCustomConfig:
                 minimum=1.0,
                 maximum=45.0,
             ),
-            allow_insecure_local_quota=_parse_bool(
-                env.get("BOLOBETTER_PUBLIC_ALLOW_LOCAL_QUOTA"), default=False
-            ),
+            allow_insecure_local_quota=allow_local,
         )
 
+    def resolved_quota_backend(self) -> str:
+        if self.quota_backend:
+            if self.quota_backend in ("postgres", "supabase"):
+                return "postgres"
+            if self.quota_backend in ("redis", "upstash"):
+                return "redis"
+            return "invalid"
+        if self.upstash_rest_url and self.upstash_rest_token:
+            return "redis"
+        return ""
+
     def has_quota_credentials(self) -> bool:
-        return bool(self.upstash_rest_url and self.upstash_rest_token and self.quota_secret)
+        if self.owner_config_error:
+            return False
+        backend = self.resolved_quota_backend()
+        if backend == "postgres":
+            return bool(self.supabase_url and self.supabase_service_role_key and self.quota_secret)
+        if backend == "redis":
+            return bool(self.upstash_rest_url and self.upstash_rest_token and self.quota_secret)
+        return False
 
     def is_ready(self, *, has_injected_store: bool = False, has_injected_client: bool = False) -> bool:
+        if self.owner_config_error:
+            return False
         has_key = has_injected_client or (
             bool(self.sarvam_api_key) and self.sarvam_api_key != "your_sarvam_api_key_here"
         )
@@ -289,7 +402,12 @@ class PublicCustomConfig:
         return bool(self.enabled and has_key and has_valid_codes and has_quota)
 
     def secret_redactions(self, *, extra: Tuple[str, ...] = ()) -> Tuple[str, ...]:
-        values = [self.sarvam_api_key, self.upstash_rest_token, self.quota_secret]
+        values = [
+            self.sarvam_api_key,
+            self.upstash_rest_token,
+            self.supabase_service_role_key,
+            self.quota_secret,
+        ]
         values.extend(self.access_codes.keys())
         values.extend(x for x in extra if x)
         return tuple(v for v in values if v and len(v) >= 4)
@@ -383,16 +501,32 @@ def validate_public_inputs(
 def _resolve_quota_guard(
     config: PublicCustomConfig,
     *,
-    quota_store: Optional[QuotaStoreProtocol] = None,
-) -> PublicQuotaGuard:
+    quota_store: Optional[Any] = None,
+) -> QuotaGuardProtocol:
     if quota_store is not None:
+        if hasattr(quota_store, "call_rpc"):
+            return PostgresQuotaGuard(quota_store)
         return PublicQuotaGuard(quota_store)
-    client = RedisRestQuotaClient(
-        config.upstash_rest_url,
-        config.upstash_rest_token,
-        allow_insecure_local=config.allow_insecure_local_quota,
+    backend = config.resolved_quota_backend()
+    if backend == "postgres":
+        return PostgresQuotaGuard(
+            SupabasePostgresRpcClient(
+                config.supabase_url,
+                config.supabase_service_role_key,
+                allow_insecure_local=config.allow_insecure_local_quota,
+            )
+        )
+    if backend == "redis":
+        return PublicQuotaGuard(
+            RedisRestQuotaClient(
+                config.upstash_rest_url,
+                config.upstash_rest_token,
+                allow_insecure_local=config.allow_insecure_local_quota,
+            )
+        )
+    raise QuotaUnavailableError(
+        "Durable quota backend is not configured or unrecognized (fail-closed)."
     )
-    return PublicQuotaGuard(client)
 
 
 def get_public_custom_policy(
@@ -502,6 +636,13 @@ def run_public_custom_check(
             503,
             "Public custom audio testing is disabled due to insufficient access-code entropy.",
             code="weak_access_code_config",
+        )
+
+    if config.owner_config_error:
+        raise PublicCustomError(
+            503,
+            config.owner_config_error,
+            code="server_unconfigured",
         )
 
     if not config.is_ready(
