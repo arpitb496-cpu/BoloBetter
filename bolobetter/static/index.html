@@ -832,9 +832,9 @@
       <div id="caption-studio-section" class="app-view">
         <div class="studio-hero">
           <div class="studio-hero-copy">
-            <div class="studio-tag">Studio / Multilingual Captions</div>
-            <h2 class="studio-title">Captions &amp; Translation Studio</h2>
-            <p class="view-subtitle">Edit translated captions cue-by-cue while preserving verified word and sentence timestamps.</p>
+            <div class="studio-tag">Studio / Translation</div>
+            <h2 class="studio-title">Translate captions</h2>
+            <p class="view-subtitle">Edit each translation alongside its source. Your timing stays locked.</p>
             <span id="cs-meta-status" class="muted-meta">Waiting for analyzed captions</span>
           </div>
           <div class="studio-deck" aria-hidden="true">
@@ -863,14 +863,14 @@
               </select>
             </div>
             <div class="field-group">
-              <label for="cs-target-lang">Target Language</label>
+              <label for="cs-target-lang">Target language <span id="cs-target-tier"></span></label>
               <select id="cs-target-lang"></select>
             </div>
             <div class="field-group">
-              <label for="cs-unit-select">SRT Grouping Mode</label>
+              <label for="cs-unit-select">Subtitle grouping</label>
               <select id="cs-unit-select">
-                <option value="cue" selected>Cue-by-cue (1:1 cue blocks)</option>
-                <option value="sentence">Sentence-aware (merge split cues → complete sentences)</option>
+                <option value="cue" selected>One cue at a time</option>
+                <option value="sentence">Merge cues by sentence</option>
               </select>
             </div>
             <button id="cs-translate-btn" type="submit" class="ts-button" disabled>
@@ -985,8 +985,8 @@
         </form>
 
         <div id="cs-workspace" class="hidden" style="display:flex;flex-direction:column;gap:24px;">
-          <div id="cs-review-caution-note" class="notice-bar is-caution" role="note">
-            <strong>Machine Translation — Human Review Required:</strong> Automated Mayura / Sarvam-Translate outputs preserve SRT cue timestamps verbatim, but can paraphrase or alter meaning. Review and edit every cue below before exporting.
+          <div id="cs-review-caution-note" class="cs-proof" role="note">
+            <div><strong>Human Review Required</strong><span>Machine translation can change the meaning. Compare each line with the original before exporting.</span></div>
           </div>
 
           <div class="panel" style="display:flex;flex-direction:column;gap:16px;">
@@ -996,9 +996,12 @@
                   <h3>Editable Caption Cues</h3>
                   <span id="cs-review-status-pill" class="tier-pill tier-documented">Machine Translation · Review Required</span>
                 </div>
-                <span id="cs-edit-status" class="muted-meta">All cues synced</span>
+                <span id="cs-edit-status" role="status" class="muted-meta">All cues synced</span>
               </div>
               <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save Cue Edits</button>
+            </div>
+            <div class="cs-column-titles">
+              <span>Timing</span><span>Original</span><span>Translation <small>Editable</small></span>
             </div>
             <div id="cs-cues-list" class="cs-cues-list"></div>
           </div>
@@ -1249,6 +1252,7 @@
 
   <script src="/static/review.js"></script>
   <script src="/static/guide.js"></script>
+  <script src="/static/caption-row.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

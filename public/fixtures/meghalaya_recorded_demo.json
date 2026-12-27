@@ -2,7 +2,6 @@
   "demo_id": "meghalaya_recorded_demo",
   "demo_label": "Recorded Demo — Pre-saved real Saaras v4 + Sarvam 105B outputs (no live API calls)",
   "analysis": {
-    "request_id": "20261225_ead8524f-39ea-414b-a958-8137f895c451",
     "model": "saaras:v4",
     "mode": "transcribe",
     "requested_language_code": "hi-IN",
@@ -1437,7 +1436,6 @@
   },
   "review": {
     "model": "sarvam-105b",
-    "request_id": "20261225_69091708-1a86-47f5-abfb-d18f8e0a2951",
     "reviews": [
       {
         "issue_index": 0,

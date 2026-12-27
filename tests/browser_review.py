@@ -81,6 +81,11 @@ def guided(page, label):
     page.locator("#motion").click()
     expect(page.locator("html")).to_have_class("still")
     expect(page.locator("#motion")).to_contain_text("Motion off")
+    if label.startswith("public-"):
+        tools(page, "captions")
+        expect(page.locator(".cs-cue-input")).to_have_count(6)
+        assert page.locator("#view-captions").evaluate("(v) => !v.getAnimations({subtree:true}).length")
+        tools(page, "home")
     page.locator("#motion").click()
     expect(page.locator("#motion")).to_contain_text("Motion on")
     assert not page.locator("html").evaluate("(el) => el.classList.contains('still')")
@@ -158,6 +163,14 @@ def review(page, label):
     capture(page, label + "-review")
     if label.startswith("public-"):
         assert page.locator("#quick-download").bounding_box()["y"] + 46 <= page.viewport_size["height"]
+        if page.viewport_size["width"] == 320:
+            deck = page.locator(".lr-deck").bounding_box()
+            title = page.locator(".lr-headline").evaluate("""el => {
+                const r = document.createRange();
+                r.selectNodeContents(el);
+                return r.getBoundingClientRect().right;
+            }""")
+            assert title < deck["x"]
     for selector, start, end in [(".context-play", 4.814, 6.212), (".jump-btn", 5.314, 5.712)]:
         page.locator(selector).click()
         page.wait_for_function("""([start, end]) => {
@@ -190,11 +203,95 @@ def review(page, label):
     page.locator("#sr-next-captions-btn").click()
 
 
+def check_tamil_layout(page):
+    fields = page.locator(".cs-cue-input")
+    expect(fields).to_have_count(len(TAMIL["cues"]))
+    assert fields.evaluate_all("(items) => items.every(el => el.scrollHeight <= el.clientHeight + 1)")
+    assert page.locator(".cs-cue-row").first.bounding_box()["y"] < page.viewport_size["height"]
+    for index in (3, 2):
+        jump = page.locator(f'[data-jump-cue="{index}"]')
+        assert jump.bounding_box()["height"] >= 44
+        jump.focus()
+        jump.press("Enter")
+        target = page.locator(f'#cs-translation-{index}')
+        expect(target).to_be_focused()
+        expect(target).to_be_in_viewport()
+        expect(target).to_have_attribute("aria-describedby", f"cs-source-{index} cs-note-{index}")
+        expect(target).to_have_attribute("lang", "ta")
+        expect(target).to_have_value(TAMIL["cues"][index - 1]["translated_text"])
+
+
+def custom_caption_isolation(page, saved_tamil):
+    """Exercise a synthetic post-analysis result entirely in memory. Never open the upload gate."""
+    import base64
+
+    before = page.evaluate("JSON.stringify(localStorage)")
+    test_wav = base64.b64encode(make_wav_bytes(1)).decode("ascii")
+    page.evaluate("""wav => {
+        const file = new File([Uint8Array.from(atob(wav), ch => ch.charCodeAt(0))],
+            "offline-check.wav", {type: "audio/wav"});
+        const objectUrl = URL.createObjectURL(file);
+        const issue = {status: "changed", intended: "पंद्रह", observed: "पचास",
+            start: 0.2, end: 0.85, ref_index: 0, hyp_index: 0, is_potential_issue: true};
+        const metrics = {matches: 0, substitutions: 1, deletions: 0, insertions: 0,
+            edit_distance: 1, reference_words: 1, accuracy_percent: 0, wer_percent: 100};
+        const analysis = {intended_script: issue.intended, audio_filename: file.name,
+            audio_duration_seconds: 1, detected_language_code: "hi-IN", mode: "transcribe",
+            observed_words: [{text: issue.observed, start: issue.start, end: issue.end}],
+            alignment: {metrics, items: [issue], potential_issues: [issue], caution_note: "Offline test"},
+            srt_text: buildObservedSrt([{text: issue.observed, start: issue.start, end: issue.end}])};
+        customState = {bundle: {analysis}, decisions: {}, file, objectUrl};
+        applyScriptReviewBundle(customState.bundle, {isCustom: true, audioUrl: objectUrl});
+        setActiveView("script-review");
+    }""", test_wav)
+    player = page.locator("#audio-player")
+    player.evaluate("a => a.load()")
+    page.wait_for_function("() => document.querySelector('#audio-player').duration === 1")
+    expect(page.locator("#cue-text")).to_contain_text("पचास")
+    page.locator(".decision-btn.accept").click()
+    expect(page.locator("#cue-text")).to_contain_text("पंद्रह")
+    page.locator("#sr-next-captions-btn").click()
+    expect(page.locator("[data-recorded-tamil]:visible")).to_have_count(0)
+    expect(page.locator(".cs-cue-input")).to_have_count(0)
+    for selector in ("#cs-orig-srt", "#cs-trans-srt"):
+        expect(page.locator(selector)).to_have_value("")
+    for selector in ("#cs-download-srt-btn", "#cs-copy-srt-btn", "#cs-save-edits-btn"):
+        expect(page.locator(selector)).to_be_disabled()
+    expect(page.locator("#cs-approval-banner")).to_contain_text("isolated")
+    assert download(page, "#download-srt-btn").strip().splitlines() == [
+        "1", "00:00:00,200 --> 00:00:00,850", "पंद्रह"
+    ]
+    assert before == page.evaluate("JSON.stringify(localStorage)")
+    tools(page, "script-review")
+    page.locator("#sr-clear-custom-btn").click()
+    page.wait_for_function("() => document.querySelector('#audio-player').duration > 25")
+    expect(page.locator("#cue-text")).to_contain_text("नदियाँ")
+    page.locator("#sr-next-captions-btn").click()
+    expect(page.locator("#cs-translation-2")).to_have_value(saved_tamil)
+    expect(page.locator("#cs-download-srt-btn")).to_be_enabled()
+    assert saved_tamil in download(page, "#cs-download-srt-btn")
+    assert before == page.evaluate("JSON.stringify(localStorage)")
+
+
 def public_edits(page):
+    check_tamil_layout(page)
+    if page.viewport_size["width"] == 390:
+        page.set_viewport_size({"width": 320, "height": 720})
+        check_tamil_layout(page)
+        page.set_viewport_size({"width": 390, "height": 844})
     cue = page.locator('.cs-cue-input[data-cue-index="2"]')
     edited = "மேகாலயாவில் ஆறுகள் வேகமாகப் பாய்கின்றன."
     cue.fill(edited)
+    expect(page.locator("#cs-save-edits-btn")).to_be_in_viewport()
+    expect(page.locator("#cs-copy-srt-btn")).to_be_disabled()
     expect(page.locator("#cs-download-srt-btn")).to_be_disabled()
+    page.locator('[data-jump-cue="3"]').click()
+    expect(page.locator("#cs-translation-3")).to_be_focused()
+    page.wait_for_function("""() => {
+        const input = document.querySelector('#cs-translation-3').getBoundingClientRect();
+        const bar = document.querySelector('.cs-edit-bar').getBoundingClientRect();
+        return input.top >= 0 && input.bottom + 6 <= Math.min(bar.top, innerHeight);
+    }""")
     tools(page, "script-review")
     page.locator(".decision-btn.reject").click()
     page.locator(".decision-btn.accept").click()
@@ -208,6 +305,7 @@ def public_edits(page):
     assert [line for line in srt.splitlines() if " --> " in line] == [
         c["start_srt"] + " --> " + c["end_srt"] for c in TAMIL["cues"]
     ]
+    custom_caption_isolation(page, edited)
     tools(page, "report")
     report = json.loads(download(page, "#report-export-btn"))
     assert report["tamil_translation_summary"]["edited_cues"] == [2]
@@ -241,6 +339,30 @@ def public_edits(page):
     expect(page.locator("#toolbox-drawer")).to_be_hidden()
     tools(page, "script-review")
     expect(page.locator("#quick-download")).to_be_disabled()
+
+
+def recorded_cassette(page):
+    # Keep the server gate closed. Only a local, disabled policy response is simulated.
+    def disabled(route):
+        if route.request.method == "GET":
+            route.fulfill(json={"enabled": False, "configured": False})
+        else:
+            route.fallback()
+
+    page.route("**/api/public_custom_test", disabled)
+    tools(page, "public-custom")
+    expect(page.locator("#pc-public-fallback")).to_be_visible()
+    expect(page.locator("#pc-creator-panel")).to_be_hidden()
+    expect(page.locator("#pc-analyze-btn")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator("#pc-sample-play-btn").click()
+    page.wait_for_function("""() => {
+        const audio = document.querySelector("#pc-sample-audio");
+        return !audio.paused && audio.currentTime >= 4.70 && audio.currentTime < 6.61;
+    }""")
+    page.locator("#pc-open-review-btn").click()
+    expect(page.locator("#view-script-review")).to_be_visible()
+    assert page.locator("#pc-sample-audio").evaluate("a => a.paused")
 
 
 def upload(page, fake, label):
@@ -305,6 +427,7 @@ def run(browser, mode, base, size, width, height, fake=None):
         review(page, label)
         if mode == "public":
             public_edits(page)
+            recorded_cassette(page)
         for view in ["home", "voice-lab", "captions", "report", "script-review"]:
             tools(page, view)
             assert page.locator("main > .app-view:visible").count() == 1
@@ -319,7 +442,7 @@ def run(browser, mode, base, size, width, height, fake=None):
                     expect(page.locator("#vl-meter-plate")).not_to_have_class(re.compile(r"\bis-live\b"))
             elif view == "captions":
                 expect(page.locator("#view-captions .print.lang").first).to_be_visible()
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(207, 223, 236)"
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 241, 227)"
             elif view == "report":
                 expect(page.locator("#view-report .print.ticket")).to_contain_text("72 / 73")
                 assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(222, 223, 202)"
@@ -385,7 +508,7 @@ def main():
     with sync_playwright() as pw, serve(StaticFiles(directory="public", html=True)) as public:
         browser = pw.chromium.launch(channel=os.environ.get("BOLO_BROWSER", "chrome"))
         try:
-            for size, width, height in [("desktop", 1440, 900), ("mobile", 390, 844)]:
+            for size, width, height in [("desktop", 1440, 900), ("mobile", 390, 844), ("narrow", 320, 720)]:
                 run(browser, "public", public, size, width, height)
                 # Optional real local entry point. The guard blocks analyze, review,
                 # translation, TTS and verification. Only the recorded demo runs.

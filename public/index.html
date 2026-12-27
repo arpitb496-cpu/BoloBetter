@@ -389,13 +389,18 @@
 
     <!-- VIEW 4: CAPTIONS -->
     <section id="view-captions" class="app-view" data-view="captions" hidden aria-label="Captions">
-      <div class="studio-hero">
+      <div class="studio-hero" data-recorded-tamil>
         <div class="studio-hero-copy">
-          <div class="studio-tag">Studio / Recorded Translation</div>
-          <h2 class="studio-title">Tamil captions</h2>
-          <p class="view-subtitle">Edit sentence-aware Tamil cues locally while preserving original timestamps verbatim, then download Hindi or Tamil SRT.</p>
+          <div class="studio-tag">Meghalaya <span aria-hidden="true">/</span> Recorded demo</div>
+          <h2 class="studio-title">Tamil captions<span aria-hidden="true">.</span></h2>
+          <p class="view-subtitle">Edit the Tamil draft alongside the Hindi original. Your timing stays locked.</p>
           <div class="studio-actions">
-            <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>Download Tamil .srt</button>
+            <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+              </svg>
+              Download Tamil SRT
+            </button>
           </div>
         </div>
         <div class="studio-deck" aria-hidden="true">
@@ -409,38 +414,41 @@
         </div>
       </div>
 
-      <div id="cs-approval-banner" class="notice-bar is-caution" role="status">
-        Choose the Hindi spelling in Review. Tamil captions come from a separate recorded run.
-      </div>
-
-      <div id="cs-review-caution-note" class="notice-bar is-caution" role="note">
-        <strong>Machine Translation — Human Review Required:</strong> Recorded Mayura Hindi→Tamil outputs preserve original <code>first_start → last_end</code> timestamps verbatim, but introduced factual meaning shifts in Sentence #2 (added unstated <em>"fastest in India"</em>) and Sentence #3 (shifted meaning to <em>"leading in planting rubber trees"</em>). Edit cues below before exporting.
-      </div>
-
-      <div class="panel" style="display:flex;flex-direction:column;gap:16px;">
-        <div class="view-head">
-          <div>
-            <p class="step-caption">Step 3 · Correct</p>
-            <div class="review-badges">
-              <h3>Sentence-Aware Tamil Cue Editor</h3>
-              <span id="cs-review-status-pill" class="tier-pill tier-documented">Machine Translation · Review Required</span>
-            </div>
-            <span id="cs-edit-status" class="muted-meta">All cues synced (browser localStorage)</span>
-          </div>
-          <div class="export-actions">
-            <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save Local Edits</button>
-            <button id="cs-copy-srt-btn" type="button" class="btn-secondary" disabled>Copy Tamil SRT</button>
+      <section class="cs-sheet" data-recorded-tamil aria-labelledby="cs-sheet-title">
+        <h3 class="sr-only" id="cs-sheet-title">Step 3 · Correct the Tamil translation</h3>
+        <div id="cs-review-caution-note" class="cs-proof" role="note">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.35 4.1a1.9 1.9 0 0 1 3.3 0L22 18.3a1.8 1.8 0 0 1-1.6 2.7H3.6A1.8 1.8 0 0 1 2 18.3Z"/>
+            <path d="M12 9v4m0 4v-.3"/>
+          </svg>
+          <div><strong>Human review required</strong><span>Mayura’s translation changed the meaning in two places.</span></div>
+          <div class="cs-jumps">
+            <button type="button" data-jump-cue="2" aria-label="Review Tamil cue 02">Cue 02 <span aria-hidden="true">↘</span></button>
+            <button type="button" data-jump-cue="3" aria-label="Review Tamil cue 03">Cue 03 <span aria-hidden="true">↘</span></button>
           </div>
         </div>
+        <div class="cs-column-titles">
+          <span id="cs-review-status-pill"></span>
+          <span>Hindi <small>Original</small></span>
+          <span>Tamil <small>Editable</small>
+            <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true">
+              <path d="m3 13 10-10q1.4-1.4 2.8 0L17 4.2Q18.4 5.6 17 7L7 17l-5 1ZM12 4l4 4"/>
+            </svg>
+          </span>
+        </div>
         <div id="cs-cues-list" class="cs-cues-list"></div>
-      </div>
+        <div class="cs-edit-bar">
+          <span id="cs-edit-status" role="status"></span>
+          <button id="cs-save-edits-btn" type="button" class="btn-secondary" disabled>Save edits</button>
+        </div>
+      </section>
 
       <div class="export-split">
         <div class="panel" style="display:flex;flex-direction:column;gap:12px;">
           <div class="view-head">
             <div>
               <p class="step-caption">Step 4 · Export</p>
-              <h3>Hindi Captions (11 Cues)</h3>
+              <h3>Hindi subtitles</h3>
               <div id="srt-status" class="muted-meta">Preserves verified Saaras v4 word timestamps</div>
             </div>
             <div class="export-actions">
@@ -448,6 +456,7 @@
               <button id="download-srt-btn" type="button" class="btn-secondary">Download .srt</button>
             </div>
           </div>
+          <div id="cs-approval-banner" role="status"></div>
           <div class="srt-tabs" role="tablist" aria-label="Hindi SRT view">
             <button id="tab-observed-srt" type="button" class="tab-btn active" role="tab" aria-selected="true">Observed</button>
             <button id="tab-corrected-srt" type="button" class="tab-btn" role="tab" aria-selected="false">
@@ -457,13 +466,14 @@
           <textarea id="srt-output" class="srt-textarea" lang="hi" rows="10" readonly aria-label="Exported Hindi SRT captions"></textarea>
         </div>
 
-        <div class="panel" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel" data-recorded-tamil style="display:flex;flex-direction:column;gap:12px;">
           <div class="view-head">
             <div>
               <p class="step-caption">Step 4 · Export</p>
-              <h3>Tamil Sentence Captions (6 Cues)</h3>
-              <div class="muted-meta">First start → last end timestamps preserved</div>
+              <h3>Tamil subtitles</h3>
+              <div class="muted-meta">Each sentence keeps its original start and end times.</div>
             </div>
+            <button id="cs-copy-srt-btn" type="button" class="btn-secondary" disabled>Copy Tamil SRT</button>
           </div>
           <textarea id="cs-trans-srt" class="srt-textarea" lang="ta" rows="10" readonly aria-label="Exported Tamil SRT captions"></textarea>
           <details class="minimal-disclosure">
@@ -473,7 +483,7 @@
         </div>
       </div>
 
-      <details class="minimal-disclosure">
+      <details class="minimal-disclosure" data-recorded-tamil>
         <summary>Recorded translation run metadata (<span id="cs-metric-model">mayura:v1</span> · <span id="cs-metric-latency">8592 ms</span>)</summary>
         <div class="disclosure-body">
           <div class="metrics-grid">
@@ -485,10 +495,6 @@
               <span class="metric-label">Chars &amp; Calls</span>
               <strong id="cs-metric-chars" class="metric-value">—</strong>
               <span id="cs-metric-calls" class="metric-sub">—</span>
-            </div>
-            <div class="metric-card">
-              <span class="metric-label">First Request ID</span>
-              <span id="cs-metric-reqid" class="muted-meta">—</span>
             </div>
           </div>
         </div>
@@ -920,6 +926,7 @@
 
   <script src="/review.js"></script>
   <script src="/guide.js"></script>
+  <script src="/caption-row.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

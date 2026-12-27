@@ -2269,6 +2269,7 @@ function updateCaptionCapabilityPreview() {
     csSourceLang.value = "hi-IN";
   }
 
+  document.getElementById("cs-target-tier").textContent = `· ${TIER_LABELS[cap.translate_status] || cap.translate_status}`;
   csCapTitle.textContent = `${cap.name} (${cap.native_name}) · ${cap.code}`;
   csCapScript.textContent = ` · Script: ${cap.script}`;
   csCapBadges.innerHTML = "";
@@ -2341,58 +2342,19 @@ function renderCaptionCuesEditor(cues, translationUnit = "cue") {
   csCuesList.innerHTML = "";
 
   (cues || []).forEach((cue) => {
-    const row = document.createElement("div");
-    row.className = "cs-cue-row";
-
-    const meta = document.createElement("div");
-    meta.className = "cs-cue-meta";
-
-    const idxEl = document.createElement("span");
-    idxEl.className = "cs-cue-index";
-    idxEl.textContent = translationUnit === "sentence" ? `Sentence #${cue.index}` : `Cue #${cue.index}`;
-
-    const timeEl = document.createElement("span");
-    timeEl.className = "cs-cue-time";
-    timeEl.textContent = `${cue.start_srt} --> ${cue.end_srt}`;
-
-    meta.append(idxEl, timeEl);
-    const srcIndices = cue.source_cue_indices || [];
-    if (translationUnit === "sentence" && srcIndices.length > 0) {
-      const srcPill = document.createElement("span");
-      srcPill.className = "cs-cue-source-pill";
-      srcPill.textContent =
-        srcIndices.length > 1
-          ? `Merged cues ${srcIndices[0]}–${srcIndices[srcIndices.length - 1]}`
-          : `Source cue ${srcIndices[0]}`;
-      meta.appendChild(srcPill);
-    }
-    if (cue.is_edited) {
-      const editedPill = document.createElement("span");
-      editedPill.className = "cs-cue-edited-pill";
-      editedPill.textContent = "Manually Edited";
-      meta.appendChild(editedPill);
-    }
-
-    const origBox = document.createElement("div");
-    origBox.className = "cs-cue-orig";
-    origBox.textContent = cue.original_text;
-
-    const inputEl = document.createElement("textarea");
-    inputEl.className = "cs-cue-input";
-    inputEl.value = cue.translated_text;
-    inputEl.dataset.cueIndex = String(cue.index);
-    inputEl.setAttribute("aria-label", `Edited translation for cue ${cue.index}`);
-    inputEl.addEventListener("input", () => {
-      const trimmed = inputEl.value.trim();
-      if (trimmed !== cue.translated_text.trim()) {
-        csDraftEdits.set(cue.index, inputEl.value);
-      } else {
-        csDraftEdits.delete(cue.index);
-      }
-      syncCueEditStatus();
+    const row = createCaptionRow(cue, {
+      sentence: translationUnit === "sentence",
+      sourceLabel: "Original",
+      sourceLang: currentCaptionTranslation.detected_source_language_code || "",
+      targetLabel: currentCaptionTranslation.target_language?.name || "Translation",
+      targetLang: currentCaptionTranslation.target_language_code || "",
+      label: `Edited translation for cue ${cue.index}`,
+      onEdit(value) {
+        if (value.trim() !== cue.translated_text.trim()) csDraftEdits.set(cue.index, value);
+        else csDraftEdits.delete(cue.index);
+        syncCueEditStatus();
+      },
     });
-
-    row.append(meta, origBox, inputEl);
     csCuesList.appendChild(row);
   });
 
@@ -2587,7 +2549,8 @@ async function loadCaptionStudioCatalog() {
 
       const opt = document.createElement("option");
       opt.value = lang.code;
-      opt.textContent = `${lang.code} — ${lang.name} (${lang.native_name}) · [${tierTxt} · ${modelTxt}]`;
+      opt.textContent = `${lang.name} (${lang.native_name})`;
+      opt.title = `${lang.code} · ${tierTxt} · ${modelTxt}`;
       if (lang.code === "ta-IN") {
         opt.selected = true;
       }

@@ -1255,72 +1255,6 @@ input:focus {
   align-items: end;
 }
 
-.cs-cues-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.cs-cue-row {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-  background: var(--surface);
-  display: grid;
-  grid-template-columns: 185px 1fr 1.15fr;
-  gap: 14px;
-  align-items: start;
-}
-
-.cs-cue-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.cs-cue-index {
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.cs-cue-time {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.cs-cue-source-pill,
-.cs-cue-edited-pill {
-  align-self: flex-start;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-}
-
-.cs-cue-edited-pill {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
-
-.cs-cue-orig {
-  font-size: 0.98rem;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: var(--surface-subtle);
-}
-
-.cs-cue-input {
-  min-height: 64px;
-  resize: vertical;
-}
-
 .srt-tabs {
   display: inline-flex;
   gap: 6px;
@@ -1470,7 +1404,6 @@ input:focus {
   .vl-ratings-grid,
   .vl-judgment-row,
   .cs-controls-row,
-  .cs-cue-row,
   .export-split {
     grid-template-columns: 1fr;
   }
@@ -1618,7 +1551,7 @@ input:focus {
 }
 
 /* ==========================================================================
-   Listening Room Extensions: Voice Lab (Yellow VU), Captions (Blue Cards),
+   Listening Room Extensions: Voice Lab (Yellow VU), Captions (Proof sheet),
    Evaluation Report (Printed Score Slip), Upload & Dictate (Editorial Paper)
    ========================================================================== */
 
@@ -1639,19 +1572,19 @@ body[data-scene="voice-lab"] {
 }
 
 body[data-scene="captions"] {
-  --bg: #cfdfec;
-  --paper: #cfdfec;
-  --surface: #fffdf8;
-  --surface-subtle: #e1ecf5;
-  --border: rgba(25, 25, 20, 0.2);
-  --border-strong: rgba(25, 25, 20, 0.4);
+  --bg: #f6f1e3;
+  --paper: var(--bg);
+  --surface: #fffcf3;
+  --surface-subtle: #e3edf1;
+  --border: rgba(39, 35, 29, .23);
+  --border-strong: rgba(39, 35, 29, .5);
   --text: #191914;
-  --text-muted: #2d4054;
-  --accent: #1b4994;
-  --accent-hover: #133671;
-  --accent-soft: #dfeaf6;
-  --accent-border: rgba(27, 73, 148, 0.36);
-  --vinyl-accent: #1b4994;
+  --text-muted: #51534b;
+  --accent: #191914;
+  --accent-hover: #34434a;
+  --accent-soft: #dceaf2;
+  --accent-border: #638397;
+  --vinyl-accent: #557f96;
 }
 
 body[data-scene="report"] {
@@ -1894,7 +1827,7 @@ body[data-scene="report"] .mini-sticker { background: #d0dcab; }
   clip-path: inset(0 var(--trim, 76%) 0 0);
 }
 
-/* Captions dealt script letter cards (Hindi cream + Tamil cobalt) */
+/* Captions dealt script letter cards (Hindi cream + Tamil powder blue) */
 .studio-deck .print.lang {
   width: 47%;
   aspect-ratio: 4 / 5;
@@ -1906,8 +1839,8 @@ body[data-scene="report"] .mini-sticker { background: #d0dcab; }
 }
 
 .studio-deck .print.lang.is-ta {
-  background: #234c9c;
-  color: #f7f4e2;
+  background: var(--cs-blue);
+  color: var(--ink);
   left: 48%;
   top: 17%;
   transform: rotate(9deg);
@@ -1944,27 +1877,6 @@ body[data-scene="report"] .mini-sticker { background: #d0dcab; }
   padding: 1.2cqw 2cqw;
   margin-top: 3.2cqw;
   letter-spacing: 0.04em;
-}
-
-/* Blue Editorial Caption Cards */
-body[data-scene="captions"] .cs-cue-row {
-  border-color: rgba(27, 73, 148, 0.24);
-  border-left: 4px solid #234c9c;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(19, 54, 113, 0.05);
-}
-
-body[data-scene="captions"] .cs-cue-row:focus-within {
-  border-color: #1b4994;
-  box-shadow: 0 0 0 3px rgba(27, 73, 148, 0.14);
-}
-
-body[data-scene="captions"] .cs-cue-index {
-  color: #1b4994;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 /* Evaluation Report Printed Score-Slip Aesthetics */
@@ -3342,4 +3254,336 @@ html.still .lr-deck .tone .arm {
   #view-script-review .lr-alts .answer strong {
     font-size: 1.04rem;
   }
+}
+
+/* On narrow phones, let the small record sit alongside the review title. */
+@media (max-width: 350px) {
+  #view-script-review:has(#sr-source-mode-banner.hidden) .view-title { font-size: 1.28rem; }
+  #view-script-review:has(#sr-source-mode-banner.hidden) #review-summary {
+    font-size: .84rem;
+    line-height: 1.32;
+  }
+  #view-script-review:has(#sr-source-mode-banner.hidden) .lr-review-stage { position: relative; }
+  #view-script-review:has(#sr-source-mode-banner.hidden) .lr-deck {
+    position: absolute;
+    width: 68px;
+    min-width: 0;
+    top: 5px;
+    right: 5px;
+  }
+  #view-script-review:has(#sr-source-mode-banner.hidden) :is(.lr-headline, .lr-eyebrow-row) {
+    padding-right: 79px;
+  }
+  #view-script-review:has(#sr-source-mode-banner.hidden) .review-work { gap: 6px; }
+  #view-script-review:has(#sr-source-mode-banner.hidden) .cue-preview { padding: 9px 12px; gap: 6px; }
+}
+
+/* Caption proof sheet. Keep translation-specific color and spacing inside this workspace. */
+#view-captions {
+  --cs-blue: #c8deec;
+  --cs-track: 186px minmax(0, 1fr) minmax(0, 1.12fr);
+  --cs-gap: clamp(20px, 2.35vw, 40px);
+  --cs-rule: 1px solid var(--border);
+  --cs-amber: #895314;
+  gap: 26px;
+}
+#view-captions .studio-hero {
+  grid-template-columns: minmax(0, 1fr) clamp(160px, 16vw, 220px);
+  padding-right: 4%;
+}
+#view-captions .studio-deck { width: 93%; order: 0; }
+#view-captions .studio-tag { font-size: 12px; letter-spacing: .075em; }
+#view-captions .studio-tag:before { background: #557f96; }
+#view-captions .studio-tag span { color: #677986; }
+#view-captions .studio-title {
+  font: 700 clamp(44px, 5.2vw, 76px)/.99 var(--font-display);
+  letter-spacing: -.058em;
+}
+#view-captions .studio-title span { color: #779fb3; }
+#view-captions .view-subtitle { margin: 0; font-size: 1.02rem; color: #48493f; }
+#view-captions .ts-button { gap: 10px; border-radius: 7px; padding: 12px 18px; }
+#view-captions :is(button, summary, textarea, select):focus-visible {
+  outline: 3px solid #376384;
+  outline-offset: 3px;
+}
+#view-captions :is(button, summary) { min-height: 44px; }
+#view-captions summary { align-content: center; }
+#view-captions select { min-height: 44px; font-size: 1rem; }
+#cs-target-tier { font-size: .8rem; font-weight: 500; color: var(--text-muted); }
+#view-captions #cs-approval-banner {
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: .9rem;
+}
+/* Never offer review shortcuts while the recorded cues are unavailable. */
+.cs-sheet:has(#cs-cues-list:empty) :is(.cs-proof, .cs-column-titles) { display: none; }
+.cs-proof {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 0;
+  border-block: var(--cs-rule);
+  color: var(--text);
+  line-height: 1.45;
+  font-size: .95rem;
+}
+.cs-proof svg { flex: none; color: var(--cs-amber); }
+.cs-proof strong { display: inline-block; margin-right: 12px; font-weight: 650; }
+.cs-proof strong + span { color: #525145; }
+.cs-jumps { display: flex; margin-left: auto; gap: 10px; }
+.cs-jumps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 12px;
+  background: #f6e8c8;
+  color: #70400e;
+  border: 1px solid #d8b97d;
+  border-radius: 6px;
+  font: 600 .88rem var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-jumps button:hover { background: #efdaa8; }
+.cs-jumps button span { font: 18px/1 var(--font-sans); }
+.cs-column-titles, .cs-cue-row {
+  display: grid;
+  grid-template-columns: var(--cs-track);
+  column-gap: var(--cs-gap);
+  align-items: start;
+}
+.cs-column-titles {
+  align-items: center;
+  padding-block: 21px 14px;
+  border-bottom: 1px solid var(--text);
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.cs-column-titles span { display: flex; align-items: center; gap: 10px; }
+.cs-column-titles span:first-child, .cs-mobile-label {
+  font: 600 .75rem/1.35 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .065em;
+  color: var(--text-muted);
+}
+.cs-column-titles small { font: 450 .85rem var(--font-sans); color: var(--text-muted); }
+.cs-column-titles svg { color: var(--text-muted); }
+.cs-cue-row {
+  padding-block: 20px;
+  border-bottom: var(--cs-rule);
+  scroll-margin-block: 90px;
+}
+.cs-cue-meta {
+  display: flex;
+  gap: 7px;
+  flex-direction: column;
+  align-items: flex-start;
+  font: 500 12px/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.cs-cue-index {
+  background: var(--cs-blue);
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.cs-cue-time { overflow-wrap: anywhere; }
+.cs-cue-source, .cs-cue-edited { color: var(--text-muted); font: 500 .8rem var(--font-sans); }
+.cs-cue-edited { color: #234f63; font-weight: 650; }
+.cs-original, .cs-translation { min-width: 0; }
+.cs-cue-orig { font-size: 1.19rem; line-height: 1.7; overflow-wrap: anywhere; }
+.cs-mobile-label { display: none; }
+.cs-note {
+  margin-top: 9px;
+  font-size: .855rem;
+  line-height: 1.45;
+  color: #734914;
+  padding-left: 10px;
+  border-left: 2px solid #cc8d2b;
+}
+.cs-field { display: grid; grid-template-columns: minmax(0,1fr); }
+.cs-field::after, #view-captions .cs-cue-input {
+  grid-area: 1 / 1;
+  padding: 13px 16px;
+  font: inherit;
+  font-size: 1.02rem;
+  line-height: 1.78;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+}
+.cs-field[data-mirror]::after { content: attr(data-mirror) " "; visibility: hidden; }
+#view-captions .cs-cue-input {
+  background: #e2edf3;
+  border-color: #778b95;
+  color: #192328;
+  border-radius: 6px;
+  min-height: 80px;
+  min-width: 0;
+  field-sizing: content;
+  resize: vertical;
+  scroll-margin-block: 100px;
+  transition: border-color 160ms, background-color 160ms;
+}
+#view-captions .cs-cue-input:hover { border-color: #5c7886; }
+#view-captions .cs-cue-input:focus { background: #fbfdff; border-color: #376384; }
+.cs-edit-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: .9rem;
+  color: var(--text-muted);
+}
+.cs-edit-bar:has(button:enabled) {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  color: var(--surface);
+  background: var(--ink);
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.cs-edit-bar button { background: var(--cs-blue); color: var(--ink); flex-shrink: 0; }
+.cs-edit-bar button:disabled { display: none; }
+#view-captions .cs-edit-bar button:focus-visible { outline-color: var(--surface); }
+#view-captions .export-split > * { min-width: 0; }
+#view-captions .export-split:has([data-recorded-tamil].hidden) { grid-template-columns: minmax(0, 1fr); }
+#view-captions .srt-tabs { flex-wrap: wrap; }
+#view-captions .srt-textarea { font-size: .92rem; }
+#view-captions .minimal-disclosure { overflow-wrap: anywhere; }
+@media (max-width: 1080px) {
+  #view-captions { --cs-track: 163px minmax(0, 1fr) minmax(0, 1.15fr); }
+  .cs-proof strong + span { display: block; }
+  .cs-cue-time { font-size: 11px; }
+}
+@media (max-width: 900px) {
+  #view-captions { gap: 20px; }
+  .cs-column-titles { display: none; }
+  .cs-cue-row { grid-template-columns: 1fr; gap: 13px; padding-block: 18px; }
+  .cs-cue-meta { flex-flow: row wrap; align-items: center; gap: 10px; }
+  .cs-cue-source { margin-left: auto; }
+  .cs-cue-time { font-size: .75rem; }
+  .cs-cue-orig { font-size: 1.1rem; line-height: 1.6; }
+  .cs-mobile-label { display: block; margin-bottom: 5px; font-size: .7rem; }
+  .cs-note { margin-top: 6px; }
+  .cs-field::after, #view-captions .cs-cue-input { padding: 10px 12px; font-size: 1rem; }
+}
+@media (max-width: 680px) {
+  #view-captions .studio-hero { position: relative; grid-template-columns: minmax(0, 1fr); padding: 0; }
+  #view-captions .studio-hero-copy { gap: 9px; }
+  #view-captions .studio-deck {
+    position: absolute;
+    top: -2px;
+    right: 1.5%;
+    width: clamp(66px, 18vw, 94px);
+  }
+  #view-captions .studio-tag { font-size: clamp(10px, 2.8vw, 12px); letter-spacing: .04em; gap: 7px; }
+  #view-captions .studio-tag:after { display: none; }
+  #view-captions .studio-title { max-width: 76%; font-size: clamp(30px, 9.6vw, 54px); }
+  #view-captions #caption-studio-section .studio-title { font-size: clamp(26px, 8.5vw, 48px); }
+  #view-captions .view-subtitle { margin-top: 12px; font-size: .94rem; line-height: 1.45; }
+  #view-captions .studio-actions { margin-top: 2px; }
+  #view-captions .ts-button { padding-inline: 14px; font-size: .92rem; }
+  .cs-proof { display: grid; grid-template-columns: auto 1fr; gap: 7px 10px; align-items: start; font-size: .9rem; }
+  .cs-proof svg { width: 19px; }
+  .cs-proof div:first-child { grid-column: 1 / -1; }
+  #view-captions .studio-tag { max-width: 76%; }
+  .cs-jumps { grid-column: 2; margin: 0; }
+  .cs-cue-meta { gap: 7px; }
+  .cs-cue-source { margin-left: 0; font-size: .75rem; }
+  .cs-cue-index { font-size: 13px; padding-inline: 6px; }
+  #view-captions .srt-tabs .tab-btn { padding-inline: 8px; font-size: .8rem; }
+}
+
+/* Caption motion follows the vinyl, the language pair, then the line being edited. */
+.cs-cue-row { position: relative; }
+.cs-cue-row:focus-within .cs-cue-index {
+  background: var(--ink);
+  color: var(--paper);
+}
+.cs-cue-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: #557f96;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.cs-cue-row:focus-within::before { transform: scaleX(1); }
+
+@keyframes cs-record-settle {
+  from { transform: rotate(-152deg); }
+  to { transform: rotate(0); }
+}
+@keyframes cs-deal-card {
+  from { opacity: 0; translate: var(--cs-stack) 9%; rotate: var(--cs-angle); }
+  24% { opacity: 1; }
+  72% { translate: var(--cs-lift) -3%; }
+  to { translate: 0 0; rotate: 0deg; }
+}
+@keyframes cs-unfold {
+  from { opacity: 0; translate: 0 9px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes cs-draw-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #view-captions, #caption-studio-section { animation: none; }
+  #view-captions .studio-hero-copy { animation: cs-unfold 420ms var(--m-ease-out) 145ms backwards; }
+  #view-captions :is(.mini-platter, .mini-sticker) {
+    animation: cs-record-settle 1050ms cubic-bezier(.22,.64,.26,1) 125ms backwards;
+  }
+  #view-captions .print.lang {
+    --cs-stack: 42%;
+    --cs-lift: -3%;
+    --cs-angle: 14deg;
+    animation: cs-deal-card 580ms cubic-bezier(.24,.71,.26,1) 255ms backwards;
+  }
+  #view-captions .print.lang.is-ta {
+    --cs-stack: -42%;
+    --cs-lift: 3%;
+    --cs-angle: -13deg;
+    animation-delay: 345ms;
+  }
+  .cs-proof { position: relative; border-top-color: transparent; }
+  .cs-proof::before {
+    content: "";
+    position: absolute;
+    inset: -1px 0 auto;
+    border-top: var(--cs-rule);
+    transform-origin: left;
+    animation: cs-draw-rule 510ms var(--m-ease-out) 200ms backwards;
+  }
+  .cs-column-titles, .cs-cues-list {
+    animation: cs-unfold 380ms var(--m-ease-out) 220ms backwards;
+  }
+  .cs-cue-row::before { transition: transform 180ms ease-out; }
+  .cs-cue-row:focus-within::before { transition: transform 470ms var(--m-ease-out); }
+  .cs-cue-index { transition: background-color 175ms, color 175ms; }
+  .cs-jumps button span { transition: translate 200ms var(--m-ease-out); }
+  .cs-jumps button:is(:hover, :focus-visible) span { translate: 2px 2px; }
+  .cs-edit-bar:has(button:enabled) { animation: cs-unfold 220ms var(--m-ease-out); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #view-captions .print.lang {
+    transition: translate 420ms var(--m-ease-out), rotate 420ms var(--m-ease-out);
+  }
+  html:not(.still) #view-captions .studio-deck:hover .print.lang { translate: -5% -3%; rotate: -5deg; }
+  html:not(.still) #view-captions .studio-deck:hover .print.lang.is-ta { translate: 5% -6%; rotate: 5deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #view-captions *, body[data-scene="captions"] { transition: none !important; }
+  #view-captions .ts-button:hover:enabled { transform: none; }
 }
