@@ -94,7 +94,7 @@ let activeSegmentBounds = null;
 let isProgrammaticSeek = false;
 let currentActiveView = "home";
 
-const VALID_VIEWS = new Set(["home", "upload", "script-review", "voice-lab", "captions", "report"]);
+const VALID_VIEWS = new Set(["home", "upload", "script-review", "voice-lab", "captions", "report", "dubbing"]);
 const navTabs = document.querySelectorAll(".nav-tab[data-view]");
 const appViews = document.querySelectorAll("main > .app-view[data-view]");
 const navBrandLink = document.querySelectorAll(".brand-link[data-view-target], .footer-brand[data-view-target]");
@@ -124,6 +124,7 @@ function setActiveView(viewName, options = {}) {
     stopAbPlayback();
   }
   if (target !== "upload") uploadPreview.pause();
+  const wasDubbing = currentActiveView === "dubbing";
   currentActiveView = target;
   if (target !== "home") document.body.dataset.scene = target;
   navTabs.forEach((tab) => {
@@ -134,6 +135,9 @@ function setActiveView(viewName, options = {}) {
   appViews.forEach((section) => {
     section.hidden = section.dataset.view !== target;
   });
+  if (target === "dubbing" || wasDubbing) {
+    document.getElementById("view-dubbing").dispatchEvent(new Event("studiochange"));
+  }
   if (updateHash && window.location.hash !== `#${target}`) {
     history.replaceState(null, "", `#${target}`);
   }
@@ -1306,6 +1310,9 @@ clearSessionBtn.addEventListener("click", async () => {
   nowPlayingWord.textContent = "Session cleared. Select an audio file to preview playback.";
   resetVoiceLabSessionView();
   resetCaptionStudioSessionView();
+  dubAudioInput.value = "";
+  chooseDubAudio();
+  dubOrigSrtPreview.value = "";
   setActiveView("home");
 });
 
@@ -1349,6 +1356,7 @@ function applySessionPayload(payload) {
   if (typeof secondOpinionBtn !== "undefined" && secondOpinionBtn) {
     secondOpinionBtn.classList.toggle("hidden", !payload.token_factory_enabled);
   }
+  renderDubbingState(payload.dubbing || null, payload.dubbing_enabled, payload.corrected_srt);
   renderCaptionStudioState(payload.caption_studio || null);
 }
 
@@ -2937,3 +2945,319 @@ secondOpinionBtn?.addEventListener("click", async () => {
     secondOpinionBtn.disabled = false;
   }
 });
+
+// ---------- Phase 10: Local-Only Content Studio Dubbing ----------
+const dubStatusBanner = document.getElementById("dub-status-banner");
+const dubForm = document.getElementById("dub-form");
+const dubAudioInput = document.getElementById("dub-audio-input");
+const dubDurationMeta = document.getElementById("dub-duration-meta");
+const dubSourceLang = document.getElementById("dub-source-lang");
+const dubTargetLang = document.getElementById("dub-target-lang");
+const dubVoiceId = document.getElementById("dub-voice-id");
+const dubPacePreset = document.getElementById("dub-pace-preset");
+const dubEstimateBox = document.getElementById("dub-estimate-box");
+const dubPermissionCheck = document.getElementById("dub-permission-check");
+const dubConsentCheck = document.getElementById("dub-consent-check");
+const dubRunBtn = document.getElementById("dub-run-btn");
+const dubRecoverBtn = document.getElementById("dub-recover-btn");
+const dubErrorBanner = document.getElementById("dub-error-banner");
+const dubResultPanel = document.getElementById("dub-result-panel");
+const dubAudioPlayer = document.getElementById("dub-audio-player");
+const dubOrigSrtPreview = document.getElementById("dub-orig-srt-preview");
+const dubNewSrtPreview = document.getElementById("dub-new-srt-preview");
+
+let dubbingServerEnabled = false;
+let dubInFlight = false;
+let dubPollTimer = null;
+let dubSelection = 0;
+let dubEstimateReady = false;
+let dubStatusKnown = false;
+let dubJob = null;
+let dubStatusVersion = 0;
+const dubView = document.getElementById("view-dubbing");
+const dubPart = suffix => document.getElementById("dub-" + suffix);
+const dubPrice = value => Number.isFinite(value) ? "₹" + value.toFixed(2) : "—";
+const dubBusy = () => ["starting", "in_progress"].includes(dubJob?.status);
+const dubReserved = () => Boolean(dubJob?.started || dubJob?.completed);
+
+function updateDubRunButtonState() {
+  const pairOk = dubSourceLang.value && dubTargetLang.value && dubSourceLang.value !== dubTargetLang.value;
+  const locked = dubInFlight || dubReserved();
+  const hasFile = Boolean(dubAudioInput.files?.length);
+  dubRunBtn.disabled = locked || !dubbingServerEnabled || !dubStatusKnown || !hasFile ||
+    !dubEstimateReady || !pairOk || !dubVoiceId.value || !dubPermissionCheck.checked || !dubConsentCheck.checked;
+  for (const field of [dubAudioInput, dubSourceLang, dubTargetLang, dubPacePreset, dubVoiceId]) {
+    field.disabled = locked;
+  }
+  dubPermissionCheck.disabled = locked || !dubbingServerEnabled;
+  dubConsentCheck.disabled = locked || !dubbingServerEnabled || !dubEstimateReady;
+  dubPart("route-note").textContent = dubSourceLang.value && !pairOk && !locked
+    ? "Choose a different language for the dub." : "";
+  dubPart("gate").textContent = !dubbingServerEnabled
+    ? "Preview settings locally. Dubbing is off, so no audio is sent."
+    : !dubStatusKnown ? "Waiting for the local job status."
+    : dubInFlight ? "Submitting once. Waiting for confirmation…"
+    : "Actual credit use depends on your Sarvam plan.";
+}
+
+function dubError(message = "") {
+  dubErrorBanner.classList.toggle("hidden", !message);
+  dubErrorBanner.textContent = message;
+}
+
+async function refreshDubEstimate(durationSec, selection) {
+  try {
+    const resp = await fetch("/api/dubbing/estimate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ duration_seconds: durationSec, num_target_languages: 1 }),
+    });
+    const data = await resp.json();
+    if (selection !== dubSelection) return;
+    if (!resp.ok || !Number.isFinite(data.estimated_credits_inr) || !data.billed_seconds) throw new Error();
+    dubPart("price").textContent = dubPrice(data.estimated_credits_inr);
+    dubPart("price-note").textContent = `${data.billed_seconds} s billed at ₹${data.rate_per_minute_inr}/min`;
+    dubEstimateReady = true;
+  } catch {
+    if (selection !== dubSelection) return;
+    dubPart("price-note").textContent = "Estimate unavailable. Select your clip again.";
+  }
+  updateDubRunButtonState();
+}
+
+function stopDubPolling() {
+  clearTimeout(dubPollTimer);
+  dubPollTimer = null;
+}
+
+function scheduleDubStatusPoll() {
+  stopDubPolling();
+  if (!dubView.hidden && dubBusy()) dubPollTimer = setTimeout(() => checkDubStatus(), 1500);
+}
+
+async function checkDubStatus(recover = false) {
+  const version = ++dubStatusVersion;
+  stopDubPolling();
+  dubRecoverBtn.disabled = true;
+  try {
+    // The status endpoint only reads the local coordinator. Recovery is always user-initiated.
+    const resp = recover ? await fetch("/api/dubbing/recover", { method: "POST" })
+      : await fetch("/api/dubbing/status", { cache: "no-store" });
+    const data = await resp.json();
+    if (version !== dubStatusVersion) return;
+    if (!resp.ok || !data.dubbing) throw new Error();
+    renderDubbingState(data.dubbing);
+  } catch {
+    if (version !== dubStatusVersion) return;
+    dubStatusKnown = false;
+    dubView.dataset.state = "error";
+    dubStatusBanner.textContent = "Status unavailable";
+    dubError("Cannot confirm job status. Check the existing job before continuing.");
+    dubRecoverBtn.classList.remove("hidden");
+    updateDubRunButtonState();
+  } finally {
+    if (version === dubStatusVersion) dubRecoverBtn.disabled = false;
+  }
+}
+
+function syncDubbingLabels(changed) {
+  for (const field of [dubSourceLang, dubTargetLang]) {
+    dubbingDeck.language(field, changed === field);
+  }
+  dubPart("voice-note").textContent = dubVoiceId.selectedOptions[0]?.title.split(" — ")[1] || "";
+  const degrees = { slow: -100, moderate: -50, normal: 0, fast: 100 };
+  dubView.style.setProperty("--db-pace", (degrees[dubPacePreset.value] ?? 0) + "deg");
+}
+
+function renderDubbingState(dubbing, enabledFlag, origSrtText) {
+  // The session's corrected SRT and the coordinator's independent dub SRT never share a field.
+  if (origSrtText !== undefined) {
+    dubOrigSrtPreview.value = typeof origSrtText === "string" ? origSrtText : origSrtText?.srt_text || "";
+  }
+  if (typeof enabledFlag === "boolean" && !enabledFlag) dubbingServerEnabled = false;
+  if (!dubbing) return;
+  dubJob = dubbing;
+  dubStatusKnown = true;
+  const complete = Boolean(dubbing.completed);
+  const busy = dubBusy();
+  const failed = dubReserved() && !complete && !busy;
+  const previous = dubView.dataset.state;
+  const state = complete ? "complete" : busy ? "processing" : failed ? "error" : dubbingServerEnabled ? "ready" : "off";
+  dubView.dataset.state = state;
+  dubStatusBanner.textContent = {
+    complete: "Ready for review", processing: dubbing.status === "starting" ? "Starting dub" : "Dubbing in progress",
+    error: "Job stopped", ready: "Local studio · Ready", off: "Local studio · Dubbing off",
+  }[state];
+  dubPart("settings").hidden = dubReserved();
+  dubPart("job").hidden = !busy && !failed;
+  dubResultPanel.classList.toggle("hidden", !complete);
+  dubPart("subs").hidden = !complete;
+  dubRecoverBtn.classList.toggle("hidden", !(failed && dubbing.recoverable && dubbingServerEnabled));
+  dubRecoverBtn.disabled = false;
+  dubError();
+  if (dubReserved()) {
+    for (const [field, value] of [
+      [dubSourceLang, dubbing.source_language_code], [dubTargetLang, dubbing.target_language_code],
+      [dubVoiceId, dubbing.voice_id], [dubPacePreset, dubbing.pace_preset],
+    ]) {
+      if (value) field.value = value;
+    }
+    syncDubbingLabels();
+  }
+  if (busy || failed) {
+    dubPart("job-state").textContent = busy ? (dubbing.status === "starting" ? "Starting your dub" : "Making your dub")
+      : dubbing.status === "timed_out" ? "The wait timed out" : "Dub unavailable";
+    dubPart("job-note").textContent = busy ? "Waiting for audio and subtitles. This studio accepts one job across sessions."
+      : dubbing.recoverable ? "Check the existing job for updates. No new job will be submitted."
+      : "The current job cannot be restarted. No new job was submitted.";
+  }
+  if (complete) {
+    dubPart("result-pair").textContent = [dubbing.source_language_code, dubbing.target_language_code]
+      .map(code => (code || "—").split("-")[0].toUpperCase()).join(" → ");
+    dubPart("voice-detail").textContent = [dubVoiceId.selectedOptions[0]?.text, dubPacePreset.selectedOptions[0]?.text].filter(Boolean).join(" · ");
+    dubPart("source-length").textContent = Number.isFinite(dubbing.source_duration_seconds)
+      ? dubbing.source_duration_seconds.toFixed(2) + " s" : "—";
+    dubPart("total").textContent = dubPrice(dubbing.estimated_credits_inr);
+    dubNewSrtPreview.value = dubbing.dub_srt_text || "";
+    dubbingDeck.loadOutput();
+  }
+  if (previous !== state && !dubView.hidden && dubReserved() && dubInFlight) {
+    dubPart(complete ? "result-title" : "job-state").focus({ preventScroll: true });
+  }
+  updateDubRunButtonState();
+  scheduleDubStatusPoll();
+}
+
+async function loadDubbingCatalog() {
+  try {
+    const resp = await fetch("/api/dubbing/catalog");
+    if (!resp.ok) throw new Error();
+    const cat = await resp.json();
+    for (const [field, items, selected] of [
+      [dubSourceLang, cat.source_languages, "hi-IN"], [dubTargetLang, cat.target_languages, "en-IN"],
+      [dubVoiceId, cat.preset_voices, "ishita"],
+    ]) {
+      field.replaceChildren();
+      for (const item of items) {
+        const value = item.code || item.id;
+        const label = item.label.replace(/\s*\([^)]*\)$/, "").split(" — ")[0];
+        const option = new Option(label, value, false, value === selected);
+        option.title = item.label;
+        field.add(option);
+      }
+    }
+    syncDubbingLabels();
+    dubbingServerEnabled = cat.enabled === true;
+    updateDubRunButtonState();
+    if (!dubView.hidden) await checkDubStatus();
+  } catch {
+    dubbingServerEnabled = false;
+    dubStatusBanner.textContent = "Dubbing unavailable";
+    dubError("The local voice catalog could not load. Reload this page to check again.");
+    updateDubRunButtonState();
+  }
+}
+
+function chooseDubAudio() {
+  const selection = ++dubSelection;
+  const file = dubAudioInput.files?.[0];
+  dubEstimateReady = false;
+  dubPermissionCheck.checked = dubConsentCheck.checked = false;
+  dubPart("price").textContent = "—";
+  dubPart("price-note").textContent = "₹40/min, rounded up to whole seconds";
+  dubPart("file-label").textContent = file?.name || "Choose audio";
+  dubDurationMeta.textContent = file ? "Checking duration…" : "One speaker · WAV, MP3, M4A and more";
+  if (dubStatusKnown) dubError();
+  updateDubRunButtonState();
+  if (!file) return;
+  const objUrl = URL.createObjectURL(file);
+  const probe = new Audio();
+  probe.preload = "metadata";
+  probe.onloadedmetadata = () => {
+    URL.revokeObjectURL(objUrl);
+    if (selection !== dubSelection) return;
+    const dur = probe.duration;
+    if (!Number.isFinite(dur) || dur < 1 || dur > 10) {
+      dubDurationMeta.textContent = "Choose an audio clip between 1 and 10 seconds.";
+      return;
+    }
+    dubDurationMeta.textContent = dur.toFixed(2) + " s · One speaker";
+    refreshDubEstimate(dur, selection);
+  };
+  probe.onerror = () => {
+    URL.revokeObjectURL(objUrl);
+    if (selection === dubSelection) dubDurationMeta.textContent = "Cannot read this clip. Choose another audio file.";
+  };
+  probe.src = objUrl;
+}
+
+dubAudioInput.addEventListener("change", chooseDubAudio);
+for (const field of [dubSourceLang, dubTargetLang, dubVoiceId, dubPacePreset]) {
+  field.addEventListener("change", () => {
+    syncDubbingLabels(field);
+    dubConsentCheck.checked = false;
+    updateDubRunButtonState();
+  });
+}
+dubPermissionCheck.addEventListener("change", updateDubRunButtonState);
+dubConsentCheck.addEventListener("change", updateDubRunButtonState);
+
+dubForm?.addEventListener("submit", async (evt) => {
+  evt.preventDefault();
+  if (dubInFlight || !dubRunBtn || dubRunBtn.disabled) return;
+  if (dubErrorBanner) {
+    dubErrorBanner.classList.add("hidden");
+    dubErrorBanner.textContent = "";
+  }
+  const file = dubAudioInput?.files?.[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("audio_file", file);
+  fd.append("source_language_code", dubSourceLang?.value || "hi-IN");
+  fd.append("target_language_code", dubTargetLang?.value || "en-IN");
+  fd.append("voice_id", dubVoiceId?.value || "ishita");
+  fd.append("pace_preset", dubPacePreset?.value || "normal");
+  fd.append("audio_permission_confirmed", String(Boolean(dubPermissionCheck?.checked)));
+  fd.append("consent_confirmed", String(Boolean(dubConsentCheck?.checked)));
+
+  dubInFlight = true;
+  ++dubStatusVersion;
+  dubConsentCheck.checked = false;
+  updateDubRunButtonState();
+  try {
+    const resp = await fetch("/api/dubbing/run", { method: "POST", body: fd });
+    const data = await resp.json();
+    if (!resp.ok || !data.dubbing) throw new Error();
+    renderDubbingState(data.dubbing);
+  } catch {
+    // The remote start may have succeeded before the browser lost its response.
+    // Read coordinator state, never repeat the submission or surface raw provider errors.
+    await checkDubStatus();
+    if (dubStatusKnown && !dubReserved()) {
+      dubError("Could not start the dub. Check your file and permissions. Nothing was retried.");
+    }
+  } finally {
+    dubInFlight = false;
+    updateDubRunButtonState();
+  }
+});
+
+dubRecoverBtn.addEventListener("click", () => {
+  checkDubStatus(Boolean(dubStatusKnown && dubJob?.recoverable && !dubBusy() && dubbingServerEnabled));
+});
+
+dubView.addEventListener("studiochange", () => {
+  if (dubView.hidden) {
+    stopDubPolling();
+    dubbingDeck.pause();
+  } else {
+    dubOrigSrtPreview.value = currentCorrectedSrt || "";
+    if (!dubInFlight) {
+      dubStatusKnown = false;
+      updateDubRunButtonState();
+      checkDubStatus();
+    }
+  }
+});
+updateDubRunButtonState();
+loadDubbingCatalog();

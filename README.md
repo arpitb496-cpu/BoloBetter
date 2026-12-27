@@ -52,6 +52,12 @@ Listen to the highlighted word in context, then choose **Use script** or **Keep 
 
 Run the focused checks offline with `.venv/bin/python -m pytest -q tests/test_meaning_prism_phase8.py tests/test_creator_choices.py`.
 
+## Phase 10 · Dubbing Room (Content Studio, local-only)
+
+The Dubbing Room is an optional creator workspace using Sarvam's [Content Studio Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview). Select one source and one target language, one of 15 documented preset voices, and a 1–10 second consented single-speaker audio clip. Original and dubbed SRT timings are independent; review the translation and voice delivery before publishing. The workflow is disabled by default (`BOLOBETTER_DUBBING_ENABLED=false`), has one-job reservation across sessions in the running local process, bounded status and export polling, and no automatic create/start retries. Public Vercel remains recorded-only for dubbing.
+
+**Live verification, 27 December 2026:** one 7.00-second authorized Hindi excerpt of the public Meghalaya sample was dubbed to English using Ishita (normal pace, no cloning). The same job produced a valid 7.00-second stereo WAV (44.1 kHz, 24-bit) and two SRT cues. Measured elapsed time 16.54 s; initial start response was ambiguous but status-only recovery confirmed the queued job and retrieved both exports, without a second create or start. Human listening review is required. This is one example, not a general quality benchmark. The full output, signed links, credentials and job identifier remain gitignored.
+
 ## Day 2 Creator Benchmark (Sarvam's latest TTS model)
 
 Tested three creator edge-case categories in `hi-IN` (`22,050 Hz` mono WAV) using one single-request call per case (`max_retries=0`, `90 s` timeout, zero chained STT/LLM/translation calls):

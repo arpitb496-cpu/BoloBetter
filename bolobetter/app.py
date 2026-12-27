@@ -56,6 +56,18 @@ from .doc_ai import (
     parse_pdf_script,
     validate_pdf_bytes,
 )
+from .dubbing import (
+    DubbingTimeoutError,
+    DubbingUpstreamError,
+    DubbingValidationError,
+    GlobalDubbingCoordinator,
+    create_and_start_dubbing_job,
+    estimate_dubbing_credits,
+    get_dubbing_catalog,
+    is_dubbing_enabled,
+    sanitize_dubbing_error,
+    validate_dubbing_request,
+)
 from .errors import format_safe_sarvam_error, redact_sensitive_text
 from .review import (
     ModelReviewValidationError,
@@ -383,6 +395,8 @@ def _build_session_state_payload(record: SessionData) -> Dict[str, object]:
         "voice_lab": _build_voice_lab_state_for_session(record),
         "blind_challenge": serialize_blind_challenge(record.blind_challenge),
         "caption_studio": _build_caption_studio_payload(record),
+        "dubbing_enabled": is_dubbing_enabled(),
+        "dubbing": record.dubbing_result.to_public_dict() if record.dubbing_result is not None else None,
     }
 
 
@@ -391,11 +405,13 @@ def create_app(
     client_factory: Optional[Callable[[], SarvamAI]] = None,
     session_store: Optional[SessionStore] = None,
     tts_model_provider: Optional[Callable[[], str]] = None,
+    dubbing_coordinator: Optional[GlobalDubbingCoordinator] = None,
 ) -> FastAPI:
     """Create the Phase 1-4 FastAPI app with strict session isolation."""
     app = FastAPI(title="BoloBetter AI", version="0.4.0")
     factory = client_factory if client_factory is not None else create_sarvam_client
     store = session_store if session_store is not None else SessionStore()
+    dub_coord = dubbing_coordinator if dubbing_coordinator is not None else GlobalDubbingCoordinator()
     tts_model_fn = tts_model_provider if tts_model_provider is not None else get_sarvam_tts_model
 
     @app.middleware("http")
@@ -1060,6 +1076,178 @@ def create_app(
         return JSONResponse(
             build_blind_aggregate_report(votes),
             headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/dubbing/catalog")
+    async def dubbing_catalog() -> JSONResponse:
+        return JSONResponse(get_dubbing_catalog(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/dubbing/estimate")
+    async def dubbing_estimate(payload: dict = Body(...)) -> JSONResponse:
+        try:
+            duration_raw = float(payload.get("duration_seconds", 0))
+            num_targets = int(payload.get("num_target_languages", 1))
+            est = estimate_dubbing_credits(duration_raw, num_target_languages=num_targets)
+        except (TypeError, ValueError, DubbingValidationError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return JSONResponse(est, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/dubbing/run")
+    async def dubbing_run(
+        request: Request,
+        audio_file: Optional[UploadFile] = File(None),
+        source_language_code: str = Form("hi-IN"),
+        target_language_code: str = Form("en-IN"),
+        voice_id: str = Form("ishita"),
+        pace_preset: str = Form("normal"),
+        audio_permission_confirmed: bool = Form(False),
+        consent_confirmed: bool = Form(False),
+    ) -> JSONResponse:
+        if not is_dubbing_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail="Content Studio Dubbing is disabled by default (set BOLOBETTER_DUBBING_ENABLED=true locally).",
+            )
+        if not dub_coord.try_reserve():
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "One authorized dubbing job limit reached across sessions; never create/start a second job. "
+                    "Use status-only recovery for the existing job."
+                ),
+            )
+
+        sid = request.cookies.get(SESSION_COOKIE_NAME)
+        record = store.get_or_create(sid)
+        try:
+            if audio_file is not None:
+                raw_bytes = await audio_file.read()
+                try:
+                    validated = validate_audio_bytes(
+                        raw_bytes,
+                        filename=audio_file.filename,
+                        content_type=audio_file.content_type,
+                    )
+                except AudioValidationError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                use_bytes = raw_bytes
+                use_ct = validated.content_type
+                use_duration = validated.duration_seconds
+            elif record.audio_bytes is not None and record.analysis is not None:
+                use_bytes = record.audio_bytes
+                use_ct = record.audio_content_type or "audio/wav"
+                use_duration = record.analysis.duration_seconds
+            else:
+                raise HTTPException(status_code=400, detail="Upload an audio clip (1–10 s) before starting dubbing.")
+
+            # Validate bounds/permissions BEFORE calling upstream create()
+            validate_dubbing_request(
+                duration_seconds=use_duration,
+                source_language_code=source_language_code,
+                target_language_code=target_language_code,
+                voice_id=voice_id,
+                pace_preset=pace_preset,
+                audio_permission_confirmed=audio_permission_confirmed,
+                consent_confirmed=consent_confirmed,
+            )
+        except HTTPException:
+            dub_coord.release_on_local_validation_error()
+            raise
+        except DubbingValidationError as exc:
+            dub_coord.release_on_local_validation_error()
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        try:
+            client = factory()
+            create_and_start_dubbing_job(
+                audio_bytes=use_bytes,
+                content_type=use_ct,
+                duration_seconds=use_duration,
+                source_language_code=source_language_code,
+                target_language_code=target_language_code,
+                voice_id=voice_id,
+                pace_preset=pace_preset,
+                audio_permission_confirmed=audio_permission_confirmed,
+                consent_confirmed=consent_confirmed,
+                client=client,
+                on_job_created=dub_coord.set_handle,
+            )
+            dub_coord.start_background_poll(client)
+        except ApiError as exc:
+            msg = format_safe_sarvam_error(exc)
+            dub_coord.mark_failed("failed", msg)
+            status = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+            raise HTTPException(status_code=status, detail=msg) from exc
+        except DubbingUpstreamError as exc:
+            dub_coord.mark_failed("failed", str(exc))
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except Exception as exc:
+            msg = sanitize_dubbing_error(f"Dubbing failed: {type(exc).__name__}")
+            dub_coord.mark_failed("failed", msg)
+            raise HTTPException(status_code=502, detail=msg) from exc
+
+        response = JSONResponse(
+            {"dubbing": dub_coord.to_public_status_dict()},
+            status_code=202,
+            headers={"Cache-Control": "no-store"},
+        )
+        if not sid or sid != record.session_id:
+            response.set_cookie(
+                SESSION_COOKIE_NAME,
+                record.session_id,
+                httponly=True,
+                samesite="lax",
+            )
+        return response
+
+    @app.get("/api/dubbing/status")
+    async def dubbing_status() -> JSONResponse:
+        return JSONResponse(
+            {"dubbing": dub_coord.to_public_status_dict()},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/dubbing/recover")
+    async def dubbing_recover() -> JSONResponse:
+        if not is_dubbing_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail="Content Studio Dubbing is disabled by default (set BOLOBETTER_DUBBING_ENABLED=true locally).",
+            )
+        try:
+            client = factory()
+            status_payload = dub_coord.recover_status_only(client)
+        except DubbingValidationError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return JSONResponse(
+            {"dubbing": status_payload},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/dubbing/audio")
+    async def dubbing_audio(request: Request) -> Response:
+        res = dub_coord.get_completed_result()
+        if res is None:
+            raise HTTPException(status_code=404, detail="No dubbed audio available yet.")
+        return _build_ranged_audio_response(
+            request,
+            res.dub_audio_bytes,
+            res.dub_audio_content_type,
+        )
+
+    @app.get("/api/dubbing/srt")
+    async def dubbing_srt() -> Response:
+        res = dub_coord.get_completed_result()
+        if res is None:
+            raise HTTPException(status_code=404, detail="No dubbed SRT available yet.")
+        tgt = res.target_language_code.lower()
+        return Response(
+            content=res.dub_srt_text.encode("utf-8"),
+            media_type="application/x-subrip; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="bolobetter-dub-{tgt}.srt"',
+                "Cache-Control": "no-store",
+            },
         )
 
     @app.get("/api/caption-studio/languages")
