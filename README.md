@@ -118,6 +118,7 @@ Deterministic checks distinguish harmless spelling/number formatting from critic
 
 | Evaluation | Measured observation | Boundary |
 | --- | --- | --- |
+| [Dec 28 protected Preview trial](docs/evaluation.md#dec-28-protected-preview-trial) | One live **4.45 s** Hindi → Tamil test produced two SRT files with identical cue timing. | Trial now **off**. The public app uses recorded examples and manual editing. |
 | Meghalaya Saaras transcript | **72/73** normalized words matched; **1.37% WER**; **25.896 s** audio | The spelling difference नदियाँ / नदियां is not a proven pronunciation error. |
 | Sarvam 105B | Orthographic variant, **0.95** classification confidence | Confidence describes the classification only. |
 | Voice Lab | Both original and synthesized readings: **1.37% WER** | One unblinded human listener; no general model ranking. |

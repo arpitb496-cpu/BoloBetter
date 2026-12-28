@@ -17,6 +17,19 @@ For A, 72 of 73 reference words matched after normalization. At 5.314–5.712 s 
 
 The [recorded Tamil run](../public/fixtures/meghalaya_tamil_sentence_demo.json) kept all six group boundaries but added an unsupported “fastest in India” claim in group 2 and shifted guiding roots across a river to planting rubber trees in group 3. Report meaning and timing separately. A bilingual reviewer must check all six before publication.
 
+## Dec 28 protected Preview trial
+
+In one authorized live test, Saaras v4 transcribed the first sentence of the Meghalaya recording from a 4.45 s WAV clip. The owner downloaded the Hindi and Tamil SRT files and independently verified the same cue timing in both exports.
+
+| Subtitle | Text | SRT timing |
+| --- | --- | --- |
+| Hindi transcript | सोचो, एक ऐसा पुल जो बनाया नहीं गया, बल्कि उगाया गया। | `00:00:00,072 --> 00:00:04,222` |
+| Tamil machine draft | கட்டப்பட்டிராத, ஆனால் வளர்ந்த ஒரு பாலத்தைக் கற்பனை செய்து பாருங்கள். | `00:00:00,072 --> 00:00:04,222` |
+
+The ledger confirmed one transcription reservation and one translation reservation, with no retries. The observed balance fell by **0.14 existing credits** with **₹0 cash spent**. The shared timing lets an editor compare both lines against the same audio. A bilingual reviewer still needs to listen and check the meaning.
+
+**Trial closed.** The grant was consumed and expired. The temporary key was revoked, temporary credentials were removed and both Preview flags were switched off. After the redeployment was ready at 14:59 IST, a fresh page showed the trial off with input disabled. The public six-cue Tamil demo remains a separate recorded example.
+
 ## Same error rate, different stakes
 
 | Comparison against the same saved words | Flagged difference | What a reviewer needs to decide |
