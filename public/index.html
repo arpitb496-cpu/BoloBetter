@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/guide.css" />
   <link rel="stylesheet" href="/collection.css" />
+  <link rel="stylesheet" href="/creator.css" />
 </head>
 <body data-scene="home">
   <div class="texture" aria-hidden="true"></div>
@@ -35,6 +36,86 @@
       <button type="button" data-track="collection">← All demos</button>
       <button type="button" id="track-next" data-track="captions">Tamil captions →</button>
     </nav>
+    <section id="view-create" class="app-view" hidden translate="no" data-view="create" aria-labelledby="make-title">
+      <div class="make-heading">
+        <div>
+          <div class="tag">On this device</div>
+          <h1 id="make-title" tabindex="-1">Check my captions<span>.</span></h1>
+          <p id="make-intro">Listen to your recording and edit subtitles by hand. Bring an SRT or start with your script.</p>
+        </div>
+        <button type="button" id="make-clear" class="make-link">Clear session</button>
+      </div>
+      <div class="make-grid">
+        <div class="make-left">
+          <div id="make-tape" aria-hidden="true"></div>
+          <label class="make-pick" id="make-picker">
+            <span><strong>Choose audio</strong> <span aria-hidden="true">↗</span></span>
+            <small>WAV or MP3 · 10 min · 25 MiB max</small>
+            <input type="file" id="make-audio" accept=".wav,.mp3,audio/mpeg,audio/wav" aria-label="Choose your WAV or MP3 recording">
+          </label>
+          <div id="make-player" hidden>
+            <div class="make-meta"><b id="make-file"></b><span id="make-duration"></span></div>
+            <audio id="make-sound" preload="metadata" controls controlslist="nodownload noremoteplayback" disableremoteplayback aria-label="Your recording"></audio>
+            <button type="button" id="make-change" class="make-link">Replace audio</button>
+          </div>
+          <p class="make-note">Use audio you have permission to edit. Files stay in this tab. Clear or reload to discard them.</p>
+        </div>
+        <div id="make-setup">
+          <label class="make-label" for="make-script">Intended script</label>
+          <textarea id="make-script" rows="4" maxlength="24000" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Paste what you planned to say…"></textarea>
+          <div class="make-meta"><b>Existing captions</b><small>Optional</small></div>
+          <label class="make-pick make-srt" id="make-srt-picker">
+            <strong>Choose an SRT file <span aria-hidden="true">↗</span></strong><small>UTF-8 · 64 KiB</small>
+            <input type="file" id="make-srt" accept=".srt" aria-label="Choose existing SRT subtitles">
+          </label>
+          <div class="make-meta" id="make-srt-info" hidden><b id="make-srt-file"></b><button id="make-remove" type="button" class="make-link">Remove</button></div>
+          <label for="make-copy" class="make-or">Or paste your transcript or SRT</label>
+          <textarea id="make-copy" rows="3" maxlength="65536" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="One line per caption…"></textarea>
+          <p id="make-help" class="make-note">SRT keeps your timing. Plain text gets rough, evenly spaced timings to adjust by ear. No automatic transcription.</p>
+          <button type="button" class="make-primary" id="make-start">Review captions <span aria-hidden="true">→</span></button>
+          <details><summary>Formats &amp; limits</summary><p>Use a browser-supported WAV or MP3 from 0.1 seconds to 10 minutes. Add a script, captions or both. Each text track can have up to 24,000 characters and 1,800 words. Use up to 300 non-overlapping cues of 800 characters each. Plain text only. Long transcript lines wrap into shorter cues. Matching uses spaces, case and punctuation. Check suggested cue boundaries by ear.</p></details>
+        </div>
+        <div id="make-editor" hidden>
+          <div class="make-nav">
+            <button type="button" id="make-prev" aria-label="Previous cue">←</button>
+            <select id="make-list" aria-label="Choose cue"></select>
+            <button type="button" id="make-next" aria-label="Next cue">→</button>
+            <button type="button" id="make-play">▶ Play cue</button>
+          </div>
+          <p id="make-summary" role="status"></p>
+          <div id="make-pair">
+            <div class="make-compare"><div><small>Script</small><p id="make-reference" dir="auto"></p></div><div><small>Original captions</small><p id="make-original" dir="auto"></p></div></div>
+            <button type="button" class="make-link" id="make-use">Use script wording</button>
+            <button type="button" class="make-link" id="make-mismatch">Next difference →</button>
+          </div>
+          <div class="make-meta"><label class="make-label" for="make-text">Your subtitle</label><button type="button" id="make-restore" class="make-link">Restore cue</button></div>
+          <textarea id="make-text" rows="2" maxlength="800" autocomplete="off" autocorrect="off" spellcheck="false" dir="auto"></textarea>
+          <div class="make-times">
+            <div><label for="make-in">Start</label><input type="text" id="make-in" maxlength="12" autocomplete="off" spellcheck="false"><button type="button" id="make-in-now" class="make-link" aria-label="Set start to playhead">Set to playhead</button></div>
+            <div><label for="make-out">End</label><input type="text" id="make-out" maxlength="12" autocomplete="off" spellcheck="false"><button type="button" id="make-out-now" class="make-link" aria-label="Set end to playhead">Set to playhead</button></div>
+          </div>
+          <p id="make-timing" class="make-note"></p>
+          <div class="make-buttons">
+            <button type="button" id="make-download" class="make-primary">Download SRT ↓</button>
+            <button type="button" id="make-report" class="make-link">Save review summary</button>
+          </div>
+          <button type="button" id="make-back" class="make-link">← Edit source text</button>
+        </div>
+      </div>
+      <p id="make-error" role="alert" tabindex="-1"></p>
+      <p id="make-status" role="status"></p>
+      <nav id="make-finish" aria-label="After export" hidden>
+        <button type="button" id="make-continue">Keep editing</button>
+        <button type="button" id="make-new">Start another clip</button>
+        <button type="button" data-track="home">Listening Room →</button>
+      </nav>
+      <div class="make-end">
+        <span>Edit in any language. Your files and text stay separate from the invite-only speech check.</span>
+        <button type="button" id="make-gate" class="make-link">Automatic check · Gated ↗</button>
+      </div>
+    </section>
+
+
     <section id="view-collection" class="app-view" data-view="collection" hidden aria-labelledby="shelf-title">
       <div class="shelf-layout">
         <figure class="sleeve">
@@ -95,7 +176,7 @@
         </details>
         <details>
           <summary>What’s gated or experimental?</summary>
-          <p>Custom uploads are gated and disabled by default. This collection uses saved results and the original audio. Use the local studio for your own recordings.</p>
+          <p>This collection uses saved results and the original audio. Edit your own captions in this browser. Server uploads are gated and disabled by default.</p>
           <p>Prism, Voice Agents and Cowork (Managed Agents) are experimental, off by default and unverified end to end. No live coaching or release checklist is demonstrated here.</p>
         </details>
       </section>
@@ -106,15 +187,15 @@
       <div id="body">
         <section id="paper" tabindex="-1" aria-label="Current view">
           <div id="start-screen" class="stage-wrap">
-            <div class="tag">Hindi + Hinglish · Recorded demo</div>
+            <div class="tag">Hindi + Hinglish · Caption studio</div>
             <h1 id="hero-title" aria-label="Catch the wrong word.">Catch the wrong word.</h1>
-            <p class="lead">Check your voiceover against your script. Fix captions before you publish.</p>
+            <p class="lead">Listen to your voiceover, compare captions with your script and fix them before you publish.</p>
             <div class="start-actions">
-              <button id="try-demo-btn" type="button" class="cta primary"><span class="play" aria-hidden="true"></span>Try recorded demo</button>
-              <button type="button" id="browse-demos" data-track="collection" class="cta">Browse demos <span aria-hidden="true" class="arrow">↗</span></button>
+              <button type="button" id="own-clip" class="cta primary">Check my own audio <span aria-hidden="true" class="arrow">→</span></button>
+              <button id="try-demo-btn" type="button" class="cta"><span class="play" aria-hidden="true"></span>Try recorded demo</button>
             </div>
-            <span class="footnote">We changed one word in the script.</span>
-            <div class="shelf-access"><button type="button" id="own-clip">Check my own audio</button><span>Gated · Disabled by default</span></div>
+            <span class="footnote">Edit in your browser · No upload needed</span>
+            <div class="shelf-access"><button type="button" id="browse-demos" data-track="collection">Browse demos ↗</button></div>
           </div>
           <div id="tour" class="stage-wrap" hidden>
             <div id="tour-tag" class="tag">01 / Listen</div>
@@ -942,6 +1023,7 @@
         <div class="pc-foot">
           <div>
             <strong>Want to check your own audio?</strong>
+            <button type="button" data-track="create" class="pc-link-btn">Edit captions in this browser →</button>
             <span id="pc-availability-banner" role="status">Public custom audio testing is disabled by default on this deployment. Try the recorded demo or run BoloBetter locally with your own credentials.</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
@@ -974,7 +1056,7 @@
     <a href="#view-home" class="footer-brand" data-view-target="home" aria-label="BoloBetter Home">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4266.7 679.2" aria-hidden="true"><path fill="currentColor" d="M0 666.7L0 16.7L255 16.7Q376.7 16.7 430.8 60.8Q485 105 485 180Q485 228.3 461.7 258.3Q438.3 288.3 390.8 302.5L390.8 322.5Q454.2 336.7 487.1 372.5Q520 408.3 520 476.7Q520 562.5 463.8 614.6Q407.5 666.7 278.3 666.7L0 666.7ZM133.3 566.7L260 566.7Q323.3 566.7 351.7 541.3Q380 515.8 380 471.7Q380 422.5 348.3 399.6Q316.7 376.7 260 376.7L133.3 376.7L133.3 566.7ZM133.3 278.3L245 278.3Q292.5 278.3 320.4 258.8Q348.3 239.2 348.3 197.5Q348.3 116.7 245 116.7L133.3 116.7L133.3 278.3ZM790 679.2Q665.8 679.2 604.6 607.9Q543.3 536.7 543.3 416.7Q543.3 296.7 604.6 225.4Q665.8 154.2 790 154.2Q914.2 154.2 975.4 225.4Q1036.7 296.7 1036.7 416.7Q1036.7 536.7 975.4 607.9Q914.2 679.2 790 679.2ZM790 589.2Q845 589.2 870.8 545.8Q896.7 502.5 896.7 415.8Q896.7 330 870.8 287.1Q845 244.2 790 244.2Q735 244.2 709.2 287.1Q683.3 330 683.3 415.8Q683.3 502.5 709.2 545.8Q735 589.2 790 589.2ZM1137.5 666.7Q1114.2 640 1104.6 606.3Q1095 572.5 1095 517.5L1095 0L1230 0L1230 503.3Q1230 566.7 1244.2 602.1Q1258.3 637.5 1281.7 661.7L1281.7 666.7L1137.5 666.7ZM1541.7 679.2Q1417.5 679.2 1356.3 607.9Q1295 536.7 1295 416.7Q1295 296.7 1356.3 225.4Q1417.5 154.2 1541.7 154.2Q1665.8 154.2 1727.1 225.4Q1788.3 296.7 1788.3 416.7Q1788.3 536.7 1727.1 607.9Q1665.8 679.2 1541.7 679.2ZM1541.7 589.2Q1596.7 589.2 1622.5 545.8Q1648.3 502.5 1648.3 415.8Q1648.3 330 1622.5 287.1Q1596.7 244.2 1541.7 244.2Q1486.7 244.2 1460.8 287.1Q1435 330 1435 415.8Q1435 502.5 1460.8 545.8Q1486.7 589.2 1541.7 589.2ZM1788.3 666.7L1788.3 16.7L2043.3 16.7Q2165 16.7 2219.2 60.8Q2273.3 105 2273.3 180Q2273.3 228.3 2250 258.3Q2226.7 288.3 2179.2 302.5L2179.2 322.5Q2242.5 336.7 2275.4 372.5Q2308.3 408.3 2308.3 476.7Q2308.3 562.5 2252.1 614.6Q2195.8 666.7 2066.7 666.7L1788.3 666.7ZM1921.7 566.7L2048.3 566.7Q2111.7 566.7 2140 541.3Q2168.3 515.8 2168.3 471.7Q2168.3 422.5 2136.7 399.6Q2105 376.7 2048.3 376.7L1921.7 376.7L1921.7 566.7ZM1921.7 278.3L2033.3 278.3Q2080.8 278.3 2108.8 258.8Q2136.7 239.2 2136.7 197.5Q2136.7 116.7 2033.3 116.7L1921.7 116.7L1921.7 278.3ZM2574.2 679.2Q2455.8 679.2 2393.8 608.3Q2331.7 537.5 2331.7 415.8Q2331.7 334.2 2359.6 275.8Q2387.5 217.5 2441.3 185.8Q2495 154.2 2572.5 154.2Q2684.2 154.2 2743.8 221.7Q2803.3 289.2 2803.3 420L2803.3 448.3L2463.3 448.3Q2467.5 511.7 2496.3 547.9Q2525 584.2 2574.2 584.2Q2613.3 584.2 2637.1 560.8Q2660.8 537.5 2668.3 506.7L2796.7 506.7Q2789.2 552.5 2763.3 591.7Q2737.5 630.8 2690.8 655Q2644.2 679.2 2574.2 679.2ZM2463.3 363.3L2671.7 363.3Q2668.3 306.7 2643.3 275.4Q2618.3 244.2 2571.7 244.2Q2525.8 244.2 2497.9 273.8Q2470 303.3 2463.3 363.3ZM2933.3 666.7Q2914.2 644.2 2902.9 612.5Q2891.7 580.8 2891.7 517.5L2891.7 261.7L2823.3 261.7L2823.3 166.7L2893.3 166.7L2893.3 41.7L3025.8 41.7L3025.8 166.7L3106.7 166.7L3106.7 261.7L3025.8 261.7L3025.8 503.3Q3025.8 569.2 3040.8 604.2Q3055.8 639.2 3076.7 661.7L3076.7 666.7L2933.3 666.7ZM3236.7 666.7Q3217.5 644.2 3206.3 612.5Q3195 580.8 3195 517.5L3195 261.7L3126.7 261.7L3126.7 166.7L3196.7 166.7L3196.7 41.7L3329.2 41.7L3329.2 166.7L3410 166.7L3410 261.7L3329.2 261.7L3329.2 503.3Q3329.2 569.2 3344.2 604.2Q3359.2 639.2 3380 661.7L3380 666.7L3236.7 666.7ZM3675.8 679.2Q3557.5 679.2 3495.4 608.3Q3433.3 537.5 3433.3 415.8Q3433.3 334.2 3461.3 275.8Q3489.2 217.5 3542.9 185.8Q3596.7 154.2 3674.2 154.2Q3785.8 154.2 3845.4 221.7Q3905 289.2 3905 420L3905 448.3L3565 448.3Q3569.2 511.7 3597.9 547.9Q3626.7 584.2 3675.8 584.2Q3715 584.2 3738.8 560.8Q3762.5 537.5 3770 506.7L3898.3 506.7Q3890.8 552.5 3865 591.7Q3839.2 630.8 3792.5 655Q3745.8 679.2 3675.8 679.2ZM3565 363.3L3773.3 363.3Q3770 306.7 3745 275.4Q3720 244.2 3673.3 244.2Q3627.5 244.2 3599.6 273.8Q3571.7 303.3 3565 363.3ZM3960 666.7L3960 166.7L4083.3 166.7L4083.3 258.3L4103.3 258.3Q4108.3 233.3 4122.1 211.3Q4135.8 189.2 4164.2 175.4Q4192.5 161.7 4240 161.7L4266.7 161.7L4266.7 283.3L4230 283.3Q4159.2 283.3 4127.1 319.2Q4095 355 4095 426.7L4095 666.7L3960 666.7Z"/></svg>
     </a>
-    <span>Recorded static showcase · SIL OFL Familjen Grotesk &amp; Instrument Sans</span>
+    <span>Listening Room · SIL OFL Familjen Grotesk &amp; Instrument Sans</span>
   </footer>
 
   <dialog id="toolbox-drawer" aria-label="Studio menu">
@@ -988,7 +1070,8 @@
       <button type="button" class="nav-tab" data-view="captions" style="--order: 2"><small>03</small><strong>Subtitle editor &amp; translation</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="voice-lab" style="--order: 3"><small>04</small><strong>Voice quality lab</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="report" style="--order: 4"><small>05</small><strong>Evaluation report</strong><i aria-hidden="true">→</i></button>
-      <button type="button" class="nav-tab" data-view="public-custom" style="--order: 5"><small>06</small><strong>Check my own audio</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="create" style="--order: 5"><small>06</small><strong>Check my own audio</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="public-custom" style="--order: 6"><small>07</small><strong>Automatic check · Gated</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
       <button type="button" class="nav-tab shelf-menu" data-view="collection">Browse recorded demos ↗</button>
@@ -1001,6 +1084,8 @@
   <script src="/review.js"></script>
   <script src="/guide.js"></script>
   <script src="/caption-row.js"></script>
+  <script src="/caption-tools.js"></script>
+  <script src="/creator.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

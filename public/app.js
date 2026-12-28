@@ -1,4 +1,4 @@
-/* Public interactive demo running 100% in the browser on static fixtures and static audio. */
+/* Browser editor and recorded examples. Only the separate invited check uses the server. */
 
 const STORAGE_KEY = "bolobetter_public_demo_v1";
 const HINDI_DEMO_URL = "/fixtures/meghalaya_recorded_demo.json";
@@ -11,7 +11,7 @@ const CUSTOM_MAX_SCRIPT_CHARS = 2000;
 
 const SENTENCE_END_CHARS = new Set([".", "।", "॥", "?", "!"]);
 const TRAILING_PUNCT_CHARS = new Set([",", ".", "।", "॥", "?", "!", ";", ":"]);
-const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom", "collection"]);
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom", "collection", "create"]);
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -298,7 +298,10 @@ function setActiveView(viewName, options = {}) {
   const next = options.fromShelf && nextTracks.get(target);
   trackBar.hidden = !next;
   if (next) [trackNext.dataset.track, trackNext.textContent] = next;
+  const leavingEditor = currentActiveView === "create" && target !== "create";
   currentActiveView = target;
+  creator.show(target === "create");
+  if (leavingEditor) renderPcAvailability();
   if (target !== "home") document.body.dataset.scene = target;
 
   navTabs.forEach((tab) => {
@@ -1472,6 +1475,7 @@ function showPcError(message) {
 }
 
 function setCassettePlaying(isPlaying) {
+  if (currentActiveView === "create") return;
   const svg = document.querySelector("#pc-cassette-model .bb-cassette");
   if (svg) {
     svg.dataset.playing = isPlaying ? "true" : "false";
@@ -1487,6 +1491,7 @@ function isCreatorModeEnabled() {
 }
 
 function updateCassetteTrackLabel() {
+  if (currentActiveView === "create") return;
   if (!bbTrackName) return;
   if (!isCreatorModeEnabled()) {
     bbTrackName.textContent = "Meghalaya";
@@ -1578,6 +1583,7 @@ function clearPcError() {
 }
 
 function renderPcAvailability() {
+  if (currentActiveView === "create") return;
   const creatorEnabled = isCreatorModeEnabled();
   if (pcCreatorPanel) pcCreatorPanel.hidden = !creatorEnabled;
   if (pcPublicFallback) pcPublicFallback.hidden = creatorEnabled;
@@ -1664,9 +1670,7 @@ async function loadPublicCustomPolicy({ force = false } = {}) {
   }
 }
 
-ownClipBtn?.addEventListener("click", () => {
-  setActiveView("public-custom");
-});
+ownClipBtn?.addEventListener("click", () => openTrack("create"));
 
 pcTryRecordedBtn?.addEventListener("click", () => {
   setActiveView("home");
@@ -2034,6 +2038,13 @@ async function initPublicDemo() {
 window.addEventListener("pagehide", () => {
   if (customState?.objectUrl) URL.revokeObjectURL(customState.objectUrl);
   if (pcPreviewUrl) URL.revokeObjectURL(pcPreviewUrl);
+});
+
+// The two workspaces share the cassette artwork only. No source files or text cross over.
+const creator = createCaptionStudio({
+  tape: pcCassetteModel,
+  trackName: bbTrackName,
+  onGate: () => setActiveView("public-custom"),
 });
 
 const guide = createGuide({

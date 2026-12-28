@@ -10,13 +10,25 @@ A Hindi and Hinglish voiceover quality and subtitle studio for Indian creators.
 
 Built solo by **Arpit Bhardwaj** · [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · Beta Testers track
 
-**Recorded workflows** · Desktop and mobile · Human review before publishing
+**Browser caption editor and recorded workflows** · Desktop and mobile · Human review before publishing
 
 </div>
 
 [![BoloBetter Listening Room — Catch the wrong word](docs/bolobetter-ui.png)](https://bolobetter-omega.vercel.app/)
 
 A word can change a whole story. Automated transcripts and translations can look correct while changing a number, a date, a negation or the meaning of a sentence. BoloBetter connects the written script to the actual sound so a creator can hear a flagged word, make a choice and export subtitles with verified timing.
+
+## Check your own captions in this branch
+
+Serve the static app with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [Check my own audio](http://127.0.0.1:8080/#create). This is the browser editor. The hosted build may differ until release.
+
+1. Choose a permissioned WAV or MP3 (0.1 seconds to 10 minutes, up to 25 MiB). Paste your script, import a UTF-8 SRT up to 64 KiB, paste a transcript, or supply both script and captions.
+2. **Review captions** compares the supplied texts. Listen to each cue, use the script wording, keep the original or edit freely in any language. Change times by hand or set them from the playhead.
+3. Download subtitles or save a JSON summary with counts and duration. **Clear session** or reload to discard the tab’s work. Save edits before leaving. Downloads remain on your device.
+
+**Timing and limits.** Imported SRT times retain millisecond precision unless edited. Plain text gets evenly spaced draft times, with long lines split at word boundaries. Adjust them by ear. The editor rejects out-of-order, overlapping, empty and out-of-range cues. Each track can contain 24,000 characters and 1,800 words, with up to 300 captions of 800 characters each. Use plain text without markup.
+
+**Privacy and interpretation.** The editor uses a local media URL and holds work in memory. It sends no files or text and makes no speech, translation or generation calls. Highlights compare whitespace-separated words after Unicode normalization, including differences in case and punctuation. Suggested boundaries can be wrong, especially with repeated words or scripts without spaces. Listen to confirm. The separate gated speech check receives no editor inputs.
 
 ## 01 — Try it in 30 seconds
 
@@ -151,16 +163,17 @@ Leave both flags off. See [Control Room verification and setup notes](docs/contr
 ```bash
 .venv/bin/python -m pytest -q
 .venv/bin/python -m tests.browser_review
+.venv/bin/python -m tests.browser_creator
 ```
 
-The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.
+The creator checks use generated test tones and synthetic captions, with MP3 coverage when FFmpeg or imageio-ffmpeg is installed. The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.
 
 ### Project map
 
 | Path | Purpose |
 | --- | --- |
 | [bolobetter/](bolobetter/) | FastAPI local backend, alignment, model adapters, session guards and studio UI |
-| [public/](public/) | Recorded browser demo, public audio, fixtures and static assets |
+| [public/](public/) | Browser caption editor, recorded demos, public audio, fixtures and static assets |
 | [api/](api/) | Separate default-off invited test endpoint, not the local app |
 | [tests/](tests/) | Deterministic, fixture-based and mocked-provider regression tests |
 | [docs/evaluation.md](docs/evaluation.md) | Detailed evaluation evidence and listening-study protocol |

@@ -63,6 +63,13 @@ def test_public_demo_assets_zero_secrets_and_zero_live_endpoints():
     html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
     js = (PUBLIC_DIR / "app.js").read_text(encoding="utf-8")
     js += "\n" + (PUBLIC_DIR / "caption-row.js").read_text(encoding="utf-8")
+    for script in ("creator.js", "caption-tools.js"):
+        editor = (PUBLIC_DIR / script).read_text(encoding="utf-8")
+        for forbidden in ("fetch(", "/api/", "XMLHttpRequest", "WebSocket", "sendBeacon", "localStorage",
+                          "sessionStorage", "indexedDB", "innerHTML", "FormData", "serviceWorker"):
+            assert forbidden not in editor
+        assert f'src="/{script}"' in html
+        js += "\n" + editor
     review = (PUBLIC_DIR / "review.js").read_text(encoding="utf-8")
     guide = (PUBLIC_DIR / "guide.js").read_text(encoding="utf-8")
     example = (PUBLIC_DIR / "fixtures/meghalaya_contrast.json").read_text(encoding="utf-8")
@@ -143,8 +150,14 @@ def test_review_renderer_is_offline_and_in_sync():
     assert "fetch(" not in review and "innerHTML" not in review
     assert (PUBLIC_DIR / "styles.css").read_bytes() == (REPO_ROOT / "bolobetter/static/styles.css").read_bytes()
     html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
-    # Only the gated custom audio upload input exists publicly (no PDF import or Dictate).
-    assert html.count('type="file"') == 1
+    # Only the access-controlled server form can upload. Two other file pickers stay local.
+    studio = html.split('id="view-create"', 1)[1].split("</section>", 1)[0]
+    assert html.count('type="file"') == 3
+    assert studio.count('type="file"') == 2
+    assert '<form' not in studio and ' name=' not in studio
+    for picker in ("make-audio", "make-srt"):
+        assert f'id="{picker}"' in studio
+    assert 'id="pc-audio-input"' not in studio
     assert 'id="pc-audio-input"' in html
     assert 'id="pdf-input"' not in html
     assert 'id="dictate-audio-input"' not in html
