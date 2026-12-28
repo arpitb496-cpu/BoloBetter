@@ -30,6 +30,22 @@ The ledger confirmed one transcription reservation and one translation reservati
 
 **Trial closed.** The grant was consumed and expired. The temporary key was revoked, temporary credentials were removed and both Preview flags were switched off. After the redeployment was ready at 14:59 IST, a fresh page showed the trial off with input disabled. The public six-cue Tamil demo remains a separate recorded example.
 
+## Dec 28 Indus Cowork UI checklist
+
+One authorized, private Indus Cowork chat used public-safe BoloBetter review facts only, without audio, scripts, files, connectors, search or external actions requested. Cowork returned a five-item advisory release checklist. It correctly distinguished the Hindi spelling variant from a confirmed pronunciation mistake, identified the controlled fast/slow change and previously observed Tamil meaning changes for human review, and recognized verification of the browser-local caption editor.
+
+**Observed mistake:** Cowork labeled the protected Hindi-to-Tamil trial “Not tested” because it is now disabled, despite being given the completed prior test evidence. Human correction: the protected trial was tested successfully once and subsequently closed; its disabled status is not evidence that it was untested. The checklist is advisory and must be checked against the actual evidence before release.
+
+This was one genuine Cowork UI task, not a reusable Cowork agent, Managed Agents API turn, or deployment. The experimental local Release Assistant remains disabled. No generalized accuracy claim or hackathon scoring claim follows from one checklist.
+
+## Dec 28 Voice Agents Canvas simulation
+
+One authorized, manually specified test scenario was run once in the provider's Voice Agents Canvas against the committed v1 configuration. The result was **1 passed, 0 failed**. The scenario asked whether a caption differing from the intended script proves a mispronunciation. The simulated answer was: “Um, actually, a transcript doesn’t prove how you pronounced a word, so you should listen to the audio and compare it with the subtitle before making any changes.”
+
+**Observed limitation:** The simulation opened with a generic greeting (“Hi, I am Shubh calling from Sarvam…”) rather than the intended BoloBetter greeting. This mismatch needs separate investigation; it is not evidence of a successful greeting check or a fault proven to be in the test harness. No external tools were requested, and no phone call, real microphone audio, telephony, or confirmed live BoloBetter SDK session occurred. This was a Canvas simulation, not production integration or evidence of voice quality/general accuracy. The local Voice QA Coach remains disabled.
+
+The published simulation rate was nominally ₹2 before GST; settled per-run usage was still pending immediately after the test. No payment was made. The observed immediate balance had not changed, which cannot establish that the simulation was free or the exact final billed amount.
+
 ## Same error rate, different stakes
 
 | Comparison against the same saved words | Flagged difference | What a reviewer needs to decide |

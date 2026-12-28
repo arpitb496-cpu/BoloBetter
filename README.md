@@ -96,7 +96,7 @@ All images above are actual browser captures of the application, not design mock
 
 ## 03 — What is actually implemented?
 
-Nine product integrations appear in the project progress record, including Prism (mocked-only, not a live result). The two experimental Control Room adapters are not verified live and are not included as successful product tests.
+Nine product integrations appear in the earlier project progress record, including Prism (mocked-only, not a live result). On Dec 28 we also observed a private Cowork checklist task and one Voice Agents Canvas simulation. These are separate platform UI observations, not live BoloBetter Control Room adapter integrations or claims of hackathon credit.
 
 | Sarvam product | Role in BoloBetter | Availability / evidence |
 | --- | --- | --- |
@@ -109,8 +109,9 @@ Nine product integrations appear in the project progress record, including Prism
 | **Sarvam Prism** | Advisory meaning-change classification alongside deterministic rules | Local, default-off; mocked verification only |
 | **Token Factory** | Optional second opinion for the currently flagged word pair | Local, default-off; one successful live text-only check |
 | **Content Studio Dubbing** | Create a short translated audio track plus independent subtitle timing | Local, default-off; one successful authorized live job |
-| **Cowork / Managed Agents** | Advisory publish checklist from bounded review metadata, without audio or scripts | Experimental, local and off by default. A saved version exists. Unresolved attachments block a verified checklist run. |
-| **Voice Agents** | Consent-gated, time-bounded web microphone QA session | Experimental, local and off by default. A prior connection attempt ended before a confirmed interaction. No live audio was verified. |
+| **Indus Cowork** | Advisory pre-publish checklist from public-safe review facts | One private Cowork chat returned five checklist items; one verification-status mistake corrected by a human. No reusable Cowork agent or embedded integration. |
+| **Managed Agents** | Experimental local Release Assistant using bounded review metadata | Default-off. A saved version has unresolved attachment references; no verified Managed Agents API turn or deployment. |
+| **Voice Agents** | Experimental local Voice QA Coach; provider Canvas simulation | One manually specified scenario passed (1/1); greeting differed from intended greeting. No phone, microphone, confirmed SDK interaction, or production integration. Local adapter remains off. |
 
 Deterministic checks distinguish harmless spelling/number formatting from critical numeric, currency, date and negation changes. Missing words without verified timing are not inserted automatically. The local Voice Lab also supports anonymous A/B listening, explicit ratings and a reveal after voting. Neither WER nor a model's text classification alone proves pronunciation quality.
 
@@ -128,6 +129,8 @@ Deterministic checks distinguish harmless spelling/number formatting from critic
 | Dictate | **20** words from a **9.6 s** clip in **706.33 ms**, one vocabulary correction | One short clip; drafting only, not a timestamp or pronunciation benchmark. |
 | Token Factory | One successful text-only check in **1,293.72 ms** | Earlier authentication failure kept distinct; no audio evaluated, no auto-correction. |
 | Content Studio Dubbing | One **7.00 s** Hindi → English dub, **2** exported SRT cues; **16.54 s** elapsed | Same authorized job recovered through status polling after ambiguous start; no second create/start. Human review required. |
+| [Indus Cowork UI checklist](docs/evaluation.md#dec-28-indus-cowork-ui-checklist) | One private chat; **5 checklist items**, with one verification-status mistake corrected. | Public-safe facts only; no tools or external actions requested. Not a reusable agent or Managed Agents API run. |
+| [Voice Agents Canvas simulation](docs/evaluation.md#dec-28-voice-agents-canvas-simulation) | One manual test scenario: **1 passed, 0 failed**. | Caption-vs-pronunciation advice was appropriate; generic greeting differed from configured wording. Simulation only, not a confirmed live SDK/microphone session. |
 
 [Full evaluation methodology, repeatable fixtures and limitations](docs/evaluation.md) · [16 labeled deterministic meaning-change examples](tests/fixtures/phase8_meaning_testset.json)
 
@@ -162,8 +165,8 @@ For authorized live use only, create a local `.env` from `.env.example` if it do
 
 Both agent adapters are experimental and disabled by default. No agent operation is available in the static collection.
 
-- **Release Assistant** checks owner scope, a live version pin, the saved files and empty attachment lists before sending any metadata. The saved configuration still has unresolved references. No checklist turn is verified.
-- **Voice QA Coach** requires a dedicated Voice Agents workspace key, reviewed web-only app, explicit consent and microphone permission. A previous connection attempt failed before acknowledgement. The offline tests exercise the real pinned SDK with synthetic transports. They cannot verify account access, a live conversation or voice quality.
+- **Release Assistant** checks owner scope, a live version pin, the saved files and empty attachment lists before sending any metadata. The saved configuration still has unresolved references. No Managed Agents API checklist turn is verified. The separate private Cowork UI checklist is reported above and is not an adapter test.
+- **Voice QA Coach** requires a dedicated Voice Agents workspace key, reviewed web-only app, explicit consent and microphone permission. A previous connection attempt failed before acknowledgement. The offline tests exercise the real pinned SDK with synthetic transports. They cannot verify account access, a live conversation or voice quality. The separate provider Canvas simulation is reported above; it does not establish a live SDK connection or production integration.
 
 Leave both flags off. See [Control Room verification and setup notes](docs/control-room.md).
 
