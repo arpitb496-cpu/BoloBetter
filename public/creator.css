@@ -236,3 +236,7 @@
 .caption-language-card p { margin:0; line-height:1.45; }
 .caption-language-card button { min-height:44px; max-width:100%; white-space:normal; }
 @media(max-width:480px) { .make-language-grid { grid-template-columns:1fr; } }
+
+.caption-language-link { display:inline; padding:0; border:0; background:none; color:#254f74; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.caption-language-link:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+@media(max-width:600px) { #view-captions .studio-title { font-size:clamp(26px,8.1vw,43px); max-width:80%; } }
