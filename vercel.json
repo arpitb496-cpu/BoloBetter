@@ -6,6 +6,9 @@
   "functions": {
     "api/public_custom_test.py": {
       "maxDuration": 60
+    },
+    "api/judge_trial.py": {
+      "maxDuration": 35
     }
   },
   "headers": [

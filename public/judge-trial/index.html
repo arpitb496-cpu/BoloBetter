@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4efdf">
+  <meta name="referrer" content="no-referrer">
+  <title>BoloBetter — Invitation-only speech check</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/familjen-grotesk/font.css">
+  <link rel="stylesheet" href="/fonts/instrument-sans/font.css">
+  <link rel="stylesheet" href="/judge-trial/styles.css">
+  <script src="/judge-trial/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><a class="brand" href="/" aria-label="BoloBetter Listening Room home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BoloBetter<span class="accent">.</span></a><a class="back" href="/">← Listening Room</a></header>
+  <main id="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Studio / Invitation-only trial</p>
+        <h1 id="page-title">One take.<br>Two languages<span class="accent">.</span></h1>
+        <p class="intro">A short automatic Hindi speech check and Tamil caption draft, using one authorized clip. Listen, check the words and review the translation before publishing.</p>
+        <div class="flow"><span>01 · Hindi speech</span><span aria-hidden="true">→</span><span>02 · Tamil captions</span></div>
+      </div>
+      <div class="vinyl" aria-hidden="true"><div class="vinyl-label">BOLO<br>BETTER<span>INVITE / 01</span></div></div>
+    </section>
+    <section class="status" id="status-panel" data-status="checking" aria-labelledby="status-title" aria-live="polite">
+      <div><p class="eyebrow">Campaign status</p><h2 id="status-title" tabindex="-1">Checking availability…</h2><p id="status-message">No audio or script has been sent.</p></div>
+      <span class="stamp" id="status-stamp">Pending</span>
+    </section>
+    <noscript><p class="status">JavaScript is required for this invitation-only trial. No audio has been sent. <a href="/">Open the recorded demo instead.</a></p></noscript>
+    <div class="workbench">
+      <section class="panel" aria-labelledby="input-title">
+        <p class="eyebrow">Side A / Your recording</p><h2 id="input-title">Prepare one short take.</h2>
+        <form id="trial-form" autocomplete="off">
+          <fieldset id="trial-fields" disabled>
+            <label for="audio-file">Choose WAV recording</label>
+            <p class="hint" id="audio-help">Uncompressed PCM16 · Mono · 16 kHz · 1–10 seconds · canonical WAV header only. Other formats are not converted here.</p>
+            <input id="audio-file" type="file" accept=".wav,audio/wav,audio/x-wav" required aria-describedby="audio-help audio-info">
+            <p class="hint" id="audio-info" aria-live="polite">No recording selected.</p>
+            <audio id="audio-preview" controls preload="none" hidden aria-label="Listen to selected recording"></audio>
+            <label for="intended-script">Intended Hindi script <span id="script-count" class="count">0 / 250</span></label>
+            <textarea id="intended-script" maxlength="250" rows="4" required dir="auto" spellcheck="false" autocorrect="off" placeholder="Type the short sentence you intended to say…"></textarea>
+            <label for="access-code">Invitation code</label>
+            <input id="access-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="256" placeholder="Enter the private code">
+            <label class="check"><input id="rights-confirmed" type="checkbox" required><span>I have permission to use this recording, and it contains no personal, confidential or sensitive information.</span></label>
+            <label class="check"><input id="consent" type="checkbox" required><span>I explicitly agree to send the recording and recognized text to Sarvam for one speech recognition and translation attempt. I understand the provider may retain data.</span></label>
+            <button class="primary" id="submit-trial" type="submit">Run one authorized check <span aria-hidden="true">→</span></button>
+          </fieldset>
+        </form>
+        <p class="hint">Submitting can consume the invitation even if the result fails. This page will not retry or refund an attempt.</p>
+        <p class="form-message" id="form-message" role="alert" hidden></p>
+      </section>
+      <aside class="panel privacy" aria-labelledby="privacy-title">
+        <p class="eyebrow">Session notes / Read before sending</p><h2 id="privacy-title">Small, deliberate, private.</h2>
+        <ol><li><strong>One approved recording.</strong> The campaign must be enabled and funded before any calls are allowed. Only one speech and one translation attempt at most.</li><li><strong>Explicit transfer.</strong> Audio and recognized text go to Sarvam. Your intended script is processed in server memory for this check, not sent to the provider.</li><li><strong>No retention guarantee.</strong> Files, code and session results are not persisted by this browser. Server quota records are pseudonymous; third-party retention is not guaranteed to be zero.</li><li><strong>Human review required.</strong> Speech errors and translation accuracy can’t be established by a transcript alone. Listen and check any exported caption.</li></ol>
+        <a href="/#view-create">Use the browser-local manual editor instead ↗</a>
+      </aside>
+    </div>
+    <section class="panel results" id="results" hidden aria-labelledby="results-title">
+      <p class="eyebrow">Side B / Actual provider response</p><h2 id="results-title" tabindex="-1">Review draft captions.</h2>
+      <p id="result-notice" class="notice"></p><p id="call-count" class="hint"></p>
+      <div class="reference"><h3>Intended Hindi script · Your reference</h3><p id="reference-text" lang="hi" dir="auto"></p><p class="hint">Compare by listening; spelling or recognition differences do not prove pronunciation errors.</p></div>
+      <div class="transcripts">
+        <article><h3>Hindi · Recognized text</h3><p id="observed-text" lang="hi" dir="auto"></p><button type="button" class="secondary" id="download-source">Download Hindi SRT ↓</button></article>
+        <article id="translation-result" hidden><h3>Tamil · Machine translation</h3><p id="translated-text" lang="ta" dir="auto"></p><button type="button" class="secondary" id="download-target">Download Tamil SRT ↓</button></article>
+      </div>
+      <button type="button" class="secondary" id="clear-result">Clear this recording and result</button>
+    </section>
+    <footer><span>Listening Room / Limited judge trial</span><a href="/">Back to recorded examples →</a></footer>
+  </main>
+</body>
+</html>

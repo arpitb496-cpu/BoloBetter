@@ -26,9 +26,10 @@ def test_vercel_hobby_static_config_and_ignore_isolation():
     header_map = {h["key"]: h["value"] for h in audio_rule["headers"]}
     assert header_map["Accept-Ranges"] == "bytes"
 
-    # Phase 7: only the isolated public custom audio route may exist in api/, disabled by default.
+    # Only the isolated, default-OFF audio pilot and separate judge trial may exist in api/.
     api_files = sorted(p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "api").glob("**/*.py"))
-    assert api_files == ["api/public_custom_test.py"]
+    assert api_files == ["api/judge_trial.py", "api/public_custom_test.py"]
+    assert vercel_cfg["functions"]["api/judge_trial.py"]["maxDuration"] == 35
     fn_cfg = vercel_cfg.get("functions", {}).get("api/public_custom_test.py", {})
     assert 1 <= fn_cfg.get("maxDuration", 0) <= 60
 
