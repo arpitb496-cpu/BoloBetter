@@ -359,6 +359,7 @@ def create_and_start_dubbing_job(
     consent_confirmed: bool = False,
     client: SarvamAI,
     on_job_created: Optional[Callable[[DubbingJobHandle], None]] = None,
+    monotonic_fn: Callable[[], float] = time.monotonic,
 ) -> DubbingJobHandle:
     """Execute create -> signed upload (explicit timeout) -> start with max_retries=0."""
     import io
@@ -375,7 +376,7 @@ def create_and_start_dubbing_job(
     est = estimate_dubbing_credits(val, num_target_languages=1)
     req_opts = {"max_retries": 0, "timeout_in_seconds": DEFAULT_REQUEST_TIMEOUT_SECONDS}
 
-    t0 = time.monotonic()
+    t0 = monotonic_fn()
     job_id: Optional[str] = None
     seen_urls: list[str] = []
 
@@ -602,6 +603,7 @@ def run_dubbing_job(
         audio_permission_confirmed=audio_permission_confirmed,
         consent_confirmed=consent_confirmed,
         client=client,
+        monotonic_fn=monotonic_fn,
     )
     return poll_dubbing_job_to_completion(
         handle=handle,
