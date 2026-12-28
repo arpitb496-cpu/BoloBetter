@@ -58,9 +58,15 @@ class MockHTTP:
         if self.fail == path:
             raise RuntimeError("private token fake-offline-key")
         if path.endswith("/versions/1"):
-            return {"settings": self.settings}
+            definition = ma.managed_agent_definition()
+            return {"version": 1, "files": [
+                {"path": "AGENT.md", "data": definition["instructions"]},
+                {"path": "agent.json", "data": json.dumps(self.settings)},
+            ], **{k: [] for k in ("appIds", "collectionIds", "pluginIds", "skillFiles", "skillIds", "subagents", "userGroups")}}
         if path == "/v2/agents/agent_123":
-            return {"versionState": "live", "liveVersion": 1}
+            return {"versionState": "live", "liveVersion": 1,
+                    "scope": "user", "globalAudience": None, "isOwnedByMe": True,
+                    "channels": [{"id": "dummy", "name": "web", "type": "web"}]}
         if path == "/v1/conversations":
             assert method == "POST" and body == {"agentId": "agent_123", "agentVersion": 1}
             return {"id": "conv_123"}
@@ -178,3 +184,160 @@ def test_concurrent_duplicate_reservation():
 def test_reject_unverified_or_leaking_structured_results(result):
     with pytest.raises(ma.ManagedAgentUpstreamError):
         run(MockHTTP(result=result))
+
+
+def test_rest_schema_inlines_pydantic_references_without_losing_validation():
+    schema = ma.managed_agent_definition()["settings"]["output_schema"]
+    encoded = json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert b'"$ref"' not in encoded and b'"$defs"' not in encoded
+    assert len(encoded) <= 16 * 1024
+    assert schema["type"] == "object" and schema["additionalProperties"] is False
+    assert set(schema["required"]) == {
+        "critical_issues", "harmless_variants", "untested_checks",
+        "recommended_next_step", "confidence_note",
+    }
+    for field in ("critical_issues", "harmless_variants", "untested_checks"):
+        array = schema["properties"][field]
+        assert array["type"] == "array" and array["maxItems"] == 10
+        item = array["items"]
+        assert item["type"] == "object" and item["additionalProperties"] is False
+        assert set(item["required"]) == {"label", "evidence", "action"}
+        assert item["properties"]["evidence"]["maxLength"] == 250
+    ma.ReleaseChecklistSchema.model_validate(output())
+
+
+@pytest.mark.parametrize("schema", [
+    {"type": "object", "items": {"$ref": "https://example.invalid/schema"}},
+    {"type": "object", "items": {"$ref": "#/$defs/missing"}},
+    {"type": "object", "$defs": {"loop": {"$ref": "#/$defs/loop"}}, "items": {"$ref": "#/$defs/loop"}},
+    {"type": "object", "$defs": {"a": {"type": "object"}}, "items": {"$ref": "#/$defs/a", "minLength": 10}},
+    {"type": "object", "description": "x" * 20000},
+])
+def test_rest_schema_rejects_unsupported_or_recursive_references_and_oversize(schema):
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._inline_local_schema(schema)
+
+
+def _actual_rest_saved_version():
+    definition = ma.managed_agent_definition()
+    return {"version": 1, "files": [
+        {"path": "AGENT.md", "data": definition["instructions"]},
+        {"path": "agent.json", "data": json.dumps(definition["settings"])},
+    ], **{k: [] for k in ("appIds", "collectionIds", "pluginIds", "skillFiles", "skillIds", "subagents", "userGroups")}}
+
+
+def _owner_only_active():
+    return {"versionState": "live", "liveVersion": 1,
+            "scope": "user", "globalAudience": None, "isOwnedByMe": True,
+            "channels": [{"id": "dummy", "name": "web", "type": "web"}]}
+
+
+def test_observed_rest_private_web_and_file_snapshot_contract():
+    ma._verify_agent(_owner_only_active(), _actual_rest_saved_version(), 1)
+
+
+@pytest.mark.parametrize("field", ["appIds", "collectionIds", "pluginIds", "skillFiles", "skillIds", "subagents", "userGroups"])
+def test_refuse_even_one_snapshot_attachment(field):
+    version = _actual_rest_saved_version()
+    version[field] = ["dummy-untrusted-attachment"]
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), version, 1)
+    del version[field]
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), version, 1)
+
+
+@pytest.mark.parametrize("override", [
+    {"scope": "workspace"}, {"globalAudience": "public"}, {"isOwnedByMe": False},
+    {"channels": []}, {"channels": [{"id": "x", "name": "mail", "type": "slack"}]},
+    {"triggerTokens": ["not-a-real-token"]}, {"slackUrl": "https://example.invalid"},
+])
+def test_refuse_unverified_owner_scope_or_external_channel(override):
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent({**_owner_only_active(), **override}, _actual_rest_saved_version(), 1)
+
+
+@pytest.mark.parametrize("bad", [
+    {"settings": ma.managed_agent_definition()["settings"]},
+    {"version": 1, "files": []},
+])
+def test_refuse_old_guessed_snapshot_shapes(bad):
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), bad, 1)
+
+
+def test_refuse_changed_snapshot_instructions_and_models():
+    snapshot = _actual_rest_saved_version()
+    snapshot["files"][0]["data"] = "different instructions"
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), snapshot, 1)
+    snapshot = _actual_rest_saved_version()
+    settings = json.loads(snapshot["files"][1]["data"])
+    settings["model"] = "different-model"
+    snapshot["files"][1]["data"] = json.dumps(settings)
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), snapshot, 1)
+
+
+def test_saved_counts_never_resolve_opaque_refs_or_expose_ids():
+    version = _actual_rest_saved_version()
+    version["appIds"] = ["opaque-x", "opaque-y", "opaque-z"]
+    counts = ma.saved_attachment_counts(version)
+    assert counts["appIds"] == 3 and "opaque" not in str(counts)
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma.saved_attachment_counts({"hasChanges": True, "appIds": []})
+    with pytest.raises(ma.ManagedAgentValidationError):
+        ma._verify_agent(_owner_only_active(), version, 1)
+
+
+@pytest.mark.parametrize("change", [
+    {"appIds": ["a", "b", "c"]}, {"skillIds": ["s"]},
+    {"customApiIds": ["custom"]}, {"credentialIds": ["extra"]}, {"triggers": [1]},
+])
+def test_no_turn_or_reservation_for_unresolved_attachments(change):
+    class Unsafe(MockHTTP):
+        def __call__(self, method, url, *args):
+            response = super().__call__(method, url, *args)
+            if url.endswith("/versions/1"):
+                response.update(change)
+            return response
+
+    http = Unsafe()
+    coordinator = ma.ManagedAgentCoordinator()
+    with pytest.raises(ma.ManagedAgentValidationError):
+        run(http, coordinator=coordinator)
+    assert [c[0] for c in http.calls] == ["GET", "GET"]
+    assert not coordinator.spent
+
+
+@pytest.mark.parametrize("change", [{"scope": "workspace"}, {"versionState": "not_live"}])
+def test_blocked_agent_stops_before_snapshot(change):
+    class Unsafe(MockHTTP):
+        def __call__(self, method, url, *args):
+            return {**super().__call__(method, url, *args), **change}
+    http = Unsafe()
+    with pytest.raises(ma.ManagedAgentValidationError):
+        run(http)
+    assert len(http.calls) == 1 and http.calls[0][0] == "GET"
+
+
+def test_false_and_zero_are_different_safety_settings():
+    settings = ma.managed_agent_definition()["settings"]
+    settings["builtin_tools"]["web_search"] = 0
+    with pytest.raises(ma.ManagedAgentValidationError):
+        run(MockHTTP(settings=settings))
+
+
+def test_last_response_past_deadline_is_not_accepted(monkeypatch):
+    clock = SimpleNamespace(now=0)
+    monkeypatch.setattr(ma, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    class Late(MockHTTP):
+        def __call__(self, method, url, *args):
+            result = super().__call__(method, url, *args)
+            if url.endswith("/responses/turn_123"):
+                clock.now = ma.MANAGED_AGENT_TIMEOUT_SECONDS
+            return result
+    http = Late()
+    with pytest.raises(ma.ManagedAgentUpstreamError):
+        run(http)
+    assert len(http.calls) == 7

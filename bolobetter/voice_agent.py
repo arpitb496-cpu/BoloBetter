@@ -11,6 +11,7 @@ import base64
 import importlib.metadata
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -89,13 +90,16 @@ def _read_config(env: Mapping[str, str], sdk_available: Callable[[], bool]) -> _
     if env.get("BOLOBETTER_VOICE_AGENT_SAFE_APP", "").strip().lower() != "true":
         raise VoiceAgentUnavailableError("A dedicated committed web-only agent without tools, call transfer, or outbound actions must be configured and reviewed first.")
     values = [str(env.get("SARVAM_VOICE_AGENT_" + name, "") or "").strip() for name in ("ORG_ID", "WORKSPACE_ID", "APP_ID", "VERSION")]
-    key = str(env.get("SARVAM_VOICE_AGENT_API_KEY") or env.get("SARVAM_API_KEY") or "").strip()
+    # Do not silently present a Models key to the Voice Agents service.
+    key = str(env.get("SARVAM_VOICE_AGENT_API_KEY") or "").strip()
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", part) for part in values[:3]):
+        raise VoiceAgentUnavailableError("Voice Agents requires three plain dashboard IDs.")
     if not all(values) or not key or key.lower() in {"your_api_key_here", "your_sarvam_api_key_here", "your_api_key"}:
         raise VoiceAgentUnavailableError("A server-side Voice Agents key, organization, workspace, app, and committed version are required.")
     try:
-        version = int(values[3])
-        if version < 1:
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", values[3]):
             raise ValueError()
+        version = int(values[3])
     except ValueError:
         raise VoiceAgentUnavailableError("A positive committed agent version is required.") from None
     if not sdk_available():
@@ -111,6 +115,7 @@ def _sdk_factory(config: _Config, audio_callback: Callable, event_callback: Call
     from pydantic import SecretStr
     from sarvam_conv_ai_sdk import AsyncSamvaadAgent, InteractionConfig, InteractionType
     from sarvam_conv_ai_sdk.messages.types import UserIdentifierType
+    from sarvam_conv_ai_sdk.tool import SarvamToolLanguageName
 
     return AsyncSamvaadAgent(
         api_key=SecretStr(config.api_key),
@@ -122,6 +127,7 @@ def _sdk_factory(config: _Config, audio_callback: Callable, event_callback: Call
             user_identifier_type=UserIdentifierType.CUSTOM,
             user_identifier="bolobetter-" + secrets.token_hex(12),
             interaction_type=InteractionType.CALL,
+            initial_language_name=SarvamToolLanguageName.ENGLISH,
             sample_rate=VOICE_AGENT_SAMPLE_RATE,
         ),
         audio_callback=audio_callback,
@@ -146,6 +152,29 @@ def _local_origin(socket: Any) -> bool:
         return False
 
 
+def _transport_failure(exc: BaseException, stage: str) -> dict:
+    """SDK 1.1.1 wraps signing errors. Never stringify exceptions or inspect bodies/URLs."""
+    import httpx
+    detail = {"stage": stage, "kind": "failure"}
+    try:
+        from websockets.exceptions import InvalidStatus
+    except ImportError:  # optional transport
+        InvalidStatus = ()
+    for error in (exc, exc.__cause__, exc.__context__):
+        if isinstance(error, httpx.HTTPStatusError):
+            phase = "signing"
+        elif isinstance(error, InvalidStatus):
+            phase = "websocket"
+        elif isinstance(error, (asyncio.TimeoutError, httpx.TimeoutException)):
+            return {"stage": stage, "kind": "timeout"}
+        else:
+            continue
+        status = getattr(error.response, "status_code", None)
+        if type(status) is int and 100 <= status <= 599:
+            return {"stage": phase, "kind": "http", "status": status}
+    return detail
+
+
 class VoiceAgentCoordinator:
     """One local session at a time, bounded quota and elapsed wall time."""
 
@@ -165,6 +194,12 @@ class VoiceAgentCoordinator:
         self._sdk_factory = sdk_factory
         self._sdk_available = sdk_available
         self._failure = ""
+        self._diagnostic: Dict[str, Any] = {}
+
+    def last_diagnostic(self) -> dict:
+        """Local process only. Never returned by get_status or a browser route."""
+        with self._lock:
+            return dict(self._diagnostic)
 
     def _expire_reservation(self) -> None:
         if self._state == "reserved" and time.monotonic() >= self._deadline:
@@ -214,6 +249,7 @@ class VoiceAgentCoordinator:
             self._state = "reserved"
             self._sessions_used += 1  # No refunds on ambiguous upstream outcome.
             self._failure = ""
+            self._diagnostic = {}
             self._token = secrets.token_urlsafe(32)
             self._deadline = time.monotonic() + self._duration
             self._config = config
@@ -267,7 +303,20 @@ class VoiceAgentCoordinator:
             await socket.close(code=1008)
             return
         agent = None
+        started = asyncio.Event()
         connected = asyncio.Event()
+        ready = False
+        stage = "configuration"
+        diagnostic = {}
+        transport = {}
+
+        def observe_transport(task):
+            # 1.1.1 start() schedules a private task. Consume its exception so the
+            # event loop cannot later log an unhandled exception with a signed URL.
+            if not task.cancelled():
+                error = task.exception()
+                if error is not None:
+                    transport.update(_transport_failure(error, "websocket"))
         tasks = []
         send_lock = asyncio.Lock()
         failure = ""
@@ -283,11 +332,11 @@ class VoiceAgentCoordinator:
                 connected.set()
             elif name == "ServerInteractionEndEvent":
                 stop.set()
-            elif name == "ServerUserInterruptEvent" and connected.is_set() and not stop.is_set():
+            elif name == "ServerUserInterruptEvent" and ready and not stop.is_set():
                 await send_json({"type": "interrupt"})
 
         async def on_audio(msg):
-            if not connected.is_set() or stop.is_set() or time.monotonic() >= deadline:
+            if not ready or stop.is_set() or time.monotonic() >= deadline:
                 return
             try:
                 # Verified fields in official SDK 1.1.1 ServerAudioChunkMsg.
@@ -306,21 +355,44 @@ class VoiceAgentCoordinator:
             except Exception:
                 stop.set()
 
+        async def handshake():
+            nonlocal stage
+            stage = "signing"
+            await agent.start()
+            stage = "websocket_or_ack"
+            ws_task = getattr(agent, "_ws_task", None)
+            if isinstance(ws_task, asyncio.Task):
+                ws_task.add_done_callback(observe_transport)
+            started.set()
+            await connected.wait()
+
         async def run():
-            nonlocal agent, pcm_sent
+            nonlocal agent, pcm_sent, ready, stage
             agent = self._sdk_factory(config, on_audio, on_event)
-            await asyncio.wait_for(agent.start(), timeout=VOICE_AGENT_TIMEOUT_SECONDS)
-            await asyncio.wait_for(connected.wait(), timeout=VOICE_AGENT_TIMEOUT_SECONDS)
-            if not agent.is_connected() or not agent.get_interaction_id() or stop.is_set():
+            # One timeout for signing + socket + server ACK, within the reservation.
+            budget = min(VOICE_AGENT_TIMEOUT_SECONDS, deadline - time.monotonic())
+            if budget <= 0:
+                raise asyncio.TimeoutError()
+            try:
+                await asyncio.wait_for(handshake(), timeout=budget)
+            except asyncio.TimeoutError:
+                if stage == "websocket_or_ack" and agent.is_connected():
+                    stage = "ack"
+                raise
+            stage = "ack"
+            if (not agent.is_connected() or not agent.get_interaction_id()
+                    or stop.is_set() or time.monotonic() >= deadline):
                 raise VoiceAgentUnavailableError("No confirmed provider interaction.")
             with self._lock:
                 if self._state != "connecting":
                     return
                 self._state = "active"
+                ready = True
+                stage = "interactive"
             await send_json({"type": "connected", "sample_rate": VOICE_AGENT_SAMPLE_RATE})
             while not stop.is_set():
                 message = await socket.receive()
-                if message.get("type") == "websocket.disconnect":
+                if stop.is_set() or time.monotonic() >= deadline or message.get("type") == "websocket.disconnect":
                     return
                 frame = message.get("bytes")
                 if not isinstance(frame, bytes) or not frame or len(frame) % 2 or len(frame) > _MAX_PCM_BYTES:
@@ -331,7 +403,9 @@ class VoiceAgentCoordinator:
                 await agent.send_audio(frame)
 
         async def provider_disconnect():
-            await connected.wait()
+            # Before start() the SDK returns immediately. After start(), watch
+            # for an early handshake rejection even when no ACK ever arrives.
+            await started.wait()
             if agent is not None:
                 await agent.wait_for_disconnect()
 
@@ -339,13 +413,15 @@ class VoiceAgentCoordinator:
             tasks = [asyncio.create_task(run()), asyncio.create_task(stop.wait()), asyncio.create_task(provider_disconnect())]
             done, _ = await asyncio.wait(tasks, timeout=max(0.0, deadline - time.monotonic()), return_when=asyncio.FIRST_COMPLETED)
             for task in done:
-                if task is tasks[0]:
-                    task.result()
-            if not connected.is_set() and not stop.is_set():
-                failure = "Voice Agents did not confirm a live interaction before the session deadline."
+                task.result()
+            if not ready and not stop.is_set():
+                diagnostic = {"stage": stage, "kind": "disconnect" if done else "timeout"}
+                failure = "Voice Agents did not confirm a live interaction."
         except asyncio.CancelledError:
+            diagnostic = {"stage": stage, "kind": "cancelled"}
             raise
-        except Exception:
+        except Exception as exc:
+            diagnostic = _transport_failure(exc, stage)
             failure = "Voice Agents connection unavailable or invalid audio session; no live session success was assumed."
         finally:
             stop.set()
@@ -362,6 +438,10 @@ class VoiceAgentCoordinator:
                     stopped = False
                     failure = "Voice Agents cleanup could not be confirmed. No further sessions allowed until server review."
             with self._lock:
+                self._diagnostic = {
+                    **(transport or diagnostic or {"stage": stage, "kind": "ended"}),
+                    "acknowledged": ready, "cleanup": stopped,
+                }
                 self._failure = failure
                 self._clear("ended" if stopped else "cleanup_failed")
             try:

@@ -1,8 +1,8 @@
 """Owner-local, consent-gated Sarvam Managed Agents release checklist.
 
 REST contract: https://docs.sarvam.ai/managed-agents/sdks/rest-api
-Provision a dedicated version manually (never from a request handler):
-POST /v2/agents with managed_agent_definition(), save a version, deploy it.
+A draft or a saved version alone is never sufficient. Never provision, publish,
+detach connectors, or deploy from the adapter. Block unresolved references.
 Set SARVAM_MANAGED_AGENT_ID and SARVAM_MANAGED_AGENT_VERSION explicitly.
 Only the pinned, verified settings version can receive a review summary.
 The provider may retain conversations; no raw script, transcript or audio is sent.
@@ -168,6 +168,42 @@ def _validate_summary(summary: Dict[str, Any]) -> str:
     return encoded
 
 
+def _inline_local_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
+    """Sarvam REST rejects $ref/$defs; inline the local, acyclic Pydantic definitions."""
+    definitions = schema.get("$defs", {})
+    if not isinstance(definitions, dict):
+        raise ManagedAgentValidationError("Invalid structured checklist schema definitions.")
+
+    def resolve(node: Any, active: tuple = ()) -> Any:
+        if isinstance(node, list):
+            return [resolve(item, active) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            ref = node["$ref"]
+            if (not isinstance(ref, str) or not ref.startswith("#/$defs/")
+                    or len(node) != 1):
+                raise ManagedAgentValidationError("Unsupported structured checklist schema reference.")
+            name = ref[len("#/$defs/"):]
+            if name not in definitions or name in active or not isinstance(definitions[name], dict):
+                raise ManagedAgentValidationError("Unresolved or recursive structured checklist schema reference.")
+            return resolve(definitions[name], active + (name,))
+        return {key: resolve(value, active) for key, value in node.items() if key != "$defs"}
+
+    result = resolve(schema)
+    if result.get("type") != "object":
+        raise ManagedAgentValidationError("Checklist schema must have an object root.")
+    encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(encoded) > 16 * 1024:
+        raise ManagedAgentValidationError("Checklist schema exceeds the Managed Agents REST schema limit.")
+    return result
+
+
+def managed_agent_output_schema() -> Dict[str, Any]:
+    # See https://docs.sarvam.ai/managed-agents/features/structured-outputs#schema-rules
+    return _inline_local_schema(ReleaseChecklistSchema.model_json_schema())
+
+
 def managed_agent_definition() -> Dict[str, Any]:
     """Reviewable REST create body; calling this function performs no network action."""
     return {
@@ -182,11 +218,12 @@ def managed_agent_definition() -> Dict[str, Any]:
             "Advice only. Include two required untested checks and all critical findings."
         ),
         "settings": {
-            "version": 1, "tool_choice": "none", "fallback": [],
+            "version": 1, "model": "sarvam-105b", "reasoning": "none",
+            "tool_choice": "none", "fallback": [],
             "max_output_tokens": 1200,
             "limits": {"max_turns": 1, "max_tool_calls_per_turn": 1, "max_tokens_per_turn": 4000},
             "builtin_tools": {tool: False for tool in TOOLS},
-            "output_schema": ReleaseChecklistSchema.model_json_schema(),
+            "output_schema": managed_agent_output_schema(),
         },
     }
 
@@ -246,18 +283,74 @@ def _default_http_json(method: str, url: str, headers: Dict[str, str], body: Opt
         raise ManagedAgentUpstreamError("Managed Agents request failed.") from None
 
 
-def _verify_agent(agent: Dict[str, Any], version: Dict[str, Any], pinned: int) -> None:
-    # REST resource fields use camelCase; settings stay snake_case.
-    if agent.get("versionState") != "live" or agent.get("liveVersion") != pinned:
+def _verify_owner_and_pin(agent: Dict[str, Any], pinned: int) -> None:
+    """Refuse unintended scope or an inactive pin before requesting files."""
+    if (agent.get("isOwnedByMe") is not True or agent.get("scope") != "user"
+            or "globalAudience" not in agent or agent["globalAudience"] is not None):
+        raise ManagedAgentValidationError("Managed Agents owner-only scope is unverified.")
+    channels = agent.get("channels")
+    if (not isinstance(channels, list) or len(channels) != 1
+            or not isinstance(channels[0], dict) or channels[0].get("type") != "web"
+            or set(channels[0]) != {"id", "name", "type"}):
+        raise ManagedAgentValidationError("Managed Agents channel configuration is unverified.")
+    if any(agent.get(k) not in (None, False, [], {}) for k in (
+            "isPublished", "isPublic", "published", "public", "sharedWith", "publishedChannels",
+            "slackChannelName", "slackUrl", "slackWorkspaceName", "triggerTokens", "webhookWarnings")):
+        raise ManagedAgentValidationError("Managed Agents external sharing or automation is configured.")
+    if agent.get("versionState") != "live" or type(agent.get("liveVersion")) is not int or agent["liveVersion"] != pinned:
         raise ManagedAgentValidationError("Dedicated agent version is not live.")
-    settings = version.get("settings")
-    if not isinstance(settings, dict):
-        raise ManagedAgentValidationError("Cannot verify pinned agent settings.")
-    required = managed_agent_definition()["settings"]
-    if any(settings.get(k) != required[k] for k in ("tool_choice", "builtin_tools", "limits", "output_schema")):
+
+
+def saved_attachment_counts(version: Dict[str, Any]) -> Dict[str, int]:
+    """Local evidence only. Never infer a saved snapshot from a catalog or draft diff."""
+    counts = {}
+    for field in ("appIds", "collectionIds", "pluginIds", "skillFiles", "skillIds", "subagents", "userGroups"):
+        if not isinstance(version.get(field), list):
+            raise ManagedAgentValidationError("Saved attachment state is unverified.")
+        counts[field] = len(version[field])
+    return counts
+
+
+def _verify_agent(agent: Dict[str, Any], version: Dict[str, Any], pinned: int) -> None:
+    """Check both owner scope and the immutable two-file snapshot, never a draft."""
+    _verify_owner_and_pin(agent, pinned)
+    if type(version.get("version")) is not int or version["version"] != pinned:
+        raise ManagedAgentValidationError("Managed Agents saved version does not match pinned version.")
+    if any(saved_attachment_counts(version).values()) or any(
+            key in version and version[key] != [] for key in
+            ("credentialIds", "customApiIds", "triggerIds", "triggers", "webhooks", "tools")):
+        raise ManagedAgentValidationError("Pinned agent has attachments or attachment state is unverified.")
+    files = version.get("files")
+    if not isinstance(files, list) or len(files) != 2:
+        raise ManagedAgentValidationError("Pinned agent file snapshot is unverified.")
+    by_path: Dict[str, str] = {}
+    for item in files:
+        if (not isinstance(item, dict) or set(item) != {"path", "data"}
+                or item.get("path") not in ("AGENT.md", "agent.json")
+                or not isinstance(item.get("data"), str)
+                or item["path"] in by_path or len(item["data"].encode("utf-8")) > 64 * 1024):
+            raise ManagedAgentValidationError("Pinned agent file snapshot is unverified.")
+        by_path[item["path"]] = item["data"]
+    definition = managed_agent_definition()
+    if by_path["AGENT.md"].strip() != definition["instructions"].strip():
+        raise ManagedAgentValidationError("Pinned agent instructions do not match the dedicated checklist.")
+    try:
+        settings = json.loads(by_path["agent.json"])
+    except (ValueError, TypeError):
+        raise ManagedAgentValidationError("Pinned agent JSON settings are invalid.") from None
+    required = definition["settings"]
+    # Python considers False == 0 and True == 1. Require the JSON types too.
+    keys = ("version", "model", "reasoning", "tool_choice", "builtin_tools", "limits", "output_schema")
+    if not isinstance(settings, dict) or any(
+            json.dumps(settings.get(k), sort_keys=True) != json.dumps(required[k], sort_keys=True)
+            for k in keys):
         raise ManagedAgentValidationError("Pinned agent lacks verified checklist safety settings.")
-    if settings.get("fallback", []) or not (type(settings.get("max_output_tokens")) is int and 0 < settings["max_output_tokens"] <= 1200):
+    if (settings.get("fallback", []) != [] or not (type(settings.get("max_output_tokens")) is int
+            and 0 < settings["max_output_tokens"] <= 1200)):
         raise ManagedAgentValidationError("Pinned agent has an unsafe output or fallback configuration.")
+    if set(settings) - (set(required) | {"temperature", "top_p"}) or any(
+            settings.get(key) for key in ("triggers", "webhooks", "function_tools", "functions", "tools")):
+        raise ManagedAgentValidationError("Pinned agent settings include unverified configuration.")
 
 
 def _safe_output(raw: dict, summary: dict, api_key: str) -> ManagedReleaseChecklistResult:
@@ -323,7 +416,7 @@ def run_managed_release_assistant(
             request_headers["Idempotency-Key"] = str(uuid.uuid4())
         try:
             response = http(method, MANAGED_AGENTS_BASE_URL + path, request_headers, body, min(10.0, remaining))
-            if not isinstance(response, dict):
+            if not isinstance(response, dict) or time.monotonic() >= deadline:
                 raise ValueError()
             return response
         except ManagedAgentUpstreamError:
@@ -331,8 +424,9 @@ def run_managed_release_assistant(
         except Exception:
             raise ManagedAgentUpstreamError("Managed Agents request failed; no retry was sent.") from None
     pinned = int(version)
-    _verify_agent(call("GET", f"/v2/agents/{agent_id}"),
-        call("GET", f"/v2/agents/{agent_id}/versions/{pinned}"), pinned)
+    agent = call("GET", f"/v2/agents/{agent_id}")
+    _verify_owner_and_pin(agent, pinned)
+    _verify_agent(agent, call("GET", f"/v2/agents/{agent_id}/versions/{pinned}"), pinned)
     (coordinator or _COORDINATOR).reserve()
     conv_id = call("POST", "/v1/conversations", {"agentId": agent_id, "agentVersion": pinned}).get("id")
     if not isinstance(conv_id, str) or not ID_RE.fullmatch(conv_id):
