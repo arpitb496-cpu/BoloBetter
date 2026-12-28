@@ -18,6 +18,7 @@ bolobetter/static/
 bolobetter/voice_lab.py
 bolobetter/voice_lab_suite.py
 tests/
+scripts/
 docs/
 supabase/
 README.md

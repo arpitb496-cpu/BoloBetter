@@ -6,7 +6,7 @@
 **Catch the wrong word before you publish.**<br>
 A Hindi and Hinglish voiceover quality and subtitle studio for Indian creators.
 
-[Try the recorded demo](https://bolobetter-omega.vercel.app/) · [Watch the walkthrough](https://youtu.be/HF_s2Sgakb8) · [Concept film](https://youtu.be/2t2DeQECoAU)
+[Try the recorded demo](https://bolobetter-omega.vercel.app/) · [Own captions](https://bolobetter-omega.vercel.app/#create) · [Studio evidence](https://bolobetter-omega.vercel.app/#evidence) · [Watch the walkthrough](https://youtu.be/HF_s2Sgakb8) · [Concept film](https://youtu.be/2t2DeQECoAU)
 
 Built solo by **Arpit Bhardwaj** · [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · Beta Testers track
 
@@ -18,11 +18,13 @@ Built solo by **Arpit Bhardwaj** · [Sarvam Year-End Hackathon](https://www.sarv
 
 A word can change a whole story. Automated transcripts and translations can look correct while changing a number, a date, a negation or the meaning of a sentence. BoloBetter connects the written script to the actual sound so a creator can hear a flagged word, make a choice and export subtitles with verified timing.
 
-## Check your own captions in this branch
+## Check your own captions
 
-Serve the static app with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [Check my own audio](http://127.0.0.1:8080/#create). This is the browser editor. The hosted build may differ until release.
+Open [Check my own audio](https://bolobetter-omega.vercel.app/#create) for the browser editor, or serve this checkout with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the local editor](http://127.0.0.1:8080/#create).
 
-1. Choose a permissioned WAV or MP3 (0.1 seconds to 10 minutes, up to 25 MiB). Paste your script, import a UTF-8 SRT up to 64 KiB, paste a transcript, or supply both script and captions.
+**Want a valid matching pair?** [Download the practice kit](public/practice/meghalaya-practice-kit.zip), unzip it, choose `meghalaya_sample.wav`, import `meghalaya_original.srt`, and optionally paste `meghalaya_intended.txt`. The recording is 25.896 s and the original SRT has 11 cues, ending at 25.788 s. Review and download without editing to reproduce the original SRT exactly. This kit is also available from the editor when this update is released. [60-second judge guide](docs/judge-guide.md).
+
+1. Choose a permissioned WAV or MP3 (0.1 seconds to 10 minutes, up to 25 MiB). For longer audio, use MP3 or mono WAV. Paste your script, import an SRT from that same recording (UTF-8, up to 64 KiB), paste a transcript, or supply both script and captions.
 2. **Review captions** compares the supplied texts. Listen to each cue, use the script wording, keep the original or edit freely in any language. Change times by hand or set them from the playhead.
 3. Download subtitles or save a JSON summary with counts and duration. **Clear session** or reload to discard the tab’s work. Save edits before leaving. Downloads remain on your device.
 
@@ -49,7 +51,7 @@ This is a **controlled alignment test**. We changed one word in a copy of the sc
 
 ### Browse the recorded collection
 
-From this branch, serve just the static files with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the collection](http://127.0.0.1:8080/#collection). You can also choose **Browse demos** on the public start screen. The hosted link above may show the earlier build until this branch is reviewed and released.
+Open [the recorded collection](https://bolobetter-omega.vercel.app/#collection) or choose **Browse demos** on the public start screen. To run only the static files offline, serve `public/` locally and use `/#collection`.
 
 | Track | Try it | What the evidence supports |
 | --- | --- | --- |
@@ -62,7 +64,7 @@ These four tasks use **one authorized Meghalaya recording**. Session notes disti
 
 ### Inspect Studio Evidence
 
-Open **Studio menu → Studio evidence · Recorded** or [the local evidence ledger](http://127.0.0.1:8080/#evidence). Filter the eight session records into public recorded workflows, one-off local measurements, and offline/gated boundaries. Expand each record to inspect the method and limitations. The Document AI, Dictate, Token Factory and Dubbing cards expose only already-published aggregate metrics; they do not run a live request. The Dubbing Room screenshot is the actual disabled local interface, not footage of the successful job. Private recordings, transcripts, credentials and job identifiers are not included.
+Open **Studio menu → Studio evidence · Recorded** or [the evidence ledger](https://bolobetter-omega.vercel.app/#evidence). Filter the eight session records into public recorded workflows, one-off local measurements, and offline/gated boundaries. Expand each record to inspect the method and limitations. The Document AI, Dictate, Token Factory and Dubbing cards expose only already-published aggregate metrics; they do not run a live request. The Dubbing Room screenshot is the actual disabled local interface, not footage of the successful job. Private recordings, transcripts, credentials and job identifiers are not included.
 
 ## 02 — Inside the studio
 
@@ -93,6 +95,8 @@ The Listening Room uses a vinyl-inspired interface, synchronized audio playback,
 All images above are actual browser captures of the application, not design mockups. Public screenshots use the recorded demo fixtures. The Dubbing Room and Control Room screenshots are from local, disabled-by-default workspaces.
 
 ## 03 — What is actually implemented?
+
+Nine product integrations appear in the project progress record, including Prism (mocked-only, not a live result). The two experimental Control Room adapters are not verified live and are not included as successful product tests.
 
 | Sarvam product | Role in BoloBetter | Availability / evidence |
 | --- | --- | --- |
@@ -168,10 +172,11 @@ Leave both flags off. See [Control Room verification and setup notes](docs/contr
 .venv/bin/python -m pytest -q
 .venv/bin/python -m tests.browser_review
 .venv/bin/python -m tests.browser_creator
+.venv/bin/python -m tests.browser_editor_smoke
 .venv/bin/python -m tests.browser_evidence
 ```
 
-The creator checks use generated test tones and synthetic captions, with MP3 coverage when FFmpeg or imageio-ffmpeg is installed. The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.
+Rebuild the practice kit offline with `python scripts/build_practice_kit.py`; its SRT and script are generated from the public fixture, not a new model call. The creator checks use generated test tones, synthetic captions and the exact downloaded matching test files, with MP3 coverage when FFmpeg or imageio-ffmpeg is installed. The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.
 
 ### Project map
 
@@ -182,6 +187,7 @@ The creator checks use generated test tones and synthetic captions, with MP3 cov
 | [api/](api/) | Separate default-off invited test endpoint, not the local app |
 | [tests/](tests/) | Deterministic, fixture-based and mocked-provider regression tests |
 | [docs/evaluation.md](docs/evaluation.md) | Detailed evaluation evidence and listening-study protocol |
+| [docs/judge-guide.md](docs/judge-guide.md) | Reproducible judge workflow and scope of evidence |
 | [docs/public-upload.md](docs/public-upload.md) | Historical design and safety considerations for invited uploads |
 
 **Design principle:** listen first, trust evidence, and let the creator make the final decision.

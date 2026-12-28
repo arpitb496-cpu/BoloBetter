@@ -46,6 +46,22 @@
         </div>
         <button type="button" id="make-clear" class="make-link">Clear session</button>
       </div>
+      <aside class="make-kit" aria-labelledby="make-kit-title">
+        <div class="make-kit-copy">
+          <small class="make-kit-label">Practice kit · Recorded sample</small>
+          <h2 id="make-kit-title">Start with matching test files.</h2>
+          <p>Try the real editor with our authorized Meghalaya recording (25.896 s), its original 11-cue Hindi SRT and intended script. The last cue ends at 25.788 s.</p>
+        </div>
+        <div class="make-kit-downloads">
+          <a class="make-kit-primary" id="make-kit-download" href="/practice/meghalaya-practice-kit.zip" download>Download matching test files <span aria-hidden="true">↓</span><small>ZIP · WAV, SRT and TXT</small></a>
+          <div class="make-kit-files" aria-label="Download individual practice files">
+            <a id="make-kit-wav" href="/audio/meghalaya_sample.wav" download="meghalaya_sample.wav">WAV ↓</a>
+            <a id="make-kit-srt" href="/practice/meghalaya_original.srt" download>SRT ↓</a>
+            <a id="make-kit-script" href="/practice/meghalaya_intended.txt" download>Script TXT ↓</a>
+          </div>
+        </div>
+        <p class="make-kit-steps">Unzip or download the files individually. Choose the WAV below, import its SRT and optionally paste the intended script. Select <strong>Review captions</strong> to listen, edit and export. Your files stay in this tab.</p>
+      </aside>
       <div class="make-grid">
         <div class="make-left">
           <div id="make-tape" aria-hidden="true"></div>
@@ -59,7 +75,7 @@
             <audio id="make-sound" preload="metadata" controls controlslist="nodownload noremoteplayback" disableremoteplayback aria-label="Your recording"></audio>
             <button type="button" id="make-change" class="make-link">Replace audio</button>
           </div>
-          <p class="make-note">Use audio you have permission to edit. Files stay in this tab. Clear or reload to discard them. For longer recordings, a compressed MP3 may fit under the 25 MiB limit more easily.</p>
+          <p class="make-note">Use your own permissioned WAV or MP3 and captions from that same recording. Use MP3 or mono WAV for longer recordings to stay within 10 minutes and 25 MiB. Clear or reload to discard this tab’s files.</p>
         </div>
         <div id="make-setup">
           <label class="make-label" for="make-script">Intended script</label>
@@ -72,7 +88,7 @@
           <div class="make-meta" id="make-srt-info" hidden><b id="make-srt-file"></b><button id="make-remove" type="button" class="make-link">Remove</button></div>
           <label for="make-copy" class="make-or">Or paste your transcript or SRT</label>
           <textarea id="make-copy" rows="3" maxlength="65536" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="One line per caption…"></textarea>
-          <p id="make-help" class="make-note">SRT keeps your timing. Plain text gets rough, evenly spaced timings to adjust by ear. No automatic transcription.</p>
+          <p id="make-help" class="make-note">Import an SRT from the same recording to keep its exact timing. Plain text gets rough, evenly spaced timings to adjust by ear. This editor does not transcribe automatically; the speech check is a separate, gated workflow.</p>
           <button type="button" class="make-primary" id="make-start">Review captions <span aria-hidden="true">→</span></button>
           <details><summary>Formats &amp; limits</summary><p>Use a browser-supported WAV or MP3 from 0.1 seconds to 10 minutes. Add a script, captions or both. Each text track can have up to 24,000 characters and 1,800 words. Use up to 300 non-overlapping cues of 800 characters each. Plain text only. Long transcript lines wrap into shorter cues. Matching uses spaces, case and punctuation. Check suggested cue boundaries by ear.</p></details>
         </div>

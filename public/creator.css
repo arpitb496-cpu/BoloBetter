@@ -63,6 +63,37 @@
 #make-title span { color: var(--red); }
 #make-title:focus-visible { outline: 2px solid var(--pencil); outline-offset: 5px; }
 #view-create #make-intro { color: #575044; margin-top: 13px; font-size: 18px; }
+.make-kit {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(245px,.46fr);
+  gap: 6px 24px;
+  align-items: center;
+  margin-top: 22px;
+  padding: 18px 20px 15px;
+  border: var(--rule);
+  border-left: 3px solid var(--pencil);
+  border-radius: 7px;
+  background: #fffaf077;
+}
+.make-kit > * { min-width: 0; }
+.make-kit-label { font: 600 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .07em; color: #655849; }
+#view-create .make-kit h2 { font: 700 23px/1.15 var(--face); letter-spacing: -.04em; margin: 4px 0 6px; }
+#view-create .make-kit p { font-size: 14px; line-height: 1.5; color: #575044; }
+.make-kit-downloads { display: grid; gap: 4px; }
+#view-create .make-kit a { color: inherit; text-decoration: none; }
+#view-create .make-kit-primary {
+  display: block; background: var(--ink); color: #fffaf1; border-radius: 6px;
+  font-weight: 700; padding: 11px 14px; min-height: 48px; line-height: 1.25;
+}
+#view-create .make-kit-primary:hover { background: var(--pencil); }
+.make-kit-primary span { float: right; font-size: 17px; }
+.make-kit-primary small { display: block; font: 12px/1.5 var(--mono); margin-top: 4px; color: #e6dcc8; }
+.make-kit-files { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; }
+#view-create .make-kit-files a { font-size: 13px; font-weight: 650; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+#view-create .make-kit-files a:hover { color: var(--pencil); }
+#view-create .make-kit a:focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+.make-kit-steps { grid-column: 1/-1; border-top: var(--rule); padding-top: 10px; }
+#view-create:has(#make-editor:not([hidden])) .make-kit { display: none; }
 .make-grid {
   display: grid;
   grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
@@ -157,6 +188,8 @@
 }
 @media (max-width: 850px) {
   .make-grid { grid-template-columns: minmax(0,1fr); gap: 20px; padding-top: 12px; }
+  .make-kit { grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 12px; padding: 14px; }
+  .make-kit-steps { grid-column: auto; }
   #make-tape .pc-cassette-model { width: min(56%,230px); }
   #make-tape { padding: 12px 0 23px; }
   #view-create #make-intro { font-size: 16px; }

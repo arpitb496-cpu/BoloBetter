@@ -9,6 +9,7 @@ import io
 import json
 import os
 import wave
+from zipfile import ZipFile
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -26,8 +27,8 @@ def silence(seconds):
     return out.getvalue()
 
 
-def run(browser, url, production):
-    context = browser.new_context(viewport={"width": 1440, "height": 900},
+def run(browser, url, production, width=1440, height=900):
+    context = browser.new_context(viewport={"width": width, "height": height},
                                   reduced_motion="reduce", service_workers="block")
     page = context.new_page()
     page.set_default_timeout(15000)
@@ -67,14 +68,54 @@ def run(browser, url, production):
         requests.clear()
         fixture = json.loads((PUBLIC / "fixtures/meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
         srt = fixture["analysis"]["srt_text"]
-        choose("meghalaya_sample.wav", (PUBLIC / "audio/meghalaya_sample.wav").read_bytes(), "00:25,896")
-        node("copy").fill(srt)
+        if not production:
+            kit = page.locator(".make-kit")
+            expect(kit).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            assert kit.locator("a").count() == 4
+            assert all(h >= 44 for h in kit.locator("a").evaluate_all("els=>els.map(el=>el.getBoundingClientRect().height)"))
+            # Capture the real setup prior to import; no synthetic UI screenshots.
+            output = Path(".day2-review")
+            output.mkdir(exist_ok=True)
+            page.screenshot(path=output / f"practice-kit-{width}-setup.png", full_page=False, animations="disabled")
+            def fetch_download(selector):
+                with page.expect_download() as dl:
+                    page.locator(selector).click()
+                return dl.value.suggested_filename, dl.value.path().read_bytes()
+            zip_name, zip_bytes = fetch_download("#make-kit-download")
+            assert zip_name == "meghalaya-practice-kit.zip"
+            wav_name, wav_bytes = fetch_download("#make-kit-wav")
+            srt_name, srt_bytes = fetch_download("#make-kit-srt")
+            script_name, script_bytes = fetch_download("#make-kit-script")
+            assert (wav_name, srt_name, script_name) == ("meghalaya_sample.wav", "meghalaya_original.srt", "meghalaya_intended.txt")
+            assert wav_bytes == (PUBLIC / "audio/meghalaya_sample.wav").read_bytes()
+            assert srt_bytes == srt.encode("utf-8")
+            assert script_bytes == (fixture["analysis"]["intended_script"] + "\n").encode("utf-8")
+            with ZipFile(io.BytesIO(zip_bytes)) as archive:
+                assert archive.namelist() == [wav_name, srt_name, script_name]
+                assert archive.read(wav_name) == wav_bytes
+                assert archive.read(srt_name) == srt_bytes
+                assert archive.read(script_name) == script_bytes
+            allowed_downloads = {url + "/practice/meghalaya-practice-kit.zip", url + "/audio/meghalaya_sample.wav",
+                                 url + "/practice/meghalaya_original.srt", url + "/practice/meghalaya_intended.txt"}
+            assert set(requests) <= allowed_downloads and not blocked and not errors, (requests, blocked, errors)
+            requests.clear()
+            choose(wav_name, wav_bytes, "00:25,896")
+            node("srt").set_input_files({"name": srt_name, "mimeType": "application/x-subrip", "buffer": srt_bytes})
+            expect(node("srt-info")).to_be_visible()
+            node("script").fill(script_bytes.decode("utf-8").strip())
+        else:
+            choose("meghalaya_sample.wav", (PUBLIC / "audio/meghalaya_sample.wav").read_bytes(), "00:25,896")
+            node("copy").fill(srt)
         node("start").click()
         expect(node("list").locator("option")).to_have_count(11)
         node("list").select_option("10")
         expect(node("out")).to_have_value("00:00:25,788")
         assert download(page, "#make-download") == srt.strip() + "\n"
-        print("Original public WAV 25.896s + original 11-cue SRT (end 25.788s): exact pass/export", flush=True)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        if not production:
+            page.screenshot(path=Path(".day2-review") / f"practice-kit-{width}-review.png", full_page=False, animations="disabled")
+        print(f"{width}px: Original public WAV 25.896s + original 11-cue SRT (end 25.788s): exact pass/export", flush=True)
         clear()
 
         choose("shorter-synthetic.wav", silence(25.7), "00:25,700")
@@ -112,7 +153,8 @@ def main():
                                      args=["--disable-background-networking", "--mute-audio"])
         try:
             print("Public production (fresh signed-out context)" if args.production else "Isolated local candidate", flush=True)
-            run(browser, url, args.production)
+            for width, height in ([(1440, 900)] if args.production else [(1440, 900), (390, 844), (320, 720)]):
+                run(browser, url, args.production, width, height)
         finally:
             browser.close()
 
