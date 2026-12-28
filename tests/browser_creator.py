@@ -33,6 +33,15 @@ def tone():
     return out.getvalue()
 
 
+def five_minute_wav():
+    """Synthetic private-to-this-browser regression; no actual narration."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(bytes(300 * 16000 * 2))
+    return out.getvalue()
+
+
 def mp3(wav):
     exe = shutil.which("ffmpeg")
     if not exe:
@@ -87,6 +96,32 @@ def verify_engine(page):
     assert all(results), results
 
 
+
+def verify_recorded_fixture(page):
+    """The actual public Meghalaya input is valid; shorter audio must be rejected without truncation."""
+    public = Path("public")
+    fixture = json.loads((public / "fixtures/meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
+    srt = fixture["analysis"]["srt_text"]
+    with wave.open(str(public / "audio/meghalaya_sample.wav")) as audio:
+        duration = round(1000 * audio.getnframes() / audio.getframerate())
+    result = page.evaluate(r"""data => {
+        const t = CaptionTools;
+        const cues = t.parseSrt(data.srt, data.duration);
+        const capture = f => { try { f(); return ""; } catch (e) { return e.message; } };
+        return {
+            count: cues.length, end: cues[cues.length-1].end, unchanged: t.serialize(cues, data.duration) === data.srt.trim()+"\n",
+            tooShort: capture(() => t.parseSrt(data.srt, 25700)),
+            overlap: capture(() => t.validate([{start:0,end:2000,text:"a"},{start:1950,end:2500,text:"b"}],3000)),
+            order: capture(() => t.validate([{start:1200,end:1100,text:"a"}],3000)),
+        };
+    }""", {"srt":srt,"duration":duration})
+    assert duration == 25896
+    assert result["count"] == 11 and result["end"] == 25788 and result["unchanged"]
+    assert "Cue 11" in result["tooShort"] and "00:00:25,788" in result["tooShort"]
+    assert "recording duration 00:00:25,700" in result["tooShort"] and "no captions were truncated" in result["tooShort"]
+    assert "overlap" in result["overlap"] and "00:00:01,950" in result["overlap"] and "00:00:02,000" in result["overlap"]
+    assert "must be after start" in result["order"] and "00:00:01,100" in result["order"]
+
 def run(browser, url, width, height, wav, compressed):
     reduced = width == 320
     page = browser.new_page(viewport={"width": width, "height": height}, has_touch=width < 600,
@@ -138,8 +173,22 @@ def run(browser, url, width, height, wav, compressed):
         node("intro").click()
         capture("setup")
         verify_engine(page)
+        verify_recorded_fixture(page)
         before = storage()
         requests.clear()
+        if width == 1440:
+            # Real 5-minute file, local-only. Export its final second without shortening timing.
+            last_cue = "1\n00:04:59,000 --> 00:05:00,000\nFive minute offline test.\n"
+            node("audio").set_input_files({"name":"five-minute-test.wav","mimeType":"audio/wav","buffer":five_minute_wav()})
+            expect(node("player")).to_be_visible()
+            expect(node("duration")).to_have_text("05:00,000")
+            node("copy").fill(last_cue)
+            node("start").click()
+            expect(node("in")).to_have_value("00:04:59,000")
+            expect(node("out")).to_have_value("00:05:00,000")
+            assert download(page, "#make-download") == last_cue
+            assert not requests and not blocked and not errors
+            clear()
         node("start").click()
         expect(node("error")).to_contain_text("playable recording")
         node("audio").evaluate("""picker=>{

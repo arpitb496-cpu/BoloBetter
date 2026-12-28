@@ -60,6 +60,10 @@ From this branch, serve just the static files with `python3 -m http.server 8080 
 
 These four tasks use **one authorized Meghalaya recording**. Session notes distinguish saved measurements from local-only and experimental tools. The public collection needs no account, client credentials or inference. The separate custom-upload gate stays disabled by default. The local app retains its own upload workflow.
 
+### Inspect Studio Evidence
+
+Open **Studio menu → Studio evidence · Recorded** or [the local evidence ledger](http://127.0.0.1:8080/#evidence). Filter the eight session records into public recorded workflows, one-off local measurements, and offline/gated boundaries. Expand each record to inspect the method and limitations. The Document AI, Dictate, Token Factory and Dubbing cards expose only already-published aggregate metrics; they do not run a live request. The Dubbing Room screenshot is the actual disabled local interface, not footage of the successful job. Private recordings, transcripts, credentials and job identifiers are not included.
+
 ## 02 — Inside the studio
 
 The Listening Room uses a vinyl-inspired interface, synchronized audio playback, highlighted words and distinct workspaces. No account or API key is required for the recorded demo.
@@ -164,6 +168,7 @@ Leave both flags off. See [Control Room verification and setup notes](docs/contr
 .venv/bin/python -m pytest -q
 .venv/bin/python -m tests.browser_review
 .venv/bin/python -m tests.browser_creator
+.venv/bin/python -m tests.browser_evidence
 ```
 
 The creator checks use generated test tones and synthetic captions, with MP3 coverage when FFmpeg or imageio-ffmpeg is installed. The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.

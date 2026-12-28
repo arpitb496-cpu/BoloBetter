@@ -32,8 +32,16 @@ const CaptionTools = (() => {
     let last = 0;
     cues.forEach(({start, end, text}, i) => {
       const prefix = "Cue " + (i + 1) + " · ";
-      if (!Number.isInteger(start) || !Number.isInteger(end) || start < last || end <= start || end > duration)
-        throw Error(prefix + "Check the order and times. Cues must fit the recording and cannot overlap.");
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < 0)
+        throw Error(prefix + "Use non-negative start and end times in HH:MM:SS,mmm format.");
+      if (end <= start)
+        throw Error(prefix + "End " + stamp(end) + " must be after start " + stamp(start) + ".");
+      if (start < last)
+        throw Error(prefix + "Timing overlap: starts " + stamp(start) + " before cue " + i +
+          " ends " + stamp(last) + ". Keep the cues in order without overlap.");
+      if (end > duration)
+        throw Error(prefix + "End " + stamp(end) + " exceeds recording duration " + stamp(duration) +
+          ". Choose the matching audio or adjust the timing explicitly; no captions were truncated.");
       if (!clean(text, MAX_LINE) || /\n\s*\n/.test(text))
         throw Error(prefix + "Add a caption without blank lines.");
       last = end;

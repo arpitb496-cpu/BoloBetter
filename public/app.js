@@ -11,7 +11,7 @@ const CUSTOM_MAX_SCRIPT_CHARS = 2000;
 
 const SENTENCE_END_CHARS = new Set([".", "।", "॥", "?", "!"]);
 const TRAILING_PUNCT_CHARS = new Set([",", ".", "।", "॥", "?", "!", ";", ":"]);
-const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom", "collection", "create"]);
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom", "collection", "create", "evidence"]);
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -231,7 +231,8 @@ const nextTracks = new Map([
   ["script-review", ["captions", "Tamil captions →"]],
   ["captions", ["voice-lab", "Rate the narration →"]],
   ["voice-lab", ["report", "Evaluation report →"]],
-  ["report", ["home", "Listening Room →"]],
+  ["report", ["evidence", "Studio evidence →"]],
+  ["evidence", ["home", "Listening Room →"]],
 ]);
 
 function openTrack(name, custom = false) {
@@ -324,6 +325,7 @@ function setActiveView(viewName, options = {}) {
 navTabs.forEach((tab) => {
   tab.addEventListener("click", () => {
     setActiveView(tab.dataset.view || "home");
+    if (tab.dataset.view === "evidence") document.getElementById("evidence-title")?.focus({ preventScroll: true });
   });
 });
 

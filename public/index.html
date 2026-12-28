@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/guide.css" />
   <link rel="stylesheet" href="/collection.css" />
   <link rel="stylesheet" href="/creator.css" />
+  <link rel="stylesheet" href="/evidence.css" />
 </head>
 <body data-scene="home">
   <div class="texture" aria-hidden="true"></div>
@@ -58,7 +59,7 @@
             <audio id="make-sound" preload="metadata" controls controlslist="nodownload noremoteplayback" disableremoteplayback aria-label="Your recording"></audio>
             <button type="button" id="make-change" class="make-link">Replace audio</button>
           </div>
-          <p class="make-note">Use audio you have permission to edit. Files stay in this tab. Clear or reload to discard them.</p>
+          <p class="make-note">Use audio you have permission to edit. Files stay in this tab. Clear or reload to discard them. For longer recordings, a compressed MP3 may fit under the 25 MiB limit more easily.</p>
         </div>
         <div id="make-setup">
           <label class="make-label" for="make-script">Intended script</label>
@@ -156,6 +157,7 @@
             <button type="button" data-track="voice-lab"><b>B2</b><span>Rate the narration<small>Listen to the original and score its clarity.</small></span><i aria-hidden="true">↗</i></button>
           </nav>
           <button class="shelf-report" data-track="report" type="button">Read the evaluation report <span aria-hidden="true">→</span></button>
+          <button class="shelf-report" data-track="evidence" type="button">Inspect studio evidence <span aria-hidden="true">↗</span></button>
         </div>
       </div>
       <section class="shelf-notes" aria-label="Evidence and availability">
@@ -195,7 +197,7 @@
               <button id="try-demo-btn" type="button" class="cta"><span class="play" aria-hidden="true"></span>Try recorded demo</button>
             </div>
             <span class="footnote">Edit in your browser · No upload needed</span>
-            <div class="shelf-access"><button type="button" id="browse-demos" data-track="collection">Browse demos ↗</button></div>
+            <div class="shelf-access"><button type="button" id="browse-demos" data-track="collection">Browse demos ↗</button><button type="button" id="browse-evidence" data-track="evidence">Studio evidence ↗</button></div>
           </div>
           <div id="tour" class="stage-wrap" hidden>
             <div id="tour-tag" class="tag">01 / Listen</div>
@@ -319,6 +321,221 @@
 
 
     <!-- VIEW 2: SCRIPT REVIEW -->
+    <section id="view-evidence" class="app-view" data-view="evidence" hidden aria-labelledby="evidence-title">
+      <div class="ev-hero">
+        <div class="ev-intro">
+          <div class="ev-kicker"><span></span> LISTENING ROOM / SESSION LEDGER</div>
+          <h1 id="evidence-title" tabindex="-1">Studio evidence<span>.</span></h1>
+          <p class="ev-lead">What actually ran, what you can try, and what still needs a human check.</p>
+          <p class="ev-intro-note">The public studio replays saved results. Local measurements below describe individual recorded checks, not live service availability or general accuracy.</p>
+          <div class="ev-actions">
+            <button class="ev-primary" type="button" data-track="collection">Try the recorded demos <span aria-hidden="true">↗</span></button>
+            <button class="ev-secondary" type="button" data-track="create">Edit your own captions <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <figure class="ev-art" aria-hidden="true">
+          <div class="ev-record"></div>
+          <div class="ev-sleeve">
+            <div class="ev-sleeve-head"><strong>BOLOBETTER</strong><span>BB / 03</span></div>
+            <div class="ev-sleeve-body"><small>RECORDED</small><b>SESSION<br>LEDGER.</b><span class="ev-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="ev-stamp">NO NEW<br>INFERENCE</div>
+            <div class="ev-sleeve-foot">EVIDENCE · LIMITS · HUMAN REVIEW</div>
+          </div>
+        </figure>
+      </div>
+
+      <div class="ev-summary" aria-label="Session record categories">
+        <div><span class="ev-status ev-try">Try here</span><strong>03</strong><small>Recorded workflows you can open</small></div>
+        <div><span class="ev-status ev-local">Measured locally</span><strong>04</strong><small>Individual saved checks, no live call here</small></div>
+        <div><span class="ev-status ev-boundary">Offline / gated</span><strong>01</strong><small>Unverified integrations group</small></div>
+      </div>
+
+      <div class="ev-index">
+        <div>
+          <div class="ev-kicker">THE RECORDS / 01–08</div>
+          <h2 id="ev-index-title">Inspect the sessions.</h2>
+        </div>
+        <div class="ev-filter" role="group" aria-label="Filter session evidence">
+          <button type="button" data-evidence-filter="all" aria-pressed="true">All records</button>
+          <button type="button" data-evidence-filter="try" aria-pressed="false">Try here</button>
+          <button type="button" data-evidence-filter="local" aria-pressed="false">Measured locally</button>
+          <button type="button" data-evidence-filter="boundary" aria-pressed="false">Offline / gated</button>
+        </div>
+      </div>
+      <p class="ev-count" id="ev-count" role="status" aria-live="polite">Showing 8 of 8 session records.</p>
+      <div class="ev-grid" aria-labelledby="ev-index-title">
+        <article class="ev-card" data-evidence-kind="try" aria-labelledby="ev-record-1">
+          <div class="ev-card-head"><span class="ev-ref">01 / TRANSCRIBE &amp; REVIEW</span><span class="ev-status ev-try">Try here</span></div>
+          <h3 id="ev-record-1">Saaras v4 + Sarvam 105B</h3>
+          <p class="ev-card-description">The original Meghalaya script and recorded, word-timed Hindi transcript.</p>
+          <div class="ev-proof"><b>72/73</b><span>normalized words matched<br><strong>1.37% WER</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Audio</dt><dd>25.896 s</dd></div><div><dt>105B confidence</dt><dd>0.95</dd></div><div><dt>Hindi SRT</dt><dd>11 cues</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions">
+            <button class="ev-primary" type="button" data-track="script-review">Review the spelling <span aria-hidden="true">→</span></button>
+            <button class="ev-secondary" type="button" data-track="listen">Try the changed word <span aria-hidden="true">↗</span></button>
+          </div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Recorded spelling</dt><dd><span lang="hi">नदियाँ / नदियां</span> · 5.314–5.712 s. 105B labeled it an orthographic variant.</dd></div>
+              <div><dt>Controlled test</dt><dd><span lang="hi">धीरे / तेज़</span> · 5.746–6.039 s. One word was deliberately changed in a copy of the script; no new model error or call.</dd></div>
+              <div><dt>Boundary</dt><dd>Confidence applies to the text classification. WER alone cannot establish pronunciation. Listen and decide.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#what-has-been-observed" target="_blank" rel="noopener noreferrer">Read the documented methodology ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card" data-evidence-kind="try" aria-labelledby="ev-record-2">
+          <div class="ev-card-head"><span class="ev-ref">02 / TRANSLATE &amp; EDIT</span><span class="ev-status ev-try">Try here</span></div>
+          <h3 id="ev-record-2">Mayura · Tamil captions</h3>
+          <p class="ev-card-description">The saved Hindi-to-Tamil sentence translation, with timing kept fixed.</p>
+          <div class="ev-proof"><b>6</b><span>sentence-group cues<br><strong>2 meaning shifts to review</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Source</dt><dd>322 chars</dd></div><div><dt>Saved requests</dt><dd>6</dd></div><div><dt>Elapsed</dt><dd>8.59 s</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions"><button class="ev-primary" type="button" data-track="captions">Open Tamil editor <span aria-hidden="true">→</span></button></div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Cue 02</dt><dd>The Tamil draft added an unsupported “fastest in India” claim.</dd></div>
+              <div><dt>Cue 03</dt><dd>The draft changed guiding roots across a river into planting rubber trees.</dd></div>
+              <div><dt>Boundary</dt><dd>Review all six groups with a bilingual listener. Other language options belong to the local app; this public editor uses the recorded Tamil draft only.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/public/fixtures/meghalaya_tamil_sentence_demo.json" target="_blank" rel="noopener noreferrer">Inspect the public recorded fixture ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card" data-evidence-kind="try" aria-labelledby="ev-record-3">
+          <div class="ev-card-head"><span class="ev-ref">03 / LISTENING COMPARISON</span><span class="ev-status ev-try">Try here</span></div>
+          <h3 id="ev-record-3">TTS · Voice Quality Lab</h3>
+          <p class="ev-card-description">One recorded A/B pair, with separate automated text metrics and human ratings.</p>
+          <div class="ev-proof"><b>1.37%</b><span>WER on both readings<br><strong>1 unblinded listener</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Original A</dt><dd>25.896 s</dd></div><div><dt>Synthesized B</dt><dd>24.10 s</dd></div><div><dt>B latency</dt><dd>2,561.4 ms</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions"><button class="ev-primary" type="button" data-track="voice-lab">Listen to original &amp; rate <span aria-hidden="true">→</span></button></div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Pair ratings</dt><dd>Naturalness / clarity / pronunciation: A 3 / 4 / 3 and B 5 / 5 / 5, on a 1–5 scale.</dd></div>
+              <div><dt>TTS checks</dt><dd>Three other short prompts: 389 characters, 31.68 s total generated audio, 0 warnings; qualitative review only.</dd></div>
+              <div><dt>Boundary</dt><dd>Only original A is publicly playable. Synthesized B and private settings stay local. These observations establish no general voice ranking.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#day-2-three-case-creator-benchmark-sarvams-latest-tts-model" target="_blank" rel="noopener noreferrer">Read the anonymized evaluation ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card" data-evidence-kind="local" aria-labelledby="ev-record-4">
+          <div class="ev-card-head"><span class="ev-ref">04 / PDF TO SCRIPT</span><span class="ev-status ev-local">Measured locally</span></div>
+          <h3 id="ev-record-4">Document AI · Script import</h3>
+          <p class="ev-card-description">One clean, non-sensitive, one-page Hindi/Hinglish PDF was parsed in the local app.</p>
+          <div class="ev-proof"><b>72/72</b><span>spoken words present<br><strong>8.42 s completed</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Body chars</dt><dd>380/380</dd></div><div><dt>Paragraphs</dt><dd>4/4</dd></div><div><dt>Chrome removed</dt><dd>2 blocks</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions"><button class="ev-secondary" type="button" data-track="create">Bring your reviewed script <span aria-hidden="true">→</span></button></div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Method</dt><dd>Compared the extracted body to the known source text. Header and footer/page-number blocks were filtered out.</dd></div>
+              <div><dt>Local workflow</dt><dd>Single-page guard and editable preview before applying the script; no new parse from this page.</dd></div>
+              <div><dt>Boundary</dt><dd>One digitally rendered PDF only. No guarantee for scans, tables or multipage files. This card discloses metrics, not the private test PDF or transcript.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#single-page-document-ai-pdf-import-check-local-app-only" target="_blank" rel="noopener noreferrer">Read the local PDF-check record ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card" data-evidence-kind="local" aria-labelledby="ev-record-5">
+          <div class="ev-card-head"><span class="ev-ref">05 / VOICE TO SCRIPT</span><span class="ev-status ev-local">Measured locally</span></div>
+          <h3 id="ev-record-5">Dictate · Creator draft</h3>
+          <p class="ev-card-description">One local voice-to-text drafting request, with raw and cleaned previews kept separate.</p>
+          <div class="ev-proof"><b>20</b><span>words drafted<br><strong>706.33 ms</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Source clip</dt><dd>9.6 s</dd></div><div><dt>Vocabulary</dt><dd>1 correction</dd></div><div><dt>Retries / warnings</dt><dd>0 / 0</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions"><button class="ev-secondary" type="button" data-track="create">Review your own draft <span aria-hidden="true">→</span></button></div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Saved mode</dt><dd>hi-IN · codemix · clean. The request succeeded with one custom-vocabulary correction.</dd></div>
+              <div><dt>Local workflow</dt><dd>Creator chooses Apply, Use original or Discard. A draft is text only, not timestamped captions.</dd></div>
+              <div><dt>Boundary</dt><dd>The private audio and full transcript are not available publicly. One short clip does not establish general accuracy or pronunciation.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#voice-to-script-drafting-check-via-sarvam-dictate-local-app-only" target="_blank" rel="noopener noreferrer">Read the local draft-check record ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card" data-evidence-kind="local" aria-labelledby="ev-record-6">
+          <div class="ev-card-head"><span class="ev-ref">06 / SECOND OPINION</span><span class="ev-status ev-local">Measured locally</span></div>
+          <h3 id="ev-record-6">Token Factory</h3>
+          <p class="ev-card-description">A saved text-only advisory check for one mismatch; no audio was evaluated.</p>
+          <div class="ev-proof"><b>0.95</b><span>classification confidence<br><strong>Keep transcript · no auto-edit</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Successful check</dt><dd>1,293.72 ms</dd></div><div><dt>Result</dt><dd>Text variant</dd></div><div><dt>Retries</dt><dd>0</dd></div>
+          </dl>
+          <div class="ev-actions ev-card-actions"><button class="ev-secondary" type="button" data-track="script-review">Open the saved review <span aria-hidden="true">→</span></button></div>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; limits</summary>
+            <dl class="ev-ledger">
+              <div><dt>Attempt 01</dt><dd>Authentication failed; no model output. Kept separate from successful check.</dd></div>
+              <div><dt>Attempt 02</dt><dd>Text classification: orthographic_variant; recommendation: keep_transcript; no automatic change.</dd></div>
+              <div><dt>Boundary</dt><dd>One local text-only second opinion, disabled by default. Deterministic meaning checks take precedence; audio still needs a listener.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#token-factory-second-opinion-check-phase-9-local-app-only" target="_blank" rel="noopener noreferrer">Read both recorded attempts ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card ev-dub" data-evidence-kind="local" aria-labelledby="ev-record-7">
+          <div class="ev-card-head"><span class="ev-ref">07 / DUB &amp; REVIEW</span><span class="ev-status ev-local">Measured locally</span></div>
+          <h3 id="ev-record-7">Content Studio Dubbing</h3>
+          <p class="ev-card-description">One authorized Hindi-to-English local dub. The returned audio and subtitle timing were separate from the original.</p>
+          <div class="ev-proof"><b>7.00 s</b><span>source and returned audio<br><strong>16.54 s elapsed</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Output SRT</dt><dd>2 cues</dd></div><div><dt>Jobs</dt><dd>1</dd></div><div><dt>Output WAV</dt><dd>44.1 kHz</dd></div>
+          </dl>
+          <details class="ev-notes">
+            <summary>Inspect the evidence &amp; local interface</summary>
+            <dl class="ev-ledger">
+              <div><dt>Recorded run</dt><dd>Hindi → English, single speaker, preset voice, cloning and editor flow disabled. One ambiguous start recovered through status polling on the same job.</dd></div>
+              <div><dt>Export</dt><dd>7.00 s, stereo 24-bit PCM WAV and two generated subtitle cues on a separate dubbed timeline.</dd></div>
+              <div><dt>Boundary</dt><dd>Local API disabled by default. No independent listening score, private audio, complete transcript, or job ID published.</dd></div>
+            </dl>
+            <figure class="ev-screenshot">
+              <img src="/evidence/dubbing-room-local.png" alt="Actual local BoloBetter Dubbing Room interface, with empty audio chooser, unchecked consent and Create dub disabled." loading="lazy" width="1440" height="1034">
+              <figcaption>Actual local interface capture, dubbing off. This is not a capture of the completed live job.</figcaption>
+            </figure>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#content-studio-dubbing-phase-10-local-module" target="_blank" rel="noopener noreferrer">Read the single-job verification record ↗</a>
+          </details>
+        </article>
+
+        <article class="ev-card ev-experimental" data-evidence-kind="boundary" aria-labelledby="ev-record-8">
+          <div class="ev-card-head"><span class="ev-ref">08 / CONTROL ROOM BOUNDARIES</span><span class="ev-status ev-boundary">Offline / gated</span></div>
+          <h3 id="ev-record-8">Prism · Voice Agents · Cowork</h3>
+          <p class="ev-card-description">The local adapters remain experimental and off by default. No verified live provider result is claimed here.</p>
+          <div class="ev-proof ev-proof-muted"><b>OFF</b><span>by default<br><strong>Offline verification only</strong></span></div>
+          <dl class="ev-metrics">
+            <div><dt>Prism</dt><dd>Mocked checks</dd></div><div><dt>Cowork</dt><dd>Unverified</dd></div><div><dt>Voice Agents</dt><dd>Unverified</dd></div>
+          </dl>
+          <details class="ev-notes">
+            <summary>Inspect the exact boundaries</summary>
+            <dl class="ev-ledger">
+              <div><dt>Prism</dt><dd>Local advisory adapter with deterministic rules; tested with mocks, not a live classification claim.</dd></div>
+              <div><dt>Cowork</dt><dd>A saved configuration exists, but unresolved attachments block a verified release-checklist run.</dd></div>
+              <div><dt>Voice Agents</dt><dd>A prior connection attempt ended before confirmed interaction. No live audio or QA coaching verified.</dd></div>
+            </dl>
+            <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/control-room.md" target="_blank" rel="noopener noreferrer">Read Control Room verification notes ↗</a>
+          </details>
+        </article>
+      </div>
+      <div class="ev-footer-notes">
+        <div><h2>Evidence, not a verdict.</h2><p>Recorded metrics show what happened in specific tests. They do not establish universal accuracy, translation quality, or service uptime. Creators make the final wording and listening decisions.</p></div>
+        <div class="ev-actions"><button type="button" class="ev-primary" data-track="report">Open evaluation report <span aria-hidden="true">→</span></button><a class="ev-secondary" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md" target="_blank" rel="noopener noreferrer">Read full methodology ↗</a></div>
+      </div>
+      <button class="ev-back" type="button" data-track="collection">← Back to recorded demos</button>
+    </section>
+
     <section id="view-script-review" class="app-view" data-view="script-review" hidden aria-label="Script Review">
       <div class="view-head">
         <div>
@@ -1072,6 +1289,7 @@
       <button type="button" class="nav-tab" data-view="report" style="--order: 4"><small>05</small><strong>Evaluation report</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="create" style="--order: 5"><small>06</small><strong>Check my own audio</strong><i aria-hidden="true">→</i></button>
       <button type="button" class="nav-tab" data-view="public-custom" style="--order: 6"><small>07</small><strong>Automatic check · Gated</strong><i aria-hidden="true">→</i></button>
+      <button type="button" class="nav-tab" data-view="evidence" style="--order: 7"><small>08</small><strong>Studio evidence · Recorded</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
       <button type="button" class="nav-tab shelf-menu" data-view="collection">Browse recorded demos ↗</button>
@@ -1086,6 +1304,7 @@
   <script src="/caption-row.js"></script>
   <script src="/caption-tools.js"></script>
   <script src="/creator.js"></script>
+  <script src="/evidence.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
