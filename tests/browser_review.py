@@ -64,6 +64,41 @@ def tools(page, view):
     expect(page.locator("#toolbox-drawer")).to_be_hidden()
 
 
+def check_next_actions(page):
+    panel = page.locator("#after-export")
+    expect(panel).to_be_visible()
+    expect(panel.locator("button").first).to_be_focused()
+    # A bottom notification once overlapped the last row on narrow phones.
+    page.wait_for_function("""() => [...document.querySelectorAll('#after-export button')].every(button => {
+        const {left, top, width, height} = button.getBoundingClientRect();
+        return height >= 44 && button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    })""")
+
+
+def check_collection(page, label):
+    page.locator("#browse-demos").press("Enter")
+    expect(page.locator("#view-collection")).to_be_visible()
+    expect(page.locator(".tracks button")).to_have_count(4)
+    expect(page.locator("#shelf-title")).to_be_focused()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.locator(".sleeve-art").evaluate("el => !el.getAnimations({subtree:true}).length")
+    capture(page, label + "-collection")
+    for detail in page.locator(".shelf-notes summary").all():
+        detail.press("Enter")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        detail.press("Enter")
+    page.locator(".tracks [data-track='script-review']").click()
+    for view in ("script-review", "captions", "voice-lab", "report"):
+        expect(page.locator("#view-" + view)).to_be_visible()
+        expect(page.locator("#track-bar")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if view != "report":
+            page.locator("#track-next").click()
+    page.locator("#track-bar [data-track='collection']").click()
+    page.locator(".shelf-home").press("Enter")
+    expect(page.locator("#start-screen")).to_be_visible()
+
+
 def guided(page, label):
     expect(page.locator("#hero-title")).to_contain_text("Catch")
     expect(page.locator("#hero-title")).to_contain_text("wrong word.")
@@ -82,6 +117,7 @@ def guided(page, label):
     expect(page.locator("html")).to_have_class("still")
     expect(page.locator("#motion")).to_contain_text("Motion off")
     if label.startswith("public-"):
+        check_collection(page, label)
         tools(page, "captions")
         expect(page.locator(".cs-cue-input")).to_have_count(6)
         assert page.locator("#view-captions").evaluate("(v) => !v.getAnimations({subtree:true}).length")
@@ -131,7 +167,10 @@ def guided(page, label):
     expect(page.locator("#file-info")).to_contain_text("11 captions")
     capture(page, label + "-export")
     assert download(page, "#tour-next").strip() == OBSERVED.strip()
+    check_next_actions(page)
+    capture(page, label + "-next")
     page.locator("#tour-back").click()
+    expect(page.locator("#after-export")).to_have_count(0)
     expect(page.locator("body")).to_have_attribute("data-scene", "review")
     page.locator('input[value="script"]').check()
     main.click()
@@ -189,6 +228,7 @@ def review(page, label):
     expect(page.locator("#quick-download")).to_be_enabled()
     capture(page, label + "-accepted")
     edited = download(page, "#quick-download")
+    check_next_actions(page)
     assert edited.strip() == OBSERVED.replace("नदियां", "नदियाँ").strip()
     assert [line for line in edited.splitlines() if " --> " in line] == TIMES
     page.reload(wait_until="domcontentloaded")
@@ -261,8 +301,11 @@ def custom_caption_isolation(page, saved_tamil):
     assert download(page, "#download-srt-btn").strip().splitlines() == [
         "1", "00:00:00,200 --> 00:00:00,850", "पंद्रह"
     ]
+    expect(page.locator("#after-export [data-next='captions']")).to_have_count(0)
+    expect(page.locator("#after-export")).not_to_contain_text("Tamil")
     assert before == page.evaluate("JSON.stringify(localStorage)")
-    tools(page, "script-review")
+    page.locator("#after-export [data-next='script-review']").click()
+    expect(page.locator("#cue-text")).to_contain_text("पंद्रह")
     page.locator("#sr-clear-custom-btn").click()
     page.wait_for_function("() => document.querySelector('#audio-player').duration > 25")
     expect(page.locator("#cue-text")).to_contain_text("नदियाँ")
@@ -301,6 +344,12 @@ def public_edits(page):
     page.reload(wait_until="domcontentloaded")
     expect(cue).to_have_value(edited)
     srt = download(page, "#cs-download-srt-btn")
+    check_next_actions(page)
+    page.locator("#after-export [data-next='voice-lab']").click()
+    expect(page.locator("#view-voice-lab")).to_be_visible()
+    page.locator("#track-bar [data-track='collection']").click()
+    page.locator(".tracks [data-track='captions']").click()
+    expect(cue).to_have_value(edited)
     assert edited in srt
     assert [line for line in srt.splitlines() if " --> " in line] == [
         c["start_srt"] + " --> " + c["end_srt"] for c in TAMIL["cues"]

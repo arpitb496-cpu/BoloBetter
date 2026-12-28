@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/fonts/instrument-sans/font.css" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/guide.css" />
+  <link rel="stylesheet" href="/collection.css" />
 </head>
 <body data-scene="home">
   <div class="texture" aria-hidden="true"></div>
@@ -30,6 +31,77 @@
   <main id="main-content" class="page-shell">
     <div id="error-banner" class="notice-bar is-error hidden" role="alert"></div>
 
+    <nav id="track-bar" aria-label="Demo navigation" hidden>
+      <button type="button" data-track="collection">← All demos</button>
+      <button type="button" id="track-next" data-track="captions">Tamil captions →</button>
+    </nav>
+    <section id="view-collection" class="app-view" data-view="collection" hidden aria-labelledby="shelf-title">
+      <div class="shelf-layout">
+        <figure class="sleeve">
+          <div class="sleeve-art" aria-hidden="true">
+            <div class="sleeve-disc"><span>बोलो</span></div>
+            <div class="sleeve-print">
+              <div><b>BOLOBETTER RECORDS</b><span>BB–01</span></div>
+              <strong lang="hi">मेघालय</strong>
+              <small>MEGHALAYA</small>
+              <svg viewBox="0 0 400 265" fill="none" focusable="false">
+                <circle cx="268" cy="87" r="75" fill="#de421a"/>
+                <path fill="#80a9a0" d="M0 89Q45 19 90 55T149 80Q175 76 192 104T246 120Q270 135 302 107T357 82L400 65V265H0Z"/>
+                <path fill="#416e62" d="M0 53Q57 129 101 110Q144 99 194 153L250 125Q271 112 292 129Q325 138 346 103L400 42V265H0Z"/>
+                <path fill="#213c32" d="M0 115Q54 94 111 140Q140 160 204 163L268 170Q322 147 356 115L400 107V265H0Z"/>
+                <path fill="#f9e9bb" d="M204 163Q238 167 209 174Q137 189 228 190C391 193 331 240 194 245Q151 249 159 265H31C31 242 80 230 171 227C308 222 317 202 211 199C106 195 131 181 196 174Q223 170 204 163Z"/>
+                <g stroke="#1b3029" stroke-width="2.5" stroke-linecap="round">
+                  <path d="M148 42q9-3 15 5q2-9 13-11m7-12q6-1 10 3q2-5 8-6m-74 4q7-1 11 3q2-5 8-7"/>
+                </g>
+                <g fill="#182620">
+                  <defs><path id="fir" d="M-3 0h6l-1-13 20 2-13-21 10 2L7-51l8 3L0-79l-14 31 8-3-12 21 9-2-13 21 20-2Z"/></defs>
+                  <use href="#fir" transform="translate(11 201) scale(1.6)"/><use href="#fir" transform="translate(41 205) scale(1.1)"/><use href="#fir" transform="translate(69 208) scale(.75)"/>
+                  <use href="#fir" transform="translate(381 208) scale(1.9)"/><use href="#fir" transform="translate(350 209) scale(1.15)"/><use href="#fir" transform="translate(333 196) scale(.6)"/>
+                  <path d="M0 182L90 206L0 245ZM400 169L329 212L316 265H400Z"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+          <figcaption><span>Hindi narration</span><span>25.90 s &nbsp; / &nbsp; Mono</span></figcaption>
+        </figure>
+        <div class="shelf-copy">
+          <div class="tag">Listening Room · Recorded demos</div>
+          <h1 id="shelf-title" tabindex="-1">Pick a track<span>.</span></h1>
+          <p>One recording. Four ways to check it.</p>
+          <nav class="tracks" aria-label="Recorded workflows">
+            <button type="button" data-track="listen"><b>A1</b><span>Catch a changed word<small>We changed “fast” to “slowly” in the script. Listen for it.</small></span><i aria-hidden="true">↗</i></button>
+            <button type="button" data-track="script-review"><b>A2</b><span>Check a spelling<small>Compare <span lang="hi">नदियाँ</span> and <span lang="hi">नदियां</span> against the original audio.</small></span><i aria-hidden="true">↗</i></button>
+            <button type="button" data-track="captions"><b>B1</b><span>Edit Tamil captions<small>Check two changes in meaning across six timed cues.</small></span><i aria-hidden="true">↗</i></button>
+            <button type="button" data-track="voice-lab"><b>B2</b><span>Rate the narration<small>Listen to the original and score its clarity.</small></span><i aria-hidden="true">↗</i></button>
+          </nav>
+          <button class="shelf-report" data-track="report" type="button">Read the evaluation report <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <section class="shelf-notes" aria-label="Evidence and availability">
+        <div class="shelf-caption"><strong>Session notes</strong><span>Recorded examples · No live model calls</span></div>
+        <details>
+          <summary>What can I verify here?</summary>
+          <p>The guided example changes one word in the script. The original Saaras transcript and Sarvam 105B review flag a spelling difference. Neither proves a pronunciation error. Mayura’s Tamil draft needs a human check.</p>
+          <p>Only the original narration is playable here. The voice comparison is from one unblinded listener. The synthesized track stays private. Edits and ratings stay in this browser.</p>
+        </details>
+        <details>
+          <summary>What ran in the local studio?</summary>
+          <dl>
+            <div><dt>Document AI</dt><dd>One clean PDF matched all 72 spoken words. The creator still checks the imported script.</dd></div>
+            <div><dt>Dictate</dt><dd>One 9.6 s recording produced a 20-word draft with one vocabulary correction. Drafting does not set subtitle timing.</dd></div>
+            <div><dt>Token Factory</dt><dd>One text-only second opinion recommended keeping the transcript after an earlier authentication failure. No automatic edit.</dd></div>
+            <div><dt>Content Studio Dubbing</dt><dd>One 7 s Hindi clip produced an English dub with two subtitle cues. The same job was recovered after an uncertain start. Dub timing is separate.</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>What’s gated or experimental?</summary>
+          <p>Custom uploads are gated and disabled by default. This collection uses saved results and the original audio. Use the local studio for your own recordings.</p>
+          <p>Prism, Voice Agents and Cowork (Managed Agents) are experimental, off by default and unverified end to end. No live coaching or release checklist is demonstrated here.</p>
+        </details>
+      </section>
+      <button class="shelf-home" type="button" data-track="home">← Back to the Listening Room</button>
+    </section>
+
     <section id="view-home" class="app-view room" data-view="home" aria-label="Start">
       <div id="body">
         <section id="paper" tabindex="-1" aria-label="Current view">
@@ -39,9 +111,10 @@
             <p class="lead">Check your voiceover against your script. Fix captions before you publish.</p>
             <div class="start-actions">
               <button id="try-demo-btn" type="button" class="cta primary"><span class="play" aria-hidden="true"></span>Try recorded demo</button>
-              <button id="own-clip" type="button" class="cta">Check my own audio <span aria-hidden="true" class="arrow">→</span></button>
+              <button type="button" id="browse-demos" data-track="collection" class="cta">Browse demos <span aria-hidden="true" class="arrow">↗</span></button>
             </div>
-            <span class="footnote">Recorded sample · We changed one word in the script. Public custom upload is gated and disabled by default.</span>
+            <span class="footnote">We changed one word in the script.</span>
+            <div class="shelf-access"><button type="button" id="own-clip">Check my own audio</button><span>Gated · Disabled by default</span></div>
           </div>
           <div id="tour" class="stage-wrap" hidden>
             <div id="tour-tag" class="tag">01 / Listen</div>
@@ -918,7 +991,8 @@
       <button type="button" class="nav-tab" data-view="public-custom" style="--order: 5"><small>06</small><strong>Check my own audio</strong><i aria-hidden="true">→</i></button>
     </nav>
     <div class="bottomNote">
-      <span>Recorded examples only · Static browser demo · Works offline</span>
+      <button type="button" class="nav-tab shelf-menu" data-view="collection">Browse recorded demos ↗</button>
+      <span>Recorded examples · Browser-local edits</span>
       <a href="https://github.com/arpitb496-cpu/BoloBetter#run-the-full-application-locally" rel="noreferrer" target="_blank">Local setup for uploads ↗</a>
       <button id="reset-demo-btn" type="button" class="btn-quiet">Reset demo</button>
     </div>

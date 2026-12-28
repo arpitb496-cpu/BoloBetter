@@ -1488,3 +1488,76 @@ html.still .deck .platter {
   #view-home h1 { font-size: clamp(36px, 12.6vw, 46px); }
   #view-home h1 .row { white-space: normal; }
 }
+
+/* Small paper insert, revealed only after an SRT download begins. */
+#after-export {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0 20px;
+  flex-wrap: wrap;
+  width: min(100%, 520px);
+  min-width: 0;
+  margin: 14px 0 4px;
+  padding: 13px 20px 6px;
+  color: var(--ink);
+  background: #fffaea;
+  border: 1px solid #211f1836;
+  border-radius: 3px;
+  box-shadow: 0 3px 0 #211f1814, 0 10px 15px -12px #281e1380;
+  scroll-margin-block: 16px;
+}
+#after-export strong {
+  width: 100%;
+  padding: 0 0 9px;
+  border-bottom: 1px dashed #271e1660;
+  font: 700 11px/1.3 var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#after-export strong::before {
+  content: "";
+  display: inline-block;
+  height: 12px;
+  width: 12px;
+  vertical-align: -2px;
+  margin-right: 8px;
+  background: radial-gradient(circle, var(--paper) 11%, var(--red) 13% 37%, var(--ink) 39%);
+  border-radius: 50%;
+}
+#after-export button {
+  padding: 3px 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  border: 0;
+  min-height: 44px;
+  font: 550 15px/1.3 var(--face);
+  letter-spacing: -.015em;
+}
+#after-export button:first-of-type {
+  width: 100%;
+  color: #a42d11;
+  font-weight: 700;
+  font-size: 18px;
+}
+#after-export button:hover { text-decoration: underline; text-underline-offset: 4px; }
+#after-export button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) #after-export { animation: insert-slip .32s var(--time) both; }
+  @keyframes insert-slip { from { opacity: 0; transform: translateY(-8px) rotate(-1deg); } }
+}
+@media (max-width: 560px) {
+  #after-export { padding: 12px 14px 4px; gap: 0 14px; }
+  #after-export button { font-size: 14px; }
+  #after-export button:first-of-type { font-size: 16px; }
+}
+
+@media (max-width: 375px) {
+  body[data-scene="export"] #tour .reviewEnd { gap: 8px; }
+  body[data-scene="export"] #tour .reviewEnd .cta { font-size: 14px; padding: 0 11px; gap: 6px; }
+  body[data-scene="export"] #tour-back { font-size: 14px; padding-inline: 0; }
+  #after-export button { font-size: 13px; }
+  #after-export { column-gap: 11px; padding-inline: 11px; }
+}

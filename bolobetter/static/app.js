@@ -108,7 +108,8 @@ function setActiveView(viewName, options = {}) {
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
   if (typeof guide !== "undefined") {
     guide.closeDrawer();
-    if (currentActiveView === "home" && target !== "home") guide.leave(target);
+    guide.clearNext();
+    if (currentActiveView === "home") guide.leave(target);
     else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
   } else if (target !== "home") {
     document.body.dataset.scene = target;
@@ -1263,6 +1264,7 @@ downloadSrtBtn.addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  guide.afterExport("hindi", !currentIsRecordedDemo);
 });
 
 clearSessionBtn.addEventListener("click", async () => {
@@ -2360,6 +2362,7 @@ function renderCaptionCuesEditor(cues, translationUnit = "cue") {
       targetLang: currentCaptionTranslation.target_language_code || "",
       label: `Edited translation for cue ${cue.index}`,
       onEdit(value) {
+        guide.clearNext();
         if (value.trim() !== cue.translated_text.trim()) csDraftEdits.set(cue.index, value);
         else csDraftEdits.delete(cue.index);
         syncCueEditStatus();
@@ -2679,6 +2682,7 @@ csDownloadSrtBtn.addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  guide.afterExport("translation", !currentIsRecordedDemo);
 });
 
 csSendTtsBtn.addEventListener("click", () => {
@@ -2718,6 +2722,14 @@ csSendTtsBtn.addEventListener("click", () => {
 
 document.getElementById("own-clip").addEventListener("click", () => setActiveView("upload"));
 const guide = createGuide({
+  onExitToStudio: (view) => {
+    setActiveView(view);
+    const heading = document.querySelector("#view-" + view + " :is(h1,h2)");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  },
   fixture: "/static/meghalaya_contrast.json",
   getAudio: async () => {
     await sessionReady;

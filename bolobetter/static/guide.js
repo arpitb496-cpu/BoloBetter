@@ -341,7 +341,61 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
     });
   }
 
+  // Attach beside the control that actually initiated an SRT download.
+  // No overlay, automatic redirect, playback, download contents or stored progress.
+  function clearNext() {
+    get("after-export")?.remove();
+  }
+
+  function afterExport(kind, custom = false) {
+    clearNext();
+    const isTour = kind === "tour";
+    const isReview = !get("view-script-review").hidden;
+    const isTranslation = kind === "translation";
+    const shelf = get("view-collection");
+    const anchor = isTour ? get("file-info")
+      : isReview ? get("quick-download").closest(".cue-preview")
+      : get(isTranslation ? "cs-download-srt-btn" : "download-srt-btn")
+          .closest(".studio-actions, .view-head, .export-actions");
+    if (!anchor) return;
+    const panel = document.createElement("nav");
+    panel.id = "after-export";
+    panel.setAttribute("aria-label", "After subtitle download");
+    const label = document.createElement("strong");
+    label.textContent = isTour ? "Up next" : "Download started · Up next";
+    panel.append(label);
+    function add(view, text) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.next = view;
+      button.textContent = text;
+      button.addEventListener("click", () => {
+        onExitToStudio(view, custom);
+      });
+      panel.append(button);
+    }
+    if (isTour) {
+      restartBtn.hidden = true;
+      add("script-review", "Check the original spelling →");
+      add("captions", shelf ? "Tamil captions" : "Captions & languages");
+    } else if (isReview) {
+      add("captions", custom && shelf ? "View full subtitles →" : "Review captions →");
+    } else {
+      if (!custom && shelf) add(isTranslation ? "voice-lab" : "captions",
+        isTranslation ? "Rate the narration →" : "Review Tamil captions →");
+      add("script-review", "Review transcript");
+    }
+    if (shelf) add("collection", "All demos");
+    add("home", "Listening Room");
+    // In the split editor the actions share a horizontal flex row.
+    const row = anchor.closest(".view-head") || anchor;
+    row.after(panel);
+    panel.querySelector("button").focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
+
   function showStep(n) {
+    clearNext();
     stop();
     epoch++;
     step = n;
@@ -538,6 +592,7 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
   }
 
   function leave(nextScene = "home") {
+    clearNext();
     epoch++;
     stop();
     step = 0;
@@ -607,10 +662,12 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 15000);
-      announce("Download started · " + filename);
+      // The inline status already announces the download. Avoid covering the next actions.
+      announce("");
       message.textContent = match
-        ? "Download started. Look for meghalaya-reviewed.srt in your downloads."
-        : "Script draft downloaded. It still differs from the recording.";
+        ? "Download started · meghalaya-reviewed.srt"
+        : "Draft download started. It still differs from the recording.";
+      afterExport("tour");
     }
   });
 
@@ -624,5 +681,5 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
     }
   });
 
-  return { leave, closeDrawer };
+  return { leave, closeDrawer, afterExport, clearNext };
 }

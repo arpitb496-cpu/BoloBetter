@@ -11,7 +11,7 @@ const CUSTOM_MAX_SCRIPT_CHARS = 2000;
 
 const SENTENCE_END_CHARS = new Set([".", "।", "॥", "?", "!"]);
 const TRAILING_PUNCT_CHARS = new Set([",", ".", "।", "॥", "?", "!", ";", ":"]);
-const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom"]);
+const VALID_VIEWS = new Set(["home", "script-review", "voice-lab", "captions", "report", "public-custom", "collection"]);
 
 const CATEGORY_LABELS = {
   orthographic_variant: "Orthographic variant",
@@ -223,12 +223,49 @@ function ensurePublicAudioLoaded(targetView) {
   }
 }
 
+// The record shelf only opens existing views. Never mix a temporary upload
+// with the saved transcript, translation, or participant evidence.
+const trackBar = document.getElementById("track-bar");
+const trackNext = document.getElementById("track-next");
+const nextTracks = new Map([
+  ["script-review", ["captions", "Tamil captions →"]],
+  ["captions", ["voice-lab", "Rate the narration →"]],
+  ["voice-lab", ["report", "Evaluation report →"]],
+  ["report", ["home", "Listening Room →"]],
+]);
+
+function openTrack(name, custom = false) {
+  const target = name === "listen" ? "home" : name;
+  if (!custom && activeReviewIsCustom && ["script-review", "captions"].includes(target)) {
+    if (!demoBundle) {
+      showError("The recorded example is unavailable. Reload to try again.");
+      return;
+    }
+    applyScriptReviewBundle(demoBundle);
+  }
+  setActiveView(target, { fromShelf: !custom });
+  if (name === "listen") {
+    document.getElementById("try-demo-btn").click();
+  } else {
+    const heading = document.querySelector("#view-" + target + " :is(h1,h2)");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+}
+
+document.querySelectorAll("[data-track]").forEach(button => {
+  button.addEventListener("click", () => openTrack(button.dataset.track));
+});
+
 function setActiveView(viewName, options = {}) {
   const { updateHash = true } = options;
   const target = VALID_VIEWS.has(viewName) ? viewName : "home";
   if (typeof guide !== "undefined") {
     guide.closeDrawer();
-    if (currentActiveView === "home" && target !== "home") guide.leave(target);
+    guide.clearNext();
+    if (currentActiveView === "home") guide.leave(target);
     else if (target === "home" && currentActiveView !== "home") document.body.dataset.scene = "home";
   } else if (target !== "home") {
     document.body.dataset.scene = target;
@@ -258,6 +295,9 @@ function setActiveView(viewName, options = {}) {
       pcInfoDialog.close();
     }
   }
+  const next = options.fromShelf && nextTracks.get(target);
+  trackBar.hidden = !next;
+  if (next) [trackNext.dataset.track, trackNext.textContent] = next;
   currentActiveView = target;
   if (target !== "home") document.body.dataset.scene = target;
 
@@ -963,6 +1003,7 @@ function updateSrtView() {
 function applyScriptReviewBundle(bundle, { isCustom = false, audioUrl = null } = {}) {
   if (!bundle || !bundle.analysis) return;
   const data = bundle.analysis;
+  guide.clearNext();
   activeReviewIsCustom = Boolean(isCustom);
   activeSrtTab = "observed";
 
@@ -1153,6 +1194,7 @@ function renderTamilFixtureSection() {
       label: `Edited Tamil translation for sentence ${cue.index}`,
       note: tamilSourceNotes[cue.index],
       onEdit(value) {
+        guide.clearNext();
         if (value.trim() !== cue.translated_text.trim()) csDraftEdits.set(cue.index, value);
         else csDraftEdits.delete(cue.index);
         syncCueEditStatus();
@@ -1229,6 +1271,7 @@ downloadSrtBtn.addEventListener("click", () => {
     srtOutputEl.value,
     "application/x-subrip;charset=utf-8"
   );
+  guide.afterExport("hindi", activeReviewIsCustom);
 });
 
 csSaveEditsBtn.addEventListener("click", () => {
@@ -1276,6 +1319,7 @@ csDownloadSrtBtn.addEventListener("click", () => {
     csTransSrt.value,
     "application/x-subrip;charset=utf-8"
   );
+  guide.afterExport("translation", activeReviewIsCustom);
 });
 
 vlPublicSaveBtn?.addEventListener("click", () => {
@@ -1993,6 +2037,7 @@ window.addEventListener("pagehide", () => {
 });
 
 const guide = createGuide({
+  onExitToStudio: openTrack,
   fixture: "/fixtures/meghalaya_contrast.json",
   getAudio: async () => {
     // Keep the walkthrough responsive on slow connections.

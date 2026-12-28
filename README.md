@@ -10,7 +10,7 @@ A Hindi and Hinglish voiceover quality and subtitle studio for Indian creators.
 
 Built solo by **Arpit Bhardwaj** · [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · Beta Testers track
 
-**216 offline tests passed** · Desktop + mobile verified · Human review by design
+**Recorded workflows** · Desktop and mobile · Human review before publishing
 
 </div>
 
@@ -31,7 +31,22 @@ A word can change a whole story. Automated transcripts and translations can look
 
 ![Guided listen-and-review flow with highlighted words and the recording selected](docs/listening-room-guided-review.png)
 
-This is a **controlled alignment test**: the recording and saved Saaras transcript are real; one word in a copied script draft was deliberately changed. It is not a newly observed ASR error or a new model review. All 11 timing lines are preserved whichever choice is exported.
+This is a **controlled alignment test**. We changed one word in a copy of the script and realigned the saved Saaras transcript locally. The original recording is unchanged. There was no new model call. Both downloads keep all 11 timing lines. The draft retains the mismatch and is labelled accordingly.
+
+**After downloading**, choose **Check the original spelling** for the next recording check, **Tamil captions** for translation review, **All demos** for the track list or **Listening Room** to start over. The guided choice is separate from the original transcript and Tamil draft.
+
+### Browse the recorded collection
+
+From this branch, serve just the static files with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the collection](http://127.0.0.1:8080/#collection). You can also choose **Browse demos** on the public start screen. The hosted link above may show the earlier build until this branch is reviewed and released.
+
+| Track | Try it | What the evidence supports |
+| --- | --- | --- |
+| A1 · Changed word | Listen for **तेज़** at 5.746–6.039 s, choose a word and download Hindi subtitles. | A deliberate change in the script can reverse the meaning. |
+| A2 · Spelling | Replay **नदियाँ / नदियां** in context and choose a spelling. | The saved 105B review describes an orthographic difference. Transcription alone cannot establish pronunciation. |
+| B1 · Tamil captions | Jump to cues 02 and 03, check the Hindi, edit and save before downloading. | Two meaning shifts need human review. All six sentence boundaries remain fixed. |
+| B2 · Narration | Listen to the original and record your own rating in this browser. | The report includes one unblinded comparison. Synthesized audio stays private. |
+
+These four tasks use **one authorized Meghalaya recording**. Session notes distinguish saved measurements from local-only and experimental tools. The public collection needs no account, client credentials or inference. The separate custom-upload gate stays disabled by default. The local app retains its own upload workflow.
 
 ## 02 — Inside the studio
 
@@ -74,12 +89,12 @@ All images above are actual browser captures of the application, not design mock
 | **Sarvam Prism** | Advisory meaning-change classification alongside deterministic rules | Local, default-off; mocked verification only |
 | **Token Factory** | Optional second opinion for the currently flagged word pair | Local, default-off; one successful live text-only check |
 | **Content Studio Dubbing** | Create a short translated audio track plus independent subtitle timing | Local, default-off; one successful authorized live job |
-| **Cowork / Managed Agents** | Advisory publish checklist from bounded review metadata, without audio or scripts | Local, default-off; mocked integration only, dedicated agent configuration and live check pending |
-| **Voice Agents** | Consent-gated, time-bounded web microphone QA session | Local, default-off; mocked SDK integration only, compatible SDK environment and reviewed app pending |
+| **Cowork / Managed Agents** | Advisory publish checklist from bounded review metadata, without audio or scripts | Experimental, local and off by default. A saved version exists. Unresolved attachments block a verified checklist run. |
+| **Voice Agents** | Consent-gated, time-bounded web microphone QA session | Experimental, local and off by default. A prior connection attempt ended before a confirmed interaction. No live audio was verified. |
 
 Deterministic checks distinguish harmless spelling/number formatting from critical numeric, currency, date and negation changes. Missing words without verified timing are not inserted automatically. The local Voice Lab also supports anonymous A/B listening, explicit ratings and a reveal after voting. Neither WER nor a model's text classification alone proves pronunciation quality.
 
-## 04 — Evidence, not marketing claims
+## 04 — Recorded evidence and limits
 
 | Evaluation | Measured observation | Boundary |
 | --- | --- | --- |
@@ -124,21 +139,21 @@ For authorized live use only, create a local `.env` from `.env.example` if it do
 
 ## Local Control Room (optional)
 
-The new Control Room presents two separate tools. Both are disabled by default and neither is exposed by the recorded public demo.
+Both agent adapters are experimental and disabled by default. No agent operation is available in the static collection.
 
-- The Release Assistant sends only public-safe review metadata to a dedicated, pinned Sarvam Managed Agent, with no external tools, no automatic editing or publishing, and a single bounded turn per local process. Its configuration and real provider response still require live verification.
-- Voice QA Coach reserves at most one active browser session, requires explicit consent and microphone permission, and stops on session close or timeout (maximum 120 seconds). It uses the official headless Voice Agents SDK in a compatible Python 3.11+ environment with a reviewed, tool-free app. No telephony or background microphone, and no application recording or transcript persistence. Sarvam may retain audio under its own policy.
-- No live agent call or provisioning has been performed. Leave these flags off until an owner explicitly configures and authorizes the test. See [Control Room verification and setup notes](docs/control-room.md).
+- **Release Assistant** checks owner scope, a live version pin, the saved files and empty attachment lists before sending any metadata. The saved configuration still has unresolved references. No checklist turn is verified.
+- **Voice QA Coach** requires a dedicated Voice Agents workspace key, reviewed web-only app, explicit consent and microphone permission. A previous connection attempt failed before acknowledgement. The offline tests exercise the real pinned SDK with synthetic transports. They cannot verify account access, a live conversation or voice quality.
+
+Leave both flags off. See [Control Room verification and setup notes](docs/control-room.md).
 
 ## Verify offline
 
 ```bash
 .venv/bin/python -m pytest -q
-# 216 tests passed on the combined Phase 10 + 11 checkpoint
 .venv/bin/python -m tests.browser_review
 ```
 
-The browser suite uses Playwright and an installed Chrome browser. It serves the public demo on loopback and tests the local app with fixture clients; recorded playback, word choices, SRT downloads, translation edits and reports require no live calls. Verified desktop (1440×900), mobile (390×844) and narrow mobile (320×720), including Phase 10's separate Dubbing Room tests.
+The Playwright suite uses installed Chrome and loopback servers. It checks the static collection, recorded playback, word choices, post-download navigation, custom-audio isolation, timing, Tamil edits and reports at 1440×900, 390×844 and 320×720. The FastAPI upload flow uses fixture clients. Four transport tests require the optional Voice SDK and skip on Python 3.9.
 
 ### Project map
 
