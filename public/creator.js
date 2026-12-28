@@ -9,6 +9,24 @@ function createCaptionStudio({tape, trackName, onGate}) {
   let source = "", duration = 0, audioTicket = 0, textTicket = 0;
   let loading = false, active = false, selected = 0, stopAt = null, frame = 0;
   let rows = [], original = [], differences = [], rough = false, hasScript = false;
+  // 23 formal Sarvam Translate language labels, plus manual-only Other.
+  // Labels apply to user-supplied text; they make no claim about live translation.
+  const languages = [["as-IN","Assamese"],["bn-IN","Bengali"],["brx-IN","Bodo"],["doi-IN","Dogri"],["en-IN","English"],["gu-IN","Gujarati"],["hi-IN","Hindi"],["kn-IN","Kannada"],["ks-IN","Kashmiri"],["kok-IN","Konkani"],["mai-IN","Maithili"],["ml-IN","Malayalam"],["mni-IN","Manipuri"],["mr-IN","Marathi"],["ne-IN","Nepali"],["or-IN","Odia"],["pa-IN","Punjabi"],["sa-IN","Sanskrit"],["sat-IN","Santali"],["sd-IN","Sindhi"],["ta-IN","Tamil"],["te-IN","Telugu"],["ur-IN","Urdu"],["other","Other (manual)"]];
+  const lang = id => el(id+"-lang").value;
+  const differentLanguages = () => lang("source") !== lang("target") || lang("source") === "other";
+  function setLanguageLabels() {
+    const multilingual = differentLanguages();
+    el("script-label").textContent = multilingual ? "Original recording script (optional reference)" : "Intended script";
+    el("captions-label").textContent = multilingual ? "Translated captions in your chosen subtitle language" : "Existing captions";
+    el("copy-label").textContent = multilingual ? "Or paste your translation or timed target SRT" : "Or paste your transcript or SRT";
+    el("language-note").textContent = multilingual ? "Bring human or externally translated text. Source and target languages are not compared word by word. Import target SRT for exact timing; plain text gets rough timings." : "Language labels stay in this tab. To edit translated captions, select a different subtitle language. No automatic translation runs here.";
+  }
+  for (const side of ["source","target"]) {
+    el(side+"-lang").replaceChildren(...languages.map(([code,name])=>new Option(name,code)));
+    el(side+"-lang").value = "hi-IN";
+    el(side+"-lang").addEventListener("change", () => { setLanguageLabels(); status(); });
+  }
+  setLanguageLabels();
   const click = (id, fn) => el(id).addEventListener("click", fn);
   function status(s = "") {
     el("status").textContent = s;
@@ -193,7 +211,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     el("out").value = T.stamp(row.end);
     el("summary").textContent = hasScript
       ? "Source cues with differences · " + differences.filter(x=>x.changes).length + " of " + rows.length
-      : "Manual review by ear";
+      : differentLanguages() ? "Manual multilingual review · No word-error comparison" : "Manual review by ear";
     setCompare();
     if (!audio.error) audio.currentTime = row.start/1000;
     status();
@@ -230,6 +248,8 @@ function createCaptionStudio({tape, trackName, onGate}) {
     unload();
     removeSrt();
     el("copy").value = el("script").value = "";
+    el("source-lang").value = el("target-lang").value = "hi-IN";
+    setLanguageLabels();
   }
   function clear() {
     if ((source || rows.length || el("copy").value || el("script").value)
@@ -249,12 +269,13 @@ function createCaptionStudio({tape, trackName, onGate}) {
     if (!duration) return fail("Choose a playable recording first.");
     if (loading) return fail("Wait for the SRT file to finish loading.");
     const raw = el("copy").value.trim(), script = T.clean(el("script").value);
+    if (differentLanguages() && !raw) return fail("Provide your translated captions as text or SRT. No automatic translation is run.");
     if (!raw && !script) return fail("Paste your script or provide existing captions.");
     rough = !raw.includes("-->");
     if (rough && /\d{1,2}:\d\d:\d\d[,.]\d+/.test(raw))
       return fail("Check the SRT time separator. Use --> between start and end.");
     const parsed = rough ? T.draft(raw || script,duration) : T.parseSrt(raw,duration);
-    hasScript = Boolean(raw && script);
+    hasScript = !differentLanguages() && Boolean(raw && script);
     differences = hasScript ? T.compare(script,parsed) : [];
     original = parsed;
     rows = parsed.slice();
@@ -264,7 +285,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     el("title").firstChild.textContent = "Review by ear";
     el("intro").textContent = hasScript
       ? "Highlights show where your texts differ. Listen before changing the subtitle."
-      : "Play each cue and edit the subtitle. No speech recognition is running.";
+      : differentLanguages() ? "Review your supplied target-language captions against the original audio. No automatic translation or word-error comparison is running." : "Play each cue and edit the subtitle. No speech recognition is running.";
     el("timing").textContent = rough
       ? "Draft timing · Evenly spaced, not speech-aligned. Adjust by ear before export."
       : "Imported SRT timing · Stays unchanged unless you edit it.";
@@ -346,7 +367,8 @@ function createCaptionStudio({tape, trackName, onGate}) {
   click("report", () => check(() => {
     save();
     const report = {
-      source:"browser-local", transcription:false, audio_ms:duration,
+      source:"browser-local", transcription:false, automatic_translation:false, audio_ms:duration,
+      recording_language:lang("source"), subtitle_language:lang("target"),
       initial_timing:rough?"even draft":"imported", cues:rows.length,
       original_text_differences:hasScript ? differences.reduce((n,d)=>n+d.changes,0) : null,
       edited_cues:rows.filter((r,i)=>r.text!==original[i].text).length,

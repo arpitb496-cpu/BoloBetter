@@ -228,7 +228,7 @@ function ensurePublicAudioLoaded(targetView) {
 const trackBar = document.getElementById("track-bar");
 const trackNext = document.getElementById("track-next");
 const nextTracks = new Map([
-  ["script-review", ["captions", "Tamil captions →"]],
+  ["script-review", ["captions", "Caption Studio →"]],
   ["captions", ["voice-lab", "Rate the narration →"]],
   ["voice-lab", ["report", "Evaluation report →"]],
   ["report", ["evidence", "Studio evidence →"]],

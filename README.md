@@ -25,7 +25,7 @@ Open [Check my own audio](https://bolobetter-omega.vercel.app/#create) for the b
 **Want a valid matching pair?** [Download the practice kit](public/practice/meghalaya-practice-kit.zip), unzip it, choose `meghalaya_sample.wav`, import `meghalaya_original.srt`, and optionally paste `meghalaya_intended.txt`. The recording is 25.896 s and the original SRT has 11 cues, ending at 25.788 s. Review and download without editing to reproduce the original SRT exactly. This kit is also available from the editor when this update is released. [60-second judge guide](docs/judge-guide.md).
 
 1. Choose a permissioned WAV or MP3 (0.1 seconds to 10 minutes, up to 25 MiB). For longer audio, use MP3 or mono WAV. Paste your script, import an SRT from that same recording (UTF-8, up to 64 KiB), paste a transcript, or supply both script and captions.
-2. **Review captions** compares the supplied texts. Listen to each cue, use the script wording, keep the original or edit freely in any language. Change times by hand or set them from the playhead.
+2. Choose recording and subtitle languages (23 documented Sarvam Translate language labels plus Other for manual text). Bring a human/external translation in the target language if the pair differs. **Review captions** compares supplied texts only for same-language review; different-language tracks do not receive word-error highlights. Listen to each cue, use the script wording, keep the original or edit freely in any language. Change times by hand or set them from the playhead.
 3. Download subtitles or save a JSON summary with counts and duration. **Clear session** or reload to discard the tab’s work. Save edits before leaving. Downloads remain on your device.
 
 **Timing and limits.** Imported SRT times retain millisecond precision unless edited. Plain text gets evenly spaced draft times, with long lines split at word boundaries. Adjust them by ear. The editor rejects out-of-order, overlapping, empty and out-of-range cues. Each track can contain 24,000 characters and 1,800 words, with up to 300 captions of 800 characters each. Use plain text without markup.
@@ -47,7 +47,7 @@ Open [Check my own audio](https://bolobetter-omega.vercel.app/#create) for the b
 
 This is a **controlled alignment test**. We changed one word in a copy of the script and realigned the saved Saaras transcript locally. The original recording is unchanged. There was no new model call. Both downloads keep all 11 timing lines. The draft retains the mismatch and is labelled accordingly.
 
-**After downloading**, choose **Check the original spelling** for the next recording check, **Tamil captions** for translation review, **All demos** for the track list or **Listening Room** to start over. The guided choice is separate from the original transcript and Tamil draft.
+**After downloading**, choose **Check the original spelling** for the next recording check, **Caption Studio** for recorded Hindi→Tamil translation review, **All demos** for the track list or **Listening Room** to start over. The guided choice is separate from the original transcript and Tamil draft.
 
 ### Browse the recorded collection
 
@@ -76,7 +76,7 @@ The Listening Room uses a vinyl-inspired interface, synchronized audio playback,
 <td width="50%"><b>Voice Quality Lab</b><br><img src="docs/listening-room-voice-lab.png" alt="Voice Quality Lab with playback monitor and recorded metrics"></td>
 </tr>
 <tr>
-<td width="50%"><b>Tamil Caption Studio</b><br><img src="docs/listening-room-tamil-captions.png" alt="Tamil caption editor with side-by-side Hindi source and editable Tamil timing groups"></td>
+<td width="50%"><b>Recorded Hindi→Tamil Caption Studio</b><br><img src="docs/listening-room-tamil-captions.png" alt="Tamil caption editor with side-by-side Hindi source and editable Tamil timing groups"></td>
 <td width="50%"><b>Evaluation Report</b><br><img src="docs/listening-room-report.png" alt="Evaluation Report with 72 of 73 words matched and recorded metrics"></td>
 </tr>
 </table>
@@ -103,7 +103,7 @@ Nine product integrations appear in the project progress record, including Prism
 | **Saaras v4** | Word-timestamped transcription, script alignment, WER and subtitle export | Recorded public evidence; live local transcription |
 | **Sarvam 105B** | Structured text mismatch review and explanation | Recorded classification; optional live local review |
 | **Bulbul / TTS** | Voice Quality Lab synthesis and listening comparison | Public recorded metrics; audio and private synthesis settings stay local |
-| **Mayura / Sarvam Translate** | Human-editable multilingual captions with preserved timing | Hindi → Tamil recorded demo; broader documented language options in local app |
+| **Mayura / Sarvam Translate** | Human-editable multilingual captions with preserved timing | Hindi → Tamil recorded demo; public manual language selection, bring translated SRT; automatic translation separately gated/local |
 | **Document AI** | Import a one-page PDF as an editable narration script | Local, one live PDF check |
 | **Dictate** | Draft a script by voice; compare raw and cleaned text | Local, one live drafting check |
 | **Sarvam Prism** | Advisory meaning-change classification alongside deterministic rules | Local, default-off; mocked verification only |

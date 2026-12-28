@@ -73,6 +73,7 @@ def run(browser, url, production, width=1440, height=900):
             expect(kit).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
             assert kit.locator("a").count() == 4
+            assert node("kit-download").evaluate("a=>getComputedStyle(a).color") == "rgb(255, 250, 241)"
             assert all(h >= 44 for h in kit.locator("a").evaluate_all("els=>els.map(el=>el.getBoundingClientRect().height)"))
             # Capture the real setup prior to import; no synthetic UI screenshots.
             output = Path(".day2-review")
@@ -139,6 +140,42 @@ def run(browser, url, production, width=1440, height=900):
         clear()
         assert not blocked and not requests and not errors, (blocked, len(requests), errors)
         print("No editor network requests, API calls, cross-origin actions, or page errors", flush=True)
+        if not production:
+            page.goto(url + "/#captions", wait_until="networkidle")
+            expect(page.locator("#view-captions")).to_be_visible()
+            expect(page.locator("#view-captions h2")).to_contain_text("Multilingual Caption Studio")
+            tamil = page.locator("#cs-trans-srt").input_value()
+            assert tamil and "-->" in tamil
+            page.locator(".caption-language-card button").click()
+            expect(page.locator("#view-create")).to_be_visible()
+            assert node("source-lang").locator("option").count() == 24
+            node("source-lang").select_option("hi-IN")
+            node("target-lang").select_option("bn-IN")
+            expect(node("language-note")).to_contain_text("not compared word by word")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            requests.clear()
+            choose("five-second-synthetic.wav", silence(5), "00:05,000")
+            node("script").fill("नमस्ते दुनिया")
+            node("start").click()
+            expect(node("error")).to_contain_text("Provide your translated captions")
+            target_srt = "1\n00:00:01,000 --> 00:00:04,000\nনমস্কার পৃথিবী\n"
+            node("srt").set_input_files({"name":"bengali.srt","mimeType":"application/x-subrip","buffer":target_srt.encode("utf-8")})
+            expect(node("srt-info")).to_be_visible()
+            node("start").click()
+            expect(node("pair")).to_be_hidden()
+            expect(node("summary")).to_contain_text("No word-error comparison")
+            assert download(page,"#make-download") == target_srt
+            report = json.loads(download(page,"#make-report"))
+            assert report["recording_language"] == "hi-IN" and report["subtitle_language"] == "bn-IN"
+            assert report["automatic_translation"] is False and report["original_text_differences"] is None
+            assert not requests and not blocked and not errors, (requests,blocked,errors)
+            page.screenshot(path=Path(".day2-review") / f"multilingual-{width}-review.png",full_page=False,animations="disabled")
+            page.evaluate("location.hash='captions'")
+            expect(page.locator("#view-captions")).to_be_visible()
+            assert page.locator("#cs-trans-srt").input_value() == tamil
+            assert not blocked and not errors
+            print(f"{width}px: Manual Hindi→Bengali user-provided SRT export exact; no word mismatches/network; recorded Tamil unchanged",flush=True)
+
     finally:
         context.close()
 

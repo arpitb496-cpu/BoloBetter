@@ -35,7 +35,7 @@
 
     <nav id="track-bar" aria-label="Demo navigation" hidden>
       <button type="button" data-track="collection">← All demos</button>
-      <button type="button" id="track-next" data-track="captions">Tamil captions →</button>
+      <button type="button" id="track-next" data-track="captions">Caption Studio →</button>
     </nav>
     <section id="view-create" class="app-view" hidden translate="no" data-view="create" aria-labelledby="make-title">
       <div class="make-heading">
@@ -78,15 +78,23 @@
           <p class="make-note">Use your own permissioned WAV or MP3 and captions from that same recording. Use MP3 or mono WAV for longer recordings to stay within 10 minutes and 25 MiB. Clear or reload to discard this tab’s files.</p>
         </div>
         <div id="make-setup">
-          <label class="make-label" for="make-script">Intended script</label>
+          <fieldset class="make-language" aria-describedby="make-language-note">
+            <legend class="make-label">Caption languages</legend>
+            <div class="make-language-grid">
+              <label for="make-source-lang">Recording language<select id="make-source-lang" aria-label="Recording language"></select></label>
+              <label for="make-target-lang">Subtitle language<select id="make-target-lang" aria-label="Subtitle language"></select></label>
+            </div>
+            <p id="make-language-note" class="make-note">Language labels stay in this tab. Translation is manual: bring your own translated captions, or type your translation. No automatic translation runs here.</p>
+          </fieldset>
+          <label class="make-label" for="make-script" id="make-script-label">Intended script</label>
           <textarea id="make-script" rows="4" maxlength="24000" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" placeholder="Paste what you planned to say…"></textarea>
-          <div class="make-meta"><b>Existing captions</b><small>Optional</small></div>
+          <div class="make-meta"><b id="make-captions-label">Existing captions</b><small>Optional</small></div>
           <label class="make-pick make-srt" id="make-srt-picker">
             <strong>Choose an SRT file <span aria-hidden="true">↗</span></strong><small>UTF-8 · 64 KiB</small>
             <input type="file" id="make-srt" accept=".srt" aria-label="Choose existing SRT subtitles">
           </label>
           <div class="make-meta" id="make-srt-info" hidden><b id="make-srt-file"></b><button id="make-remove" type="button" class="make-link">Remove</button></div>
-          <label for="make-copy" class="make-or">Or paste your transcript or SRT</label>
+          <label for="make-copy" class="make-or" id="make-copy-label">Or paste your transcript or SRT</label>
           <textarea id="make-copy" rows="3" maxlength="65536" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="One line per caption…"></textarea>
           <p id="make-help" class="make-note">Import an SRT from the same recording to keep its exact timing. Plain text gets rough, evenly spaced timings to adjust by ear. This editor does not transcribe automatically; the speech check is a separate, gated workflow.</p>
           <button type="button" class="make-primary" id="make-start">Review captions <span aria-hidden="true">→</span></button>
@@ -779,8 +787,8 @@
       <div class="studio-hero" data-recorded-tamil>
         <div class="studio-hero-copy">
           <div class="studio-tag">Meghalaya <span aria-hidden="true">/</span> Recorded demo</div>
-          <h2 class="studio-title">Tamil captions<span aria-hidden="true">.</span></h2>
-          <p class="view-subtitle">Edit the Tamil draft alongside the Hindi original. Your timing stays locked.</p>
+          <h2 class="studio-title">Multilingual Caption Studio<span aria-hidden="true">.</span></h2>
+          <p class="view-subtitle">Recorded example · Hindi → Tamil. Edit the Tamil draft alongside the Hindi original. Your timing stays locked.</p>
           <div class="studio-actions">
             <button id="cs-download-srt-btn" type="button" class="ts-button" disabled>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -801,6 +809,10 @@
         </div>
       </div>
 
+      <aside class="caption-language-card" aria-label="Manual multilingual captions">
+        <div><p class="step-caption">Your recording / Any manual language pair</p><h3>Bring your own translated captions.</h3><p>Choose recording and subtitle languages, upload matching audio, and import a timed target-language SRT or type your translation. The editor preserves imported timing and never treats different languages as word errors. Automatic translation is not enabled in this public workflow.</p></div>
+        <button type="button" data-track="create" class="btn-secondary">Open multilingual editor →</button>
+      </aside>
       <section class="cs-sheet" data-recorded-tamil aria-labelledby="cs-sheet-title">
         <h3 class="sr-only" id="cs-sheet-title">Step 3 · Correct the Tamil translation</h3>
         <div id="cs-review-caution-note" class="cs-proof" role="note">

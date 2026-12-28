@@ -254,7 +254,8 @@ def run(browser, url, width, height, wav, compressed):
         capture("export")
         node("continue").click()
         report = json.loads(download(page, "#make-report"))
-        assert report == dict(source="browser-local", transcription=False, audio_ms=5000,
+        assert report == dict(source="browser-local", transcription=False, automatic_translation=False,
+                              recording_language="hi-IN", subtitle_language="hi-IN", audio_ms=5000,
                               initial_timing="imported", cues=2, original_text_differences=2,
                               edited_cues=2, retimed_cues=0)
         node("sound").evaluate("a=>{a.currentTime=0.4}")
