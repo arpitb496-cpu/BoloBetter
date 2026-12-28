@@ -2047,6 +2047,14 @@ const creator = createCaptionStudio({
   tape: pcCassetteModel,
   trackName: bbTrackName,
   onGate: () => setActiveView("public-custom"),
+  // The kit's text files are exact copies of these two public fixture fields.
+  // Never source them from the current review, which may contain personal edits.
+  getPracticeKit: async () => {
+    const [recording] = await Promise.all([loadPublicRecording(), publicDemoReady]);
+    const { srt_text: captions, intended_script: script } = demoBundle?.analysis ?? {};
+    if (!recording || !captions || !script) throw new Error("Sample unavailable.");
+    return { recording, captions, script };
+  },
 });
 
 const guide = createGuide({
@@ -2058,7 +2066,7 @@ const guide = createGuide({
     return sampleUrl || AUDIO_URL;
   },
 });
-initPublicDemo();
+const publicDemoReady = initPublicDemo();
 if (typeof attachStudioMeter === "function" && typeof decodeAudioPeakSeries === "function") {
   attachStudioMeter({ audioA: vlAudioA, getPeaks: (src) => decodeAudioPeakSeries(src, 160) });
 }

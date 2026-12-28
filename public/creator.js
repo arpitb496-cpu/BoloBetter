@@ -1,12 +1,13 @@
 "use strict";
 /* A private, tab-only editor. The optional server check has a separate form and state. */
-function createCaptionStudio({tape, trackName, onGate}) {
+function createCaptionStudio({tape, trackName, onGate, getPracticeKit}) {
   const T = CaptionTools;
   const el = id => document.getElementById("make-"+id);
   const audio = el("sound"), pick = el("audio"), srt = el("srt");
   const comparison = el("pair");
   const intro = el("intro").textContent;
   let source = "", duration = 0, audioTicket = 0, textTicket = 0;
+  let practice = null, readingAudio = false;
   let loading = false, active = false, selected = 0, stopAt = null, frame = 0;
   let rows = [], original = [], differences = [], rough = false, hasScript = false;
   // 23 formal Sarvam Translate language labels, plus manual-only Other.
@@ -68,6 +69,8 @@ function createCaptionStudio({tape, trackName, onGate}) {
   audio.addEventListener("waiting", () => reels(false));
   function unload() {
     audioTicket++;
+    readingAudio = false;
+    el("origin").textContent = "On this device";
     stop();
     audio.removeAttribute("src");
     audio.load();
@@ -80,8 +83,46 @@ function createCaptionStudio({tape, trackName, onGate}) {
     el("picker").hidden = false;
     if (active) trackName.textContent = "Your recording";
   }
+  // Only a blank session can receive the sample. Lock the manual controls until
+  // metadata arrives, and ignore late completions after clearing or leaving.
+  function finishPractice(note = "") {
+    if (practice) clearTimeout(practice.timeout);
+    practice = null;
+    el("grid").inert = false;
+    el("kit-open").disabled = false;
+    el("kit-note").textContent = note;
+  }
+  function practiceFailed() {
+    unload();
+    finishPractice("Couldn’t open the sample. Download the files below or choose your own audio.");
+  }
+  click("kit-open", async () => {
+    if (practice || !active) return;
+    if (source || readingAudio || loading || rows.length || el("script").value || el("copy").value ||
+        lang("source") !== "hi-IN" || lang("target") !== "hi-IN") {
+      el("kit-note").textContent = "Your session is unchanged. Save any work and clear the session before opening the sample.";
+      return;
+    }
+    status();
+    el("kit-open").disabled = true;
+    el("grid").inert = true;
+    el("kit-note").textContent = "Opening the recorded sample…";
+    const request = {timeout:setTimeout(practiceFailed, 15000)};
+    practice = request;
+    try {
+      const kit = await getPracticeKit();
+      if (practice !== request) return;
+      request.kit = kit;
+      // Own this URL so Clear session never revokes the guided demo's player.
+      source = URL.createObjectURL(kit.recording);
+      audio.src = source;
+    } catch {
+      if (practice === request) practiceFailed();
+    }
+  });
   function audioError() {
     if (!source || !audio.error) return;
+    if (practice) return practiceFailed();
     if (rows.length) {
       // A decoder can fail after reading metadata. Keep the in-progress edits exportable.
       stop();
@@ -96,6 +137,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     if (!source || audio.currentSrc !== source) return;
     duration = Math.round(audio.duration * 1000);
     if (!Number.isSafeInteger(duration) || duration < 100 || duration > 600000) {
+      if (practice) return practiceFailed();
       unload();
       fail("Use audio between 0.1 seconds and 10 minutes.");
       return;
@@ -105,6 +147,22 @@ function createCaptionStudio({tape, trackName, onGate}) {
     el("picker").hidden = true;
     if (active) trackName.textContent = "Original take";
     status();
+    if (practice) {
+      const {script, captions} = practice.kit;
+      el("file").textContent = "Meghalaya · Sample";
+      el("origin").textContent = "Recorded sample";
+      el("script").value = script;
+      el("copy").value = captions;
+      finishPractice();
+      try {
+        openEditor();
+        el("intro").textContent = "Listen and choose a spelling. A text difference alone can’t prove a pronunciation error.";
+        window.scrollTo({top:0, behavior:"instant"});
+      } catch {
+        reset();
+        el("kit-note").textContent = "Couldn’t read the sample captions. Download the files below or choose your own audio.";
+      }
+    }
   });
   pick.addEventListener("change", async () => {
     const file = pick.files[0];
@@ -113,6 +171,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     const ticket = audioTicket;
     if (!/\.(mp3|wav)$/i.test(file.name) || file.size > 25*1024*1024 || file.size < 12)
       return fail("Choose a WAV or MP3 up to 25 MiB.");
+    readingAudio = true;
     status("Reading audio on this device…");
     try {
       const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
@@ -127,6 +186,8 @@ function createCaptionStudio({tape, trackName, onGate}) {
       audio.src = source;
     } catch {
       if (ticket === audioTicket) fail("Cannot read that audio. Choose a local file.");
+    } finally {
+      if (ticket === audioTicket) readingAudio = false;
     }
   });
   click("change", () => { stop(); pick.click(); });
@@ -244,6 +305,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     status();
   }
   function reset() {
+    finishPractice();
     closeEditor();
     unload();
     removeSrt();
@@ -265,7 +327,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
     closeEditor();
     el("script").focus();
   });
-  click("start", () => check(() => {
+  function openEditor() {
     if (!duration) return fail("Choose a playable recording first.");
     if (loading) return fail("Wait for the SRT file to finish loading.");
     const raw = el("copy").value.trim(), script = T.clean(el("script").value);
@@ -294,7 +356,8 @@ function createCaptionStudio({tape, trackName, onGate}) {
     el("change").hidden = true;
     render(Math.max(0,first));
     el("play").focus();
-  }));
+  }
+  click("start", () => check(openEditor));
   function go(i) {
     el("list").value = String(selected);
     if (i < 0 || i >= rows.length) return;
@@ -383,6 +446,7 @@ function createCaptionStudio({tape, trackName, onGate}) {
   reset();
   return {
     show(visible) {
+      if (!visible && practice) reset();
       if (!visible && active) stop();
       active = visible;
       if (active) {

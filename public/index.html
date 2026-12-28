@@ -40,7 +40,7 @@
     <section id="view-create" class="app-view" hidden translate="no" data-view="create" aria-labelledby="make-title">
       <div class="make-heading">
         <div>
-          <div class="tag">On this device</div>
+          <div class="tag" id="make-origin">On this device</div>
           <h1 id="make-title" tabindex="-1">Check my captions<span>.</span></h1>
           <p id="make-intro">Listen to your recording and edit subtitles by hand. Bring an SRT or start with your script.</p>
         </div>
@@ -49,20 +49,23 @@
       <aside class="make-kit" aria-labelledby="make-kit-title">
         <div class="make-kit-copy">
           <small class="make-kit-label">Practice kit · Recorded sample</small>
-          <h2 id="make-kit-title">Start with matching test files.</h2>
-          <p>Try the real editor with our authorized Meghalaya recording (25.896 s), its original 11-cue Hindi SRT and intended script. The last cue ends at 25.788 s.</p>
+          <h2 id="make-kit-title">Try the Meghalaya recording.</h2>
+          <p>Review the Hindi script, audio and 11 timed captions together.</p>
         </div>
-        <div class="make-kit-downloads">
-          <a class="make-kit-primary" id="make-kit-download" href="/practice/meghalaya-practice-kit.zip" download>Download matching test files <span aria-hidden="true">↓</span><small>ZIP · WAV, SRT and TXT</small></a>
-          <div class="make-kit-files" aria-label="Download individual practice files">
+        <button class="make-kit-open" id="make-kit-open" type="button">Open practice kit <span aria-hidden="true">→</span></button>
+        <p id="make-kit-note" role="status"></p>
+        <details class="make-kit-downloads">
+          <summary>Download matching test files</summary>
+          <div class="make-kit-files">
+            <a id="make-kit-download" href="/practice/meghalaya-practice-kit.zip" download>ZIP ↓</a>
             <a id="make-kit-wav" href="/audio/meghalaya_sample.wav" download="meghalaya_sample.wav">WAV ↓</a>
             <a id="make-kit-srt" href="/practice/meghalaya_original.srt" download>SRT ↓</a>
             <a id="make-kit-script" href="/practice/meghalaya_intended.txt" download>Script TXT ↓</a>
           </div>
-        </div>
-        <p class="make-kit-steps">Unzip or download the files individually. Choose the WAV below, import its SRT and optionally paste the intended script. Select <strong>Review captions</strong> to listen, edit and export. Your files stay in this tab.</p>
+          <p>Choose the WAV (25.896 s) below, import its 11-cue SRT and paste the script. The last cue ends at 25.788 s.</p>
+        </details>
       </aside>
-      <div class="make-grid">
+      <div class="make-grid" id="make-grid">
         <div class="make-left">
           <div id="make-tape" aria-hidden="true"></div>
           <label class="make-pick" id="make-picker">
@@ -367,6 +370,21 @@
           </div>
         </figure>
       </div>
+
+      <aside class="ev-trial" aria-labelledby="ev-trial-title">
+        <div>
+          <div class="ev-kicker">Dec 28 · Protected trial · Closed</div>
+          <h2 id="ev-trial-title">Hindi → Tamil</h2>
+          <p>One 4.45 s clip. Both SRT exports kept the same timing.</p>
+          <strong class="ev-trial-time">00:00:00,072 → 00:00:04,222</strong>
+        </div>
+        <div>
+          <p><b>1 transcription · 1 translation · 0 retries</b></p>
+          <p>0.14 existing credits used · ₹0 cash spent</p>
+          <p class="ev-trial-limit">Live access is off. A bilingual reviewer still needs to check the Tamil meaning.</p>
+          <a class="ev-source-link" href="https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#dec-28-protected-preview-trial" target="_blank" rel="noopener noreferrer">See both subtitle lines in the report ↗</a>
+        </div>
+      </aside>
 
       <div class="ev-summary" aria-label="Session record categories">
         <div><span class="ev-status ev-try">Try here</span><strong>03</strong><small>Recorded workflows you can open</small></div>

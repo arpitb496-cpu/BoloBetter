@@ -52,6 +52,17 @@ body[data-scene="evidence"] {
 .ev-wave i:nth-child(3n) { height:80%; } .ev-wave i:nth-child(4n) { height:57%; } .ev-wave i:nth-child(7n) { height:100%; } .ev-wave i:nth-child(5n) { background:#a83119; }
 .ev-stamp { align-self:flex-end; border:2px solid #9e2d19;color:#9e2d19; padding:6px 9px; transform:rotate(-7deg); font:750 clamp(10px,1.15vw,15px)/1.12 var(--font-mono); letter-spacing:.06em; text-align:center; }
 .ev-sleeve-foot { border-top:1px solid #9b8a70; padding-top:7px; font:650 clamp(7px,.7vw,9px)/1.25 var(--font-mono); letter-spacing:.06em; }
+.ev-trial {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:18px 32px;
+  padding:20px 26px; margin:0 0 28px; border:1px solid var(--ev-rule); border-left:4px solid var(--ev-red);
+  border-radius:6px; background:#fcf8ec; overflow-wrap:anywhere;
+}
+.ev-trial > div + div { border-left:1px dashed var(--ev-rule); padding-left:30px; }
+.ev-trial h2 { font:740 clamp(28px,3.2vw,40px)/1.05 var(--font-display); letter-spacing:-.045em; margin:8px 0; }
+.ev-trial p { font:500 15px/1.45 var(--font-sans); margin:0; }
+.ev-trial-time { display:block; margin-top:10px; color:var(--ev-red); font:650 clamp(13px,1.55vw,20px)/1.3 var(--font-mono); }
+.ev-trial .ev-trial-limit { margin-top:8px; color:var(--ev-muted); font-size:14px; }
+.ev-trial .ev-source-link { margin-top:8px; }
 .ev-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:2px solid #30291e; border-bottom:1px solid var(--ev-rule); margin-bottom:40px; }
 .ev-summary > div { padding:17px 20px 19px; border-right:1px solid var(--ev-rule); display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
 .ev-summary > div:first-child { padding-left:0; }
@@ -110,6 +121,10 @@ body[data-scene="evidence"] {
 #view-evidence :is(button,a,summary):focus-visible { outline:3px solid #9c311a; outline-offset:3px; }
 @media (hover:hover) { #view-evidence .ev-primary:hover { background:#782512; } #view-evidence :is(.ev-secondary,.ev-filter button):hover { border-color:#9c311a; } #view-evidence .ev-notes summary:hover { color:var(--ev-red); } }
 @media (max-width:800px) {
+  .ev-trial { grid-template-columns:minmax(0,1fr); padding:17px 15px 12px; gap:14px; }
+  .ev-trial > div + div { border:0; border-top:1px dashed var(--ev-rule); padding:12px 0 0; }
+  .ev-trial .ev-kicker { font-size:11px; letter-spacing:.035em; }
+  .ev-trial p { font-size:14px; }
   .ev-hero { grid-template-columns:minmax(0,1fr) minmax(0,.65fr); gap:25px; }
   .ev-card { padding:19px; }
   .ev-proof { gap:9px; padding:12px; }

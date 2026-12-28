@@ -29,7 +29,8 @@ def silence(seconds):
 
 def run(browser, url, production, width=1440, height=900):
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  reduced_motion="reduce", service_workers="block")
+                                  reduced_motion="reduce" if width == 320 else "no-preference",
+                                  has_touch=width < 600, service_workers="block")
     page = context.new_page()
     page.set_default_timeout(15000)
     requests, blocked, errors = [], [], []
@@ -73,12 +74,58 @@ def run(browser, url, production, width=1440, height=900):
             expect(kit).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
             assert kit.locator("a").count() == 4
-            assert node("kit-download").evaluate("a=>getComputedStyle(a).color") == "rgb(255, 250, 241)"
-            assert all(h >= 44 for h in kit.locator("a").evaluate_all("els=>els.map(el=>el.getBoundingClientRect().height)"))
+            opener = node("kit-open")
+            expect(opener).to_be_in_viewport(ratio=1)
+            expect(node("picker")).to_be_in_viewport(ratio=1)
+            assert opener.evaluate("b=>getComputedStyle(b).color") == "rgb(255, 250, 241)"
+            assert opener.bounding_box()["height"] >= 44
             # Capture the real setup prior to import; no synthetic UI screenshots.
             output = Path(".day2-review")
             output.mkdir(exist_ok=True)
             page.screenshot(path=output / f"practice-kit-{width}-setup.png", full_page=False, animations="disabled")
+            if width < 600:
+                opener.tap()
+            else:
+                opener.press("Enter")
+            expect(node("play")).to_be_focused()
+            expect(node("origin")).to_have_text("Recorded sample")
+            expect(node("intro")).to_contain_text("choose a spelling")
+            expect(node("duration")).to_have_text("00:25,896")
+            expect(node("list")).to_have_value("2")
+            expect(node("script")).to_have_value(fixture["analysis"]["intended_script"])
+            assert node("copy").input_value().strip() == srt.strip()
+            expect(node("reference")).to_contain_text("नदियाँ")
+            expect(node("original")).to_contain_text("नदियां")
+            expect(kit).to_be_hidden()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if width == 320:
+                assert not page.locator("#view-create").evaluate("el=>el.getAnimations({subtree:true}).length")
+            page.screenshot(path=output / f"practice-kit-{width}-opened.png", animations="disabled")
+            node("play").click()
+            page.wait_for_function("""() => {
+                const a = document.querySelector('#make-sound');
+                return !a.paused && a.currentTime > 4.713 && a.currentTime < 6.603;
+            }""")
+            node("use").click()
+            assert download(page, "#make-download") == srt.strip().replace("नदियां", "नदियाँ") + "\n"
+            node("continue").click()
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            node("clear").click()
+            expect(node("text")).to_have_value("मेघालय में नदियाँ तेज़ बहती हैं।")
+            clear()
+            expect(node("origin")).to_have_text("On this device")
+            assert set(requests) <= {url + "/audio/meghalaya_sample.wav"}
+            assert not errors and not blocked
+            print(f"{width}px: one-tap sample, cue 3 playback, spelling edit, exact SRT and cancel clear passed", flush=True)
+            node("script").fill("Keep this draft")
+            opener.click()
+            expect(node("kit-note")).to_contain_text("session is unchanged")
+            expect(node("script")).to_have_value("Keep this draft")
+            clear()
+            kit.locator("summary").click()
+            assert all(h >= 44 for h in kit.locator("a").evaluate_all("els=>els.map(el=>el.getBoundingClientRect().height)"))
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
             def fetch_download(selector):
                 with page.expect_download() as dl:
                     page.locator(selector).click()
@@ -104,6 +151,12 @@ def run(browser, url, production, width=1440, height=900):
             choose(wav_name, wav_bytes, "00:25,896")
             node("srt").set_input_files({"name": srt_name, "mimeType": "application/x-subrip", "buffer": srt_bytes})
             expect(node("srt-info")).to_be_visible()
+            chosen = node("sound").get_attribute("src")
+            opener.click()
+            expect(node("kit-note")).to_contain_text("session is unchanged")
+            expect(node("sound")).to_have_attribute("src", chosen)
+            expect(node("script")).to_have_value("")
+            assert node("copy").input_value().strip() == srt.strip()
             node("script").fill(script_bytes.decode("utf-8").strip())
         else:
             choose("meghalaya_sample.wav", (PUBLIC / "audio/meghalaya_sample.wav").read_bytes(), "00:25,896")
@@ -174,6 +227,37 @@ def run(browser, url, production, width=1440, height=900):
             expect(page.locator("#view-captions")).to_be_visible()
             assert page.locator("#cs-trans-srt").input_value() == tamil
             assert not blocked and not errors
+            if width == 1440:
+                # An old sample response must never replace a new personal draft.
+                held = []
+                pattern = "**/audio/meghalaya_sample.wav"
+                page.route(pattern, lambda route: held.append(route))
+                page.goto(url + "/#create", wait_until="domcontentloaded")
+                page.reload(wait_until="domcontentloaded")
+                opener.click()
+                expect(opener).to_be_disabled()
+                node("clear").click()
+                expect(opener).to_be_enabled()
+                node("script").fill("Keep my new draft")
+                assert held
+                page.unroute(pattern)
+                for route in held:
+                    route.continue_()
+                page.wait_for_load_state("networkidle")
+                expect(node("script")).to_have_value("Keep my new draft")
+                expect(node("editor")).to_be_hidden()
+                assert node("sound").get_attribute("src") is None
+                # A failed public recording should leave manual import usable.
+                page.route(pattern, lambda route: route.fulfill(status=503, body=""))
+                page.reload(wait_until="networkidle")
+                opener.click()
+                expect(node("kit-note")).to_contain_text("Couldn’t open the sample")
+                expect(opener).to_be_enabled()
+                node("script").fill("New local draft")
+                choose("local.wav", silence(5), "00:05,000")
+                node("start").click()
+                expect(node("text")).to_have_value("New local draft")
+                assert not blocked and not errors
             print(f"{width}px: Manual Hindi→Bengali user-provided SRT export exact; no word mismatches/network; recorded Tamil unchanged",flush=True)
 
     finally:

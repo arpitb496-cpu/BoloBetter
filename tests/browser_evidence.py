@@ -41,6 +41,18 @@ def run(browser, url, width, height):
         page.wait_for_load_state("networkidle")
         page.evaluate("document.fonts.ready")
         snap("all")
+        trial = evidence.locator(".ev-trial")
+        expect(trial).to_be_visible()
+        expect(trial).to_contain_text("Protected trial · Closed")
+        expect(trial.locator(".ev-trial-time")).to_have_text("00:00:00,072 → 00:00:04,222")
+        assert trial.locator(".ev-trial-time").evaluate("el=>el.scrollWidth <= el.clientWidth")
+        trial.locator("a").focus()
+        expect(trial.locator("a")).to_be_focused()
+        assert trial.evaluate("""el=>el.querySelector('a').getBoundingClientRect().top >=
+                               el.querySelector('.ev-trial-limit').getBoundingClientRect().bottom + 6""")
+        trial.locator("a").blur()
+        trial.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        page.screenshot(path=OUTPUT / f"evidence-{width}-trial.png", animations="disabled")
         for kind, expected in (("try", 3), ("local", 4), ("boundary", 1), ("all", 8)):
             button = evidence.locator(f'[data-evidence-filter="{kind}"]')
             button.press("Enter")

@@ -22,6 +22,22 @@ def test_evidence_has_eight_records_and_working_local_destinations():
     assert '"evidence"' in (PUBLIC / "app.js").read_text(encoding="utf-8")
 
 
+def test_closed_trial_matches_public_evaluation_and_stays_separate_from_saved_demos():
+    trial = EVIDENCE.split('<aside class="ev-trial"', 1)[1].split("</aside>", 1)[0]
+    report = (ROOT / "docs/evaluation.md").read_text(encoding="utf-8")
+    section = report.split("## Dec 28 protected Preview trial", 1)[1].split("\n## ", 1)[0]
+    for value in ("4.45 s", "0.14 existing credits", "₹0 cash spent", "bilingual reviewer"):
+        assert value in section and value in trial
+    timing = "00:00:00,072 --> 00:00:04,222"
+    assert section.count(timing) == 2 and timing.replace("-->", "→") in trial
+    assert "1 transcription · 1 translation · 0 retries" in trial
+    assert "Protected trial · Closed" in trial and "Live access is off" in trial
+    assert re.findall(r'href="([^"]+)"', trial) == [
+        "https://github.com/arpitb496-cpu/BoloBetter/blob/main/docs/evaluation.md#dec-28-protected-preview-trial"
+    ]
+    assert not re.search(r'<(?:button|audio|form|input)\b|data-evidence-kind|data-track|/api/', trial)
+
+
 def test_evidence_sources_are_public_and_distinct_from_live_services():
     hindi = json.loads((PUBLIC / "fixtures/meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
     tamil = json.loads((PUBLIC / "fixtures/meghalaya_tamil_sentence_demo.json").read_text(encoding="utf-8"))
