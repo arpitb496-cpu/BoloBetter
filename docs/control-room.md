@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-Both integrations remain experimental. The local bridge was tested offline. No completed live Voice Agents interaction or Managed Agents checklist has been verified. The static collection does not invoke either service.
+Both integrations remain experimental. The local bridge was tested offline. No completed live Voice Agents interaction or Managed Agents checklist has been verified. The static collection does not invoke either service. Separate Dec 28 [Cowork UI checklist and Voice Agents Canvas simulation observations](evaluation.md#dec-28-indus-cowork-ui-checklist) do not establish a live Control Room adapter integration.
 
 ### Release Assistant (Managed Agents)
 

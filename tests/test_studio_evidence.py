@@ -52,8 +52,14 @@ def test_evidence_sources_are_public_and_distinct_from_live_services():
                   "16.54 s", "2 cues", "one ambiguous start"):
         assert value.lower() in EVIDENCE.lower(), value
     assert "No independent listening score" in EVIDENCE
-    assert "A saved configuration exists, but unresolved attachments" in EVIDENCE
-    assert "No live audio or QA coaching verified" in EVIDENCE
+    assert "A saved configuration has unresolved attachments" in EVIDENCE
+    assert "No API checklist run or deployment was verified" in EVIDENCE
+    assert "Local adapters unverified live" in EVIDENCE
+    assert "Cowork UI" in EVIDENCE and "5 items" in EVIDENCE
+    assert "Human correction: the trial succeeded once, then closed" in EVIDENCE
+    assert "Voice Canvas" in EVIDENCE and "1/1 passed" in EVIDENCE
+    assert "greeting differed from the configured wording" in EVIDENCE
+    assert "No phone, microphone, confirmed SDK session or production integration" in EVIDENCE
     assert "not a capture of the completed live job" in EVIDENCE
     assert (PUBLIC / "evidence/dubbing-room-local.png").read_bytes() == (ROOT / "docs/listening-room-dubbing-local.png").read_bytes()
     # Static view contains no uploads, media players, provider endpoints, network calls or forms.

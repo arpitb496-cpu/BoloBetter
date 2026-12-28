@@ -18,7 +18,9 @@ def test_collection_has_four_real_workflows_and_no_live_controls():
     for view in ("script-review", "captions", "voice-lab", "report"):
         assert f'id="view-{view}"' in HTML
     assert "Recorded demos" in SHELF and "One recording" in SHELF
-    assert "unverified end to end" in SHELF and "disabled by default" in SHELF
+    assert "adapters remain off and unverified live" in SHELF and "disabled by default" in SHELF
+    assert "Indus Cowork checklist" in SHELF and "Voice Agents Canvas simulation" in SHELF
+    assert "no agent runs here" in SHELF
     assert not re.search(r'<(?:input|audio|iframe|form)\b|/api/|https?://', SHELF)
     assert "prefers-reduced-motion" in (PUBLIC / "collection.css").read_text()
     assert "html:not(.still)" in (PUBLIC / "collection.css").read_text()
