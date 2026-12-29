@@ -376,7 +376,9 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
     }
     if (isTour) {
       restartBtn.hidden = true;
-      add("script-review", "Check the original spelling →");
+      const hasEditor = Boolean(get("view-create"));
+      if (hasEditor) add("create", "Open caption editor →");
+      add("script-review", hasEditor ? "Check the original spelling" : "Check the original spelling →");
       add("captions", shelf ? "Tamil captions" : "Captions & languages");
     } else if (isReview) {
       add("captions", custom && shelf ? "View full subtitles →" : "Review captions →");
@@ -428,7 +430,7 @@ function createGuide({ fixture, getAudio, onExitToStudio }) {
     tagEl.textContent = ["", "01 / Listen · Recorded demo", "02 / Review · Recorded demo", "03 / Export"][n];
     if (n === 1) {
       title.textContent = "Hear a difference?";
-      hint.textContent = "Follow the script as the recording plays.";
+      hint.textContent = "We changed one word in the script. Listen for it.";
       mainBtn.innerHTML = "Review the word " + arrowHtml;
       mainBtn.disabled = false;
       mainBtn.hidden = false;

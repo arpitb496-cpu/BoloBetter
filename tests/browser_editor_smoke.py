@@ -63,12 +63,31 @@ def run(browser, url, production, width=1440, height=900):
     page.route("**/*", guard)
     try:
         assert not context.cookies()
-        page.goto(url + "/#create", wait_until="networkidle")
+        fixture = json.loads((PUBLIC / "fixtures/meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
+        srt = fixture["analysis"]["srt_text"]
+        page.goto(url + ("/#create" if production else "/"), wait_until="networkidle")
+        if not production:
+            # Follow the same path as a reviewer entering from the public homepage.
+            page.locator("#try-demo-btn").press("Enter")
+            expect(page.locator("#tour-hint")).to_contain_text("We changed one word")
+            page.wait_for_function("document.querySelector('#tour-player').currentTime >= 5.746")
+            page.locator("#tour-next").click()
+            page.locator('input[value="recording"]').check()
+            page.locator("#tour-next").click()
+            assert download(page, "#tour-next").strip() == srt.strip()
+            editor = page.locator('#after-export [data-next="create"]')
+            expect(editor).to_be_focused()
+            expect(editor).to_be_in_viewport(ratio=1)
+            if width < 600:
+                editor.tap()
+            else:
+                page.keyboard.press("Enter")
+            expect(node("title")).to_be_focused()
+            expect(node("copy")).to_have_value("")
+            assert node("sound").get_attribute("src") is None
         expect(page.locator("#view-create")).to_be_visible()
         page.wait_for_load_state("networkidle")
         requests.clear()
-        fixture = json.loads((PUBLIC / "fixtures/meghalaya_recorded_demo.json").read_text(encoding="utf-8"))
-        srt = fixture["analysis"]["srt_text"]
         if not production:
             kit = page.locator(".make-kit")
             expect(kit).to_be_visible()
@@ -107,8 +126,36 @@ def run(browser, url, production, width=1440, height=900):
                 return !a.paused && a.currentTime > 4.713 && a.currentTime < 6.603;
             }""")
             node("use").click()
-            assert download(page, "#make-download") == srt.strip().replace("नदियां", "नदियाँ") + "\n"
+            node("list").select_option("10")
+            expect(node("out")).to_have_value("00:00:25,788")
+            edited = srt.strip().replace("नदियां", "नदियाँ") + "\n"
+            assert download(page, "#make-download") == edited
+            evidence = node("finish").locator('[data-track="evidence"]')
+            expect(node("continue")).to_be_focused()
+            expect(evidence).to_be_in_viewport(ratio=1)
+            assert evidence.bounding_box()["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.screenshot(path=output / f"editor-{width}-next.png", animations="disabled")
+            assert set(requests) <= {url + "/audio/meghalaya_sample.wav"}
+            requests.clear()
+            if width < 600:
+                evidence.tap()
+            else:
+                page.keyboard.press("Tab")
+                expect(evidence).to_be_focused()
+                page.keyboard.press("Enter")
+            expect(page.locator("#evidence-title")).to_be_focused()
+            expect(page.locator(".ev-trial")).to_contain_text("Live access is off")
+            page.evaluate("document.fonts.ready")
+            # The evidence heading can load its bundled display font on first visit.
+            assert set(requests) <= {url + "/fonts/familjen-grotesk/latin.woff2"}, requests
+            requests.clear()
+            page.locator('.ev-intro [data-track="create"]').click()
+            expect(node("title")).to_be_focused()
+            expect(node("list")).to_have_value("10")
+            assert download(page, "#make-download") == edited
             node("continue").click()
+            node("list").select_option("2")
             page.once("dialog", lambda dialog: dialog.dismiss())
             node("clear").click()
             expect(node("text")).to_have_value("मेघालय में नदियाँ तेज़ बहती हैं।")

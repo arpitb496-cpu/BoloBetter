@@ -6,7 +6,7 @@
 **Catch the wrong word before you publish.**<br>
 A Hindi and Hinglish voiceover quality and subtitle studio for Indian creators.
 
-[Try the recorded demo](https://bolobetter-omega.vercel.app/) · [Own captions](https://bolobetter-omega.vercel.app/#create) · [Studio evidence](https://bolobetter-omega.vercel.app/#evidence) · [Watch the walkthrough](https://youtu.be/HF_s2Sgakb8) · [Concept film](https://youtu.be/2t2DeQECoAU)
+[Try the recorded demo](https://bolobetter-omega.vercel.app/) · [60-second judge guide](docs/judge-guide.md) · [Own captions](https://bolobetter-omega.vercel.app/#create) · [Studio evidence](https://bolobetter-omega.vercel.app/#evidence) · [Watch the walkthrough](https://youtu.be/HF_s2Sgakb8) · [Concept film](https://youtu.be/2t2DeQECoAU)
 
 Built solo by **Arpit Bhardwaj** · [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · Beta Testers track
 
@@ -22,7 +22,7 @@ A word can change a whole story. Automated transcripts and translations can look
 
 Open [Check my own audio](https://bolobetter-omega.vercel.app/#create) for the browser editor, or serve this checkout with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the local editor](http://127.0.0.1:8080/#create).
 
-**Want a valid matching pair?** In the public editor, choose **Open practice kit** to load the authorized sample recording, matching captions and intended script in one tap. Listen to cue 3 and decide which spelling to keep. Or expand the download options to [get the ZIP](public/practice/meghalaya-practice-kit.zip), unzip it and import `meghalaya_sample.wav` and `meghalaya_original.srt`; optionally paste `meghalaya_intended.txt`. The recording is 25.896 s and the original SRT has 11 cues ending at 25.788 s. Export without editing to reproduce the original SRT exactly. [60-second judge guide](docs/judge-guide.md).
+**Open practice kit** loads the recording, matching captions and intended script in one tap. Play cue 3 and decide which spelling to keep. For manual import, [download the ZIP](public/practice/meghalaya-practice-kit.zip), unzip it and choose `meghalaya_sample.wav` and `meghalaya_original.srt`. You can also paste the text from `meghalaya_intended.txt`. The 25.896 s recording has 11 cues ending at 25.788 s. Export without editing to reproduce the original SRT exactly.
 
 1. Choose a permissioned WAV or MP3 (0.1 seconds to 10 minutes, up to 25 MiB). For longer audio, use MP3 or mono WAV. Paste your script, import an SRT from that same recording (UTF-8, up to 64 KiB), paste a transcript, or supply both script and captions.
 2. Choose recording and subtitle languages (23 documented Sarvam Translate language labels plus Other for manual text). Bring a human/external translation in the target language if the pair differs. **Review captions** compares supplied texts only for same-language review; different-language tracks do not receive word-error highlights. Listen to each cue, use the script wording, keep the original or edit freely in any language. Change times by hand or set them from the playhead.
@@ -47,7 +47,9 @@ Open [Check my own audio](https://bolobetter-omega.vercel.app/#create) for the b
 
 This is a **controlled alignment test**. We changed one word in a copy of the script and realigned the saved Saaras transcript locally. The original recording is unchanged. There was no new model call. Both downloads keep all 11 timing lines. The draft retains the mismatch and is labelled accordingly.
 
-**After downloading**, choose **Check the original spelling** for the next recording check, **Caption Studio** for recorded Hindi→Tamil translation review, **All demos** for the track list or **Listening Room** to start over. The guided choice is separate from the original transcript and Tamil draft.
+**After downloading**, choose **Open caption editor** → **Open practice kit** to compare the original script and captions. After **Download SRT**, choose **Studio evidence** to inspect the recorded results. The practice kit starts from the original captions, independent of your guided choice.
+
+You can also go straight from the guided download to **Check the original spelling**, **Tamil captions**, **All demos** or **Listening Room**.
 
 ### Browse the recorded collection
 
